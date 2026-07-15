@@ -16,8 +16,8 @@
         </div>
 
         <div class="mt-4">
-            <x-label for="middle_initial" :value="__('Middle Initial')" />
-            <x-input id="middle_initial" class="block mt-1 w-full" type="text" 
+            <x-input-label for="middle_initial" :value="__('Middle Initial')" />
+            <x-text-input id="middle_initial" class="block mt-1 w-full" type="text" 
                     name="middle_initial" :value="old('middle_initial')" maxlength="5" />
         </div>
 

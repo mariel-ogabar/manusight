@@ -4,12 +4,14 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Models\User;
 
 class AuthorProfile extends Model
 {
     protected $fillable = [
         'user_id',
         'contact_no',
+        'affiliation',
         'orcid_id',
         'biography',
         'address'
@@ -17,6 +19,6 @@ class AuthorProfile extends Model
 
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class, 'user_id');
     }
 }

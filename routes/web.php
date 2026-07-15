@@ -4,6 +4,7 @@ use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+
 use App\Http\Controllers\Admin\JournalController;
 
 Route::get('/', function () {
@@ -38,7 +39,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/eic/journals/{journal}/edit', [JournalController::class, 'edit'])->name('journals.edit');
     Route::put('/eic/journals/{journal}', [JournalController::class, 'update'])->name('journals.update');
 });
-
 
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');

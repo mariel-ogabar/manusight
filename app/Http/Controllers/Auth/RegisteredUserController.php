@@ -52,7 +52,7 @@ class RegisteredUserController extends Controller
         ]);
 
         $user->authorProfile()->create([
-            'contact_no' => null, // Or from $request if provided
+            'contact_no' => null,
             'orcid_id'   => null,
             'biography'  => null,
             'address'    => null,
