@@ -23,6 +23,7 @@ class JournalController extends Controller
             'ref_prefix' => 'required|string',
             'ref_year' => 'required|string',
             'ref_digits' => 'required|integer',
+            'is_active' => 'boolean',
         ]);
 
         // 2. Handle File Upload
@@ -47,5 +48,47 @@ class JournalController extends Controller
     {
         $journals = Journal::all();
         return view('eic.journals.index', compact('journals'));
+    }
+
+    public function show(Journal $journal)
+    {
+        return view('eic.journals.show', compact('journal'));
+    }
+
+    public function edit(Journal $journal)
+    {
+        return view('eic.journals.edit', compact('journal'));
+    }
+
+    public function update(Request $request, Journal $journal)
+    {
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'abbreviation' => 'required|string|max:100',
+            'acronym' => 'required|string|max:20',
+            'online_issn' => 'nullable|string|max:50',
+            'print_issn' => 'nullable|string|max:50',
+            'cover_image' => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
+            'description' => 'required|string',
+            'ref_prefix' => 'required|string',
+            'ref_year' => 'required|string',
+            'ref_digits' => 'required|integer',
+            'is_active' => 'boolean',
+        ]);
+
+        // Ensure it defaults to false if the checkbox is unchecked
+        $validated['is_active'] = $request->has('is_active');
+
+        // 1. Delete the old image if it exists
+        if ($journal->cover_image_path) {
+            Storage::disk('public')->delete($journal->cover_image_path);
+        }
+
+        // 2. Store the new one
+        $path = $request->file('cover_image')->store('journal_covers', 'public');
+        $validated['cover_image_path'] = $path;
+
+        $journal->update($validated);
+        return redirect()->route('journals.index')->with('success', 'Journal updated successfully!');
     }
 }

@@ -17,6 +17,7 @@ class Journal extends Model
         'ref_prefix',
         'ref_year',
         'ref_start_number',
-        'ref_digits'
+        'ref_digits',
+        'is_active'
     ];
 }

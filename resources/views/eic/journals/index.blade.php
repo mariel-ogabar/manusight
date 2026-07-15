@@ -37,7 +37,8 @@
                                 <td class="px-6 py-4 whitespace-nowrap">{{ $journal->acronym }}</td>
                                 <td class="px-6 py-4 whitespace-nowrap">{{ $journal->online_issn }}</td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                                    <a href="#" class="text-indigo-600 hover:text-indigo-900">Edit</a>
+                                    <a href="{{ route('journals.show', $journal) }}" class="text-blue-600 hover:text-blue-900 mr-3">View</a>
+                                    <a href="{{ route('journals.edit', $journal) }}" class="text-indigo-600 hover:text-indigo-900">Edit</a>
                                 </td>
                             </tr>
                         @empty

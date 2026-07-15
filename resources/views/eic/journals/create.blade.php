@@ -1,46 +1,84 @@
 <x-app-layout>
+    <x-slot name="header">
+        <h2 class="font-semibold text-xl text-gray-800 leading-tight">{{ __('Create New Journal') }}</h2>
+    </x-slot>
+
     <div class="py-12">
         <div class="max-w-6xl mx-auto bg-white p-8 rounded shadow">
             <h2 class="text-2xl font-bold mb-6">Create New Journal</h2>
-
+            
             <form action="{{ route('journals.store') }}" method="POST" enctype="multipart/form-data" class="grid grid-cols-3 gap-8">
                 @csrf
                 
                 <div class="col-span-2 space-y-4">
-                    <input type="text" name="title" placeholder="Journal Title *" class="w-full border p-2 rounded" required>
+                    <div>
+                        <label class="block font-medium text-gray-700 mb-1">Journal Title *</label>
+                        <input type="text" name="title" value="{{ old('title') }}" class="w-full border p-2 rounded" required>
+                    </div>
                     
                     <div class="grid grid-cols-2 gap-4">
-                        <input type="text" name="abbreviation" placeholder="Abbreviation *" class="border p-2 rounded" required>
-                        <input type="text" name="acronym" placeholder="Acronym *" class="border p-2 rounded" required>
+                        <div>
+                            <label class="block font-medium text-gray-700 mb-1">Abbreviation *</label>
+                            <input type="text" name="abbreviation" value="{{ old('abbreviation') }}" class="w-full border p-2 rounded" required>
+                        </div>
+                        <div>
+                            <label class="block font-medium text-gray-700 mb-1">Acronym *</label>
+                            <input type="text" name="acronym" value="{{ old('acronym') }}" class="w-full border p-2 rounded" required>
+                        </div>
                     </div>
 
                     <div class="grid grid-cols-2 gap-4">
-                        <input type="text" name="online_issn" placeholder="Online ISSN" class="border p-2 rounded">
-                        <input type="text" name="print_issn" placeholder="Print ISSN" class="border p-2 rounded">
+                        <div>
+                            <label class="block font-medium text-gray-700 mb-1">Online ISSN</label>
+                            <input type="text" name="online_issn" value="{{ old('online_issn') }}" class="w-full border p-2 rounded">
+                        </div>
+                        <div>
+                            <label class="block font-medium text-gray-700 mb-1">Print ISSN</label>
+                            <input type="text" name="print_issn" value="{{ old('print_issn') }}" class="w-full border p-2 rounded">
+                        </div>
                     </div>
 
                     <div class="border-t pt-4 mt-4">
                         <h3 class="font-bold text-lg mb-2">Article Configuration</h3>
                         <div class="grid grid-cols-3 gap-4">
-                            <input type="text" name="ref_prefix" placeholder="Prefix (e.g. JOLIT)" class="border p-2 rounded" required>
-                            <input type="text" name="ref_year" placeholder="Year (e.g. 2026)" class="border p-2 rounded" required>
-                            <input type="number" name="ref_digits" placeholder="Digits (e.g. 3)" class="border p-2 rounded" required>
+                            <div>
+                                <label class="block font-medium text-gray-700 mb-1">Prefix</label>
+                                <input type="text" name="ref_prefix" value="{{ old('ref_prefix') }}" class="w-full border p-2 rounded" required>
+                            </div>
+                            <div>
+                                <label class="block font-medium text-gray-700 mb-1">Year</label>
+                                <input type="text" name="ref_year" value="{{ old('ref_year') }}" class="w-full border p-2 rounded" required>
+                            </div>
+                            <div>
+                                <label class="block font-medium text-gray-700 mb-1">Digits</label>
+                                <input type="number" name="ref_digits" value="{{ old('ref_digits') }}" class="w-full border p-2 rounded" required>
+                            </div>
                         </div>
-                        <p class="text-xs text-gray-500 mt-1">Final Format: PREFIX-YEAR-SEQUENCE (e.g., JOLIT-2026-001)</p>
                     </div>
                 </div>
 
                 <div class="col-span-1">
                     <label class="block text-center font-bold mb-2">Journal Cover Image</label>
-                    <div class="border-2 border-dashed border-gray-300 rounded p-4 text-center h-64 flex flex-col items-center justify-center">
-                        <input type="file" name="cover_image" class="w-full">
-                        <p class="text-xs text-gray-400 mt-2">jpg, jpeg, or png (200 * 300)</p>
+                    <div id="preview-container" class="border-2 border-dashed border-gray-300 rounded p-4 text-center h-64 flex flex-col items-center justify-center relative overflow-hidden">
+                        <img id="image-preview" src="#" class="h-full object-cover hidden">
+                        <span id="placeholder-text" class="text-xs text-gray-400">Click to upload or drag image</span>
+                        <input type="file" name="cover_image" id="file-input" class="absolute inset-0 opacity-0 cursor-pointer" accept="image/*">
+                    </div>
+
+                    <div class="mt-4 p-4 bg-gray-50 rounded border">
+                        <label class="flex items-center space-x-3">
+                            <input type="checkbox" name="is_active" value="1" 
+                                {{ old('is_active', $journal->is_active ?? false) ? 'checked' : '' }}
+                                class="form-checkbox h-5 w-5 text-blue-600">
+                            <span class="font-bold text-gray-700">Open Journal for Submissions</span>
+                        </label>
+                        <p class="text-xs text-gray-500 mt-1">If checked, authors will be able to see this journal and submit manuscripts.</p>
                     </div>
                 </div>
 
                 <div class="col-span-3 space-y-4 mt-4">
                     <label class="block font-semibold">Description *</label>
-                    <textarea name="description" rows="8" class="w-full border p-2 rounded trumbowyg-editor" required></textarea>
+                    <textarea name="description" rows="8" class="w-full border p-2 rounded trumbowyg-editor" required>{{ old('description') }}</textarea>
                 </div>
 
                 <div class="col-span-3 flex justify-end gap-4 mt-6">
@@ -51,3 +89,19 @@
         </div>
     </div>
 </x-app-layout>
+
+<script>
+    document.getElementById('file-input').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                const img = document.getElementById('image-preview');
+                img.src = event.target.result;
+                img.classList.remove('hidden');
+                document.getElementById('placeholder-text').classList.add('hidden');
+            }
+            reader.readAsDataURL(file);
+        }
+    });
+</script>

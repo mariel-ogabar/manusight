@@ -34,6 +34,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/eic/journals', [JournalController::class, 'index'])->name('journals.index');
     Route::get('/eic/journals/create', [JournalController::class, 'create'])->name('journals.create');
     Route::post('/eic/journals', [JournalController::class, 'store'])->name('journals.store');
+    Route::get('/eic/journals/{journal}', [JournalController::class, 'show'])->name('journals.show');
+    Route::get('/eic/journals/{journal}/edit', [JournalController::class, 'edit'])->name('journals.edit');
+    Route::put('/eic/journals/{journal}', [JournalController::class, 'update'])->name('journals.update');
 });
 
 
