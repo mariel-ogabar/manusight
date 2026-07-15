@@ -15,6 +15,12 @@
             <x-input-error :messages="$errors->get('last_name')" class="mt-2" />
         </div>
 
+        <div class="mt-4">
+            <x-label for="middle_initial" :value="__('Middle Initial')" />
+            <x-input id="middle_initial" class="block mt-1 w-full" type="text" 
+                    name="middle_initial" :value="old('middle_initial')" maxlength="5" />
+        </div>
+
         <!-- Email Address -->
         <div class="mt-4">
             <x-input-label for="email" :value="__('Email')" />

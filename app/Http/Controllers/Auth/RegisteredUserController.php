@@ -44,11 +44,18 @@ class RegisteredUserController extends Controller
         $user = User::create([
             'first_name' => $request->first_name,
             'last_name' => $request->last_name,
+            'middle_initial' => $request->middle_initial,
             'email' => $request->email,
             'password' => Hash::make($request->password),
             'role_id' => $authorRole->id,
-            'status' => 'Active',
             'is_password_reset_required' => false,
+        ]);
+
+        $user->authorProfile()->create([
+            'contact_no' => null, // Or from $request if provided
+            'orcid_id'   => null,
+            'biography'  => null,
+            'address'    => null,
         ]);
 
         event(new Registered($user));

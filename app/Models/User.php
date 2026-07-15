@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class User extends Authenticatable
 {
@@ -21,6 +22,7 @@ class User extends Authenticatable
     protected $fillable = [
         'first_name',
         'last_name',
+        'middle_initial',
         'email',
         'password',
         'role_id',
@@ -70,5 +72,10 @@ class User extends Authenticatable
             'twg'      => 'twg.dashboard',
             default    => 'author.dashboard',
         };
+    }
+
+    public function authorProfile(): HasOne
+    {
+        return $this->hasOne(AuthorProfile::class);
     }
 }
