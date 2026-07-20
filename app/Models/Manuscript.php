@@ -1,0 +1,51 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Enums\ManuscriptStatus;
+
+class Manuscript extends Model
+{
+    protected $fillable = [
+        'user_id',
+        'journal_id',
+        'reference_no',
+        'title',
+        'subtitle',
+        'abstract',
+        'page_count',
+        'stage'
+    ];
+
+    public function journal()
+    {
+        return $this->belongsTo(Journal::class);
+    }
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function files(): HasMany
+    {
+        return $this->hasMany(ManuscriptFile::class);
+    }
+
+    public function keywords(): HasMany
+    {
+        return $this->hasMany(ManuscriptKeyword::class);
+    }
+
+    public function coAuthors(): HasMany
+    {
+        return $this->hasMany(CoAuthor::class);
+    }
+
+    public function getLatestFile(string $type)
+    {
+        return $this->files()->where('file_type', $type)->latest('version')->first();
+    }
+}

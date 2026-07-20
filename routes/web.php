@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 
 use App\Http\Controllers\Admin\JournalController;
+use App\Http\Controllers\ManuscriptController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -28,6 +29,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/manuscript/create', function () {
         return view('author.submission_form');
     })->name('manuscript.create');
+
+    Route::post('/manuscripts', [ManuscriptController::class, 'store'])->name('manuscripts.store');
 
 
     // ADMIN ROUTES
