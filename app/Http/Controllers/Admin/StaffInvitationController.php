@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Admin;
 
 use App\Models\User;
 use App\Models\Role;
@@ -11,6 +11,7 @@ use App\Mail\StaffInvitationMail;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Support\Str;
+use App\Http\Controllers\Controller;
 
 class StaffInvitationController extends Controller
 {

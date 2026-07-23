@@ -11,6 +11,12 @@ use Illuminate\Support\Facades\Auth;
 
 class ManuscriptController extends Controller
 {
+    public function dashboard()
+    {
+        $manuscripts = Manuscript::with(['user', 'journal'])->latest()->get();
+
+        return view('eic.dashboard', compact('manuscripts'));
+    }
     public function store(Request $request)
     {
         // 1. Validate all step inputs

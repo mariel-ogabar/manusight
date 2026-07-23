@@ -6,7 +6,8 @@ use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 
 use App\Http\Controllers\Admin\JournalController;
-use App\Http\Controllers\StaffInvitationController;
+use App\Http\Controllers\Admin\StaffInvitationController;
+use App\Http\Controllers\Admin\EicDashboardController;
 
 use App\Http\Controllers\ManuscriptController;
 use App\Http\Controllers\ReviewerController;
@@ -21,6 +22,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         $user = Auth::user();
 
         if ($user instanceof User) {
+            // If the user is an EIC, directly call the controller's index method
+            if ($user->hasRole('eic')) {
+                return (new EicDashboardController)->index();
+            }
+
             $assignedManuscripts = [];
 
             if ($user->hasRole('reviewer')) {
@@ -44,6 +50,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
 
     // ADMIN ROUTES
+
+    // EIC Dashboard
+    Route::get('/eic/dashboard', [EicDashboardController::class, 'index'])->name('eic.dashboard');
+
     // Journal Management Routes
     Route::get('/eic/journals', [JournalController::class, 'index'])->name('journals.index');
     Route::get('/eic/journals/create', [JournalController::class, 'create'])->name('journals.create');
