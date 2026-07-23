@@ -35,10 +35,14 @@
             @endif
         </div>
 
-@if (trim(Auth::user()->role->role_name ?? '') === 'author')
+        @php
+            $roleName = strtolower(trim(Auth::user()->role->role_name ?? ''));
+        @endphp
+
+        @if ($roleName === 'author')
             @include('profile.partials.author-fields')
-        @else
-            <p class="text-red-500">Debug: Condition failed. Role is '{{ Auth::user()->role->role_name ?? 'None' }}'</p>
+        @elseif ($roleName === 'reviewer')
+            @include('profile.partials.reviewer-fields')
         @endif
 
         <div class="flex items-center gap-4">

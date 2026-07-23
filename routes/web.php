@@ -6,7 +6,11 @@ use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 
 use App\Http\Controllers\Admin\JournalController;
+use App\Http\Controllers\StaffInvitationController;
+
 use App\Http\Controllers\ManuscriptController;
+use App\Http\Controllers\ReviewerController;
+
 
 Route::get('/', function () {
     return view('welcome');
@@ -17,7 +21,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         $user = Auth::user();
 
         if ($user instanceof User) {
-            return view($user->getDashboardRoute());
+            $assignedManuscripts = [];
+
+            if ($user->hasRole('reviewer')) {
+                $assignedManuscripts = $user->manuscripts()->get();
+            }
+
+            return view($user->getDashboardRoute(), compact('assignedManuscripts'));
         }
 
         return redirect('/');
@@ -41,7 +51,22 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/eic/journals/{journal}', [JournalController::class, 'show'])->name('journals.show');
     Route::get('/eic/journals/{journal}/edit', [JournalController::class, 'edit'])->name('journals.edit');
     Route::put('/eic/journals/{journal}', [JournalController::class, 'update'])->name('journals.update');
+
+    // Staff Management Routes
+    Route::get('/eic/staff', [StaffInvitationController::class, 'index'])->name('staff.index');
+    Route::get('/eic/staff/create', [StaffInvitationController::class, 'create'])->name('staff.create');
+    Route::post('/eic/invite-staff', [StaffInvitationController::class, 'store'])->name('eic.invite');
+    Route::delete('/eic/staff/{user}', [StaffInvitationController::class, 'destroy'])->name('staff.destroy');
+
+    // REVIEWER ROUTES
+    Route::get('/reviewer/manuscripts/{manuscript}', [ReviewerController::class, 'show'])->name('reviewer.manuscripts.show');
+    Route::post('/reviewer/manuscripts/{manuscript}/review', [ReviewerController::class, 'storeReview'])->name('reviewer.manuscripts.review');
+
 });
+
+// Routes for the invited staff member to set their password
+    Route::get('/invite/accept', [StaffInvitationController::class, 'showSetupForm'])->name('invite.accept');
+    Route::post('/invite/accept', [StaffInvitationController::class, 'completeRegistration'])->name('invite.complete');
 
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');

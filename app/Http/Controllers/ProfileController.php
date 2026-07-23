@@ -34,11 +34,31 @@ class ProfileController extends Controller
         }
         $user->save();
 
-        // Save AUTHOR profile data
-        $user->authorProfile()->updateOrCreate(
-            ['user_id' => $user->id],
-            $request->only(['affiliation', 'contact_no', 'orcid_id', 'biography', 'address'])
-        );
+        // Save AUTHOR profile data if user is an author
+        if ($user->hasRole('author')) {
+            $user->authorProfile()->updateOrCreate(
+                ['user_id' => $user->id],
+                $request->only(['affiliation', 'contact_no', 'orcid_id', 'biography', 'address'])
+            );
+        }
+
+        // Save REVIEWER profile and expertise data if user is a reviewer
+        if ($user->hasRole('reviewer')) {
+            $user->reviewerProfile()->updateOrCreate(
+                ['user_id' => $user->id],
+                $request->only(['contact_number', 'orcid', 'address', 'subject'])
+            );
+
+            // Sync reviewer expertise keywords
+            $user->reviewerExpertises()->delete();
+            if ($request->has('expertise') && is_array($request->expertise)) {
+                foreach ($request->expertise as $keyword) {
+                    if (!empty(trim($keyword))) {
+                        $user->reviewerExpertises()->create(['keyword' => trim($keyword)]);
+                    }
+                }
+            }
+        }
 
         return Redirect::route('profile.edit')->with('status', 'profile-updated');
     }

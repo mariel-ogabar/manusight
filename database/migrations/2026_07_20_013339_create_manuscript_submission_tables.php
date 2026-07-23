@@ -19,7 +19,7 @@ return new class extends Migration
             $table->string('subtitle')->nullable();
             $table->text('abstract');
             $table->integer('page_count');
-            $table->string('status')->default('submitted'); // submitted, initial review, under_review, revision
+            $table->string('stage')->default('submission'); // submission, editorial_assessment, peer_review, revision, copyediting, production, publication
             $table->timestamps();
         });
 
