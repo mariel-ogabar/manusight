@@ -1,241 +1,797 @@
 <x-app-layout>
-    <div class="py-12" x-data="{ 
-        step: 1, 
-        journal_id: @js(old('journal_id', '')),
-        keywords: @js(old('keywords', [])), 
-        newKeyword: '',
-        coAuthors: @js(old('co_authors', [['name' => '', 'email' => '', 'affiliation' => '', 'role' => '']])),
-        addKeyword() {
-            if(this.newKeyword.trim() !== '') {
-                this.keywords.push(this.newKeyword.trim());
-                this.newKeyword = '';
-            }
-        },
-        removeKeyword(index) {
-            this.keywords.splice(index, 1);
-        },
-        addCoAuthor() {
-            this.coAuthors.push({ name: '', email: '', affiliation: '', role: '' });
-        },
-        removeCoAuthor(index) {
-            this.coAuthors.splice(index, 1);
-        }
-    }">
-        <div class="max-w-4xl mx-auto sm:px-6 lg:px-8">
-            
-            <!-- Header -->
-            <div class="mb-6">
-                <a href="{{ route('dashboard') }}" class="text-sm text-gray-500 hover:text-gray-700">&larr; Back to Dashboard</a>
-                <h2 class="text-2xl font-bold mt-2 text-gray-900">Submit New Manuscript</h2>
-                <p class="text-sm text-gray-600">Complete all steps to submit your manuscript for review.</p>
+    @php
+        $user = auth()->user();
+        $authorProfile = $user ? $user->authorProfile : null;
+        $journals = \App\Models\Journal::where('is_active', true)->get();
+    @endphp
+
+    <div class="py-6 px-4 sm:px-6 max-w-4xl mx-auto w-full font-sans text-sm">
+        
+        <!-- MANUSCRIPT SUBMITTED SUCCESS STATE -->
+        <div id="successState" class="py-20 px-4 flex flex-col items-center justify-center text-center hidden animate-fade-in">
+            <div class="w-16 h-16 bg-[#E6F8ED] rounded-full flex items-center justify-center mb-5">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 text-[#10B981]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
             </div>
 
-            <!-- Main Form wrapping all steps -->
-            <form action="{{ route('manuscripts.store') }}" method="POST" enctype="multipart/form-data" class="bg-white shadow rounded-lg p-6">
+            <h2 class="text-2xl font-bold text-[#11244E] mb-2">Manuscript Submitted!</h2>
+            <p class="text-gray-500 text-xs leading-relaxed max-w-sm mb-1">
+                Your manuscript has been received and is now<br>under initial review.
+            </p>
+            <p class="text-gray-400 text-[11px] leading-relaxed max-w-md mb-8">
+                You will be notified by email and in-app as it progresses through each stage.
+            </p>
+
+            <a href="{{ route('dashboard') }}" class="bg-[#11244E] hover:bg-[#1E386B] text-white px-6 py-2.5 rounded-xl text-xs font-semibold shadow-sm transition">
+                Return to Dashboard
+            </a>
+        </div>
+
+        <!-- MAIN FORM CONTAINER -->
+        <div id="formContainer">
+            <!-- Back Link -->
+            <a href="{{ route('dashboard') }}" class="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#11244E] transition-colors mb-4">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                </svg>
+                Back to Dashboard
+            </a>
+
+            <!-- Header -->
+            <div class="mb-6">
+                <h1 class="text-2xl font-bold text-[#11244E]">Submit New Manuscript</h1>
+                <p class="text-gray-500 mt-0.5 text-xs">Complete all steps to submit your manuscript for review.</p>
+            </div>
+
+            <!-- Stepper Indicator -->
+            <div class="flex items-center justify-between mb-8 relative max-w-2xl mx-auto">
+                <div class="absolute top-1/2 left-0 w-full h-0.5 bg-gray-200 -z-10 -translate-y-1/2"></div>
+                
+                <div class="flex flex-col items-center gap-1.5 relative bg-[#F8FAFC] px-2 step-indicator active" data-step="1">
+                    <div class="w-8 h-8 rounded-full border-2 flex items-center justify-center font-bold text-xs bg-white border-[#11244E] text-[#11244E] step-circle transition-colors">1</div>
+                    <span class="text-[11px] font-semibold text-[#11244E] text-center max-w-[70px] step-text">Details</span>
+                </div>
+                <div class="flex flex-col items-center gap-1.5 relative bg-[#F8FAFC] px-2 step-indicator" data-step="2">
+                    <div class="w-8 h-8 rounded-full border-2 flex items-center justify-center font-bold text-xs bg-white border-gray-300 text-gray-400 step-circle transition-colors">2</div>
+                    <span class="text-[11px] font-medium text-gray-400 text-center max-w-[70px] step-text">Author</span>
+                </div>
+                <div class="flex flex-col items-center gap-1.5 relative bg-[#F8FAFC] px-2 step-indicator" data-step="3">
+                    <div class="w-8 h-8 rounded-full border-2 flex items-center justify-center font-bold text-xs bg-white border-gray-300 text-gray-400 step-circle transition-colors">3</div>
+                    <span class="text-[11px] font-medium text-gray-400 text-center max-w-[70px] step-text">Co-Authors</span>
+                </div>
+                <div class="flex flex-col items-center gap-1.5 relative bg-[#F8FAFC] px-2 step-indicator" data-step="4">
+                    <div class="w-8 h-8 rounded-full border-2 flex items-center justify-center font-bold text-xs bg-white border-gray-300 text-gray-400 step-circle transition-colors">4</div>
+                    <span class="text-[11px] font-medium text-gray-400 text-center max-w-[70px] step-text">Files</span>
+                </div>
+                <div class="flex flex-col items-center gap-1.5 relative bg-[#F8FAFC] px-2 step-indicator" data-step="5">
+                    <div class="w-8 h-8 rounded-full border-2 flex items-center justify-center font-bold text-xs bg-white border-gray-300 text-gray-400 step-circle transition-colors">5</div>
+                    <span class="text-[11px] font-medium text-gray-400 text-center max-w-[70px] step-text">Agreement</span>
+                </div>
+            </div>
+
+            <!-- Form -->
+            <form action="{{ route('manuscripts.store') }}" method="POST" enctype="multipart/form-data" id="submitManuscriptForm">
                 @csrf
 
-                <!-- Global Persistent Hidden Input for Journal Selection across all steps -->
-                <input type="hidden" name="journal_id" x-model="journal_id">
-
-                <!-- Display Validation Errors from Controller -->
-                @if ($errors->any())
-                    <div class="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-md text-sm">
-                        <p class="font-bold">Please fix the following errors before submitting:</p>
-                        <ul class="list-disc pl-5 mt-1 space-y-1">
-                            @foreach ($errors->all() as $error)
-                                <li>{{ $error }}</li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @endif
-
                 <!-- STEP 1: Manuscript Details -->
-                <div x-show="step === 1" class="space-y-6">
-                    <h3 class="text-lg font-medium text-gray-900">Manuscript Details</h3>
-                    
-                    <div>
-                        <x-input-label for="journal_id" value="Target Journal *" />
-                        <select id="journal_id" x-model="journal_id" class="w-full border-gray-300 rounded-md shadow-sm mt-1" required>
-                            <option value="">Select Journal</option>
-                            @foreach(\App\Models\Journal::where('is_active', true)->get() as $journal)
-                                <option value="{{ $journal->id }}">
-                                    {{ $journal->title }} ({{ $journal->ref_prefix }})
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-
-                    <div>
-                        <x-input-label for="title" value="Title *" />
-                        <x-text-input id="title" name="title" value="{{ old('title') }}" class="w-full mt-1" placeholder="Enter the full title of your manuscript" />
-                    </div>
-
-                    <div>
-                        <x-input-label for="subtitle" value="Subtitle (optional)" />
-                        <x-text-input id="subtitle" name="subtitle" value="{{ old('subtitle') }}" class="w-full mt-1" placeholder="Enter a subtitle if applicable" />
-                    </div>
-
-                    <div>
-                        <x-input-label for="abstract" value="Abstract *" />
-                        <textarea id="abstract" name="abstract" rows="4" class="w-full border-gray-300 rounded-md shadow-sm mt-1" placeholder="Provide a concise abstract (150–300 words)">{{ old('abstract') }}</textarea>
-                    </div>
-
-                    <!-- Keywords Dynamic Inputs -->
-                    <div>
-                        <x-input-label value="Keywords *" />
-                        <div class="flex gap-2 mt-1">
-                            <x-text-input x-model="newKeyword" @keydown.enter.prevent="addKeyword()" placeholder="Type a keyword and click Add..." class="w-full" />
-                            <button type="button" @click="addKeyword()" class="px-4 py-2 bg-indigo-900 text-white rounded-md text-sm font-semibold">Add</button>
-                        </div>
-                        <p class="text-xs text-gray-500 mt-1">Make sure to click "Add" for each keyword so it appears as a tag below before proceeding.</p>
+                <div class="form-step active" id="step-1">
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+                        <h2 class="text-base font-bold text-gray-900 mb-4">Manuscript Details</h2>
                         
-                        <div class="flex flex-wrap gap-2 mt-2">
-                            <template x-for="(kw, index) in keywords" :key="index">
-                                <span class="inline-flex items-center px-3 py-1 rounded-full text-sm bg-gray-100 text-gray-800">
-                                    <span x-text="kw"></span>
-                                    <input type="hidden" name="keywords[]" :value="kw">
-                                    <button type="button" @click="removeKeyword(index)" class="ml-2 text-red-500 font-bold">&times;</button>
-                                </span>
-                            </template>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">Target Journal <span class="text-gray-400 font-normal">(optional)</span></label>
+                                <select name="journal_id" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none bg-white">
+                                    <option value="" selected>Select a journal to submit to...</option>
+                                    @foreach($journals as $journal)
+                                        <option value="{{ $journal->id }}">{{ $journal->title }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">Title <span class="text-red-500">*</span></label>
+                                <input type="text" name="title" placeholder="Enter the full title of your manuscript" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none transition" required>
+                            </div>
+                            
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">Subtitle <span class="text-gray-400 font-normal">(optional)</span></label>
+                                <input type="text" name="subtitle" placeholder="Enter a subtitle if applicable" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none transition">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">Abstract <span class="text-red-500">*</span></label>
+                                <textarea name="abstract" rows="3" placeholder="Provide a concise abstract (150-250 words)" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none transition resize-none" required></textarea>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">Keywords <span class="text-red-500">*</span></label>
+                                <div class="flex flex-wrap gap-1.5 mb-2" id="keywordContainer"></div>
+                                <div class="flex gap-2">
+                                    <input type="text" id="keywordInput" placeholder="Type keyword and press Enter" class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none">
+                                    <button type="button" id="addKeywordBtn" class="border border-dashed border-[#11244E] text-[#11244E] hover:bg-blue-50 px-3 py-2 rounded-lg text-xs font-semibold transition flex items-center gap-1">
+                                        + Add Keyword
+                                    </button>
+                                </div>
+                                <p class="text-[11px] text-gray-500 mt-1">Provide 3-5 keywords.</p>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">No. of Pages <span class="text-red-500">*</span></label>
+                                <input type="number" name="page_count" placeholder="e.g. 12" min="1" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none transition" required>
+                            </div>
                         </div>
                     </div>
-
-                    <div>
-                        <x-input-label for="page_count" value="No. of Pages *" />
-                        <x-text-input id="page_count" name="page_count" type="number" value="{{ old('page_count') }}" class="w-full mt-1" placeholder="e.g. 12" />
+                    
+                    <div class="flex justify-between mt-5">
+                        <a href="{{ route('dashboard') }}" class="px-5 py-2 border border-gray-300 text-gray-700 rounded-lg text-xs font-medium hover:bg-gray-50 transition">Cancel</a>
+                        <button type="button" class="next-btn px-5 py-2 bg-[#11244E] text-white rounded-lg text-xs font-semibold hover:bg-[#1E386B] transition shadow-sm flex items-center gap-1.5">
+                            Next Step <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
+                        </button>
                     </div>
                 </div>
 
                 <!-- STEP 2: Author Information -->
-                <div x-show="step === 2" class="space-y-6" style="display: none;">
-                    <h3 class="text-lg font-medium text-gray-900">Author Information</h3>
-                    <p class="text-sm text-gray-600">Your profile details will be pulled automatically from your account settings.</p>
-                    
-                    <div class="grid grid-cols-3 gap-4">
-                        <div>
-                            <x-input-label value="First Name" />
-                            <x-text-input value="{{ auth()->user()->first_name ?? '' }}" disabled class="w-full mt-1 bg-gray-100" />
-                        </div>
-                        <div>
-                            <x-input-label value="Middle Initial" />
-                            <x-text-input value="{{ auth()->user()->middle_initial ?? '' }}" disabled class="w-full mt-1 bg-gray-100" />
-                        </div>
-                        <div>
-                            <x-input-label value="Last Name" />
-                            <x-text-input value="{{ auth()->user()->last_name ?? '' }}" disabled class="w-full mt-1 bg-gray-100" />
+                <div class="form-step hidden" id="step-2">
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+                        <h2 class="text-base font-bold text-gray-900 mb-1">Author Information</h2>
+                        <p class="text-xs text-gray-500 mb-5">Confirm your details. To update permanent records, please visit Account Settings.</p>
+                        
+                        <div class="space-y-4">
+                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-4">
+                                <div class="sm:col-span-5">
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">First Name <span class="text-red-500">*</span></label>
+                                    <input type="text" name="author_first_name" value="{{ old('author_first_name', optional($user)->first_name) }}" placeholder="Jane" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none transition" required>
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">M.I. <span class="text-gray-400 font-normal">(optional)</span></label>
+                                    <input type="text" name="author_middle_initial" value="{{ old('author_middle_initial', optional($user)->middle_initial) }}" placeholder="A." maxlength="3" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none transition">
+                                </div>
+                                <div class="sm:col-span-5">
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">Last Name <span class="text-red-500">*</span></label>
+                                    <input type="text" name="author_last_name" value="{{ old('author_last_name', optional($user)->last_name) }}" placeholder="Smith" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none transition" required>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">Email Address <span class="text-red-500">*</span></label>
+                                    <input type="email" name="author_email" value="{{ old('author_email', optional($user)->email) }}" placeholder="jane.smith@university.edu" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none transition" required>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">Contact Number <span class="text-red-500">*</span></label>
+                                    <input type="tel" id="contactNumberInput" name="author_contact" value="{{ old('author_contact', optional($authorProfile)->contact_no ?? '+63 9') }}" placeholder="+63 900 000 0000" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none transition" required>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">Author Biography <span class="text-red-500">*</span></label>
+                                <textarea name="author_biography" rows="3" placeholder="Brief professional biography (100-750 words)..." class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none transition resize-none" required>{{ old('author_biography', optional($authorProfile)->biography ?? optional($user)->biography) }}</textarea>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">ORCID ID <span class="text-gray-400 font-normal">(optional)</span></label>
+                                <input type="text" id="orcidInput" name="author_orcid" value="{{ old('author_orcid', optional($authorProfile)->orcid_id ?? 'https://orcid.org/') }}" placeholder="https://orcid.org/xxxx-xxxx-xxxx-xxxx" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none transition">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">Address <span class="text-gray-400 font-normal">(optional)</span></label>
+                                <input type="text" name="author_address" value="{{ old('author_address', optional($authorProfile)->address ?? optional($user)->address) }}" placeholder="Street, City, Province, Country" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none transition">
+                            </div>
                         </div>
                     </div>
 
-                    <div>
-                        <x-input-label value="Email Address" />
-                        <x-text-input value="{{ auth()->user()->email }}" disabled class="w-full mt-1 bg-gray-100" />
-                    </div>
-
-                    <div>
-                        <x-input-label value="Institutional Affiliation" />
-                        <x-text-input value="{{ auth()->user()->authorProfile->affiliation ?? '' }}" disabled class="w-full mt-1 bg-gray-100" />
-                    </div>
-
-                    <div>
-                        <x-input-label value="Biography" />
-                        <textarea disabled rows="3" class="w-full border-gray-300 rounded-md shadow-sm mt-1 bg-gray-100">{{ auth()->user()->authorProfile->biography ?? '' }}</textarea>
+                    <div class="flex justify-between mt-5">
+                        <button type="button" class="prev-btn px-5 py-2 border border-gray-300 text-gray-700 rounded-lg text-xs font-medium hover:bg-gray-50 transition">Previous</button>
+                        <button type="button" class="next-btn px-5 py-2 bg-[#11244E] text-white rounded-lg text-xs font-semibold hover:bg-[#1E386B] transition shadow-sm flex items-center gap-1.5">
+                            Next Step <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
+                        </button>
                     </div>
                 </div>
 
                 <!-- STEP 3: Co-Authors -->
-                <div x-show="step === 3" class="space-y-6" style="display: none;">
-                    <div class="flex justify-between items-center">
-                        <h3 class="text-lg font-medium text-gray-900">Co-Authors</h3>
-                        <button type="button" @click="addCoAuthor()" class="text-sm text-indigo-600 font-semibold">+ Add Co-Author</button>
+                <div class="form-step hidden" id="step-3">
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h2 class="text-base font-bold text-gray-900">Co-Authors</h2>
+                                <p class="text-xs text-gray-500 mt-0.5">Add co-authors in the order they should appear in the publication.</p>
+                            </div>
+                            <button type="button" id="addCoAuthorBtn" class="text-[#11244E] font-semibold text-xs hover:underline flex items-center gap-1">
+                                + Add Co-Author
+                            </button>
+                        </div>
+                        
+                        <div id="coAuthorsContainer" class="space-y-4">
+                            <div class="co-author-block border border-gray-100 bg-gray-50/50 p-4 rounded-xl relative">
+                                <h4 class="text-xs font-bold text-gray-700 mb-3">Co-Author 1</h4>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+                                    <input type="text" name="co_authors[0][name]" placeholder="Full name" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none">
+                                    <input type="email" name="co_authors[0][email]" placeholder="Email address (e.g. name@domain.com)" class="coauthor-email-input w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none">
+                                </div>
+                                <div class="mb-3">
+                                    <input type="text" name="co_authors[0][affiliation]" placeholder="Institutional affiliation" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none">
+                                </div>
+                                <div class="mb-3">
+                                    <label class="block text-[11px] font-medium text-gray-500 mb-1">Contribution Role (optional)</label>
+                                    <select name="co_authors[0][role]" class="role-select w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none bg-white">
+                                        <option value="" disabled selected>Select role...</option>
+                                        <option value="Adviser">Adviser</option>
+                                        <option value="Not Adviser">Not Adviser</option>
+                                    </select>
+                                </div>
+                                <div class="doi-container hidden mt-3 pt-3 border-t border-gray-200">
+                                    <label class="block text-[11px] font-bold text-gray-600 uppercase tracking-wider mb-1">Adviser DOI Link</label>
+                                    <input type="text" name="co_authors[0][doi_link]" value="https://doi.org/" placeholder="https://doi.org/10.xxxx/xxxxx" class="coauthor-doi-input w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none bg-white">
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
-                    <template x-for="(author, index) in coAuthors" :key="index">
-                        <div class="p-4 border border-gray-200 rounded-lg space-y-4 relative bg-gray-50">
-                            <div class="flex justify-between items-center">
-                                <span class="font-medium text-sm text-gray-700" x-text="'Co-Author ' + (index + 1)"></span>
-                                <button type="button" @click="removeCoAuthor(index)" x-show="coAuthors.length > 1" class="text-red-500 text-sm">Remove</button>
-                            </div>
-                            <div class="grid grid-cols-2 gap-4">
-                                <input type="text" x-model="author.name" :name="'co_authors[' + index + '][name]'" placeholder="Full Name" class="border-gray-300 rounded-md shadow-sm w-full" />
-                                <input type="email" x-model="author.email" :name="'co_authors[' + index + '][email]'" placeholder="Email Address" class="border-gray-300 rounded-md shadow-sm w-full" />
-                            </div>
-                            <input type="text" x-model="author.affiliation" :name="'co_authors[' + index + '][affiliation]'" placeholder="Institutional Affiliation" class="border-gray-300 rounded-md shadow-sm w-full" />
-                        </div>
-                    </template>
+                    <div class="flex justify-between mt-5">
+                        <button type="button" class="prev-btn px-5 py-2 border border-gray-300 text-gray-700 rounded-lg text-xs font-medium hover:bg-gray-50 transition">Previous</button>
+                        <button type="button" class="next-btn px-5 py-2 bg-[#11244E] text-white rounded-lg text-xs font-semibold hover:bg-[#1E386B] transition shadow-sm flex items-center gap-1.5">
+                            Next Step <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
+                        </button>
+                    </div>
                 </div>
 
                 <!-- STEP 4: File Uploads -->
-                <div x-show="step === 4" class="space-y-6" style="display: none;">
-                    <h3 class="text-lg font-medium text-gray-900">File Uploads</h3>
+                <div class="form-step hidden" id="step-4">
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+                        <h2 class="text-base font-bold text-gray-900 mb-4">File Uploads</h2>
+                        
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1.5">Manuscript File <span class="text-red-500">*</span></label>
+                                <div class="file-dropzone border-2 border-dashed border-gray-300 hover:border-black rounded-xl p-5 text-center transition relative overflow-hidden group cursor-pointer" id="dropzone-manuscript">
+                                    <input type="file" name="manuscript_file" id="file-manuscript" accept=".doc,.docx,.pdf" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10 file-input" required>
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-gray-400 group-hover:text-black mx-auto mb-2 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                                    </svg>
+                                    <p class="text-xs font-medium text-gray-900 mb-0.5 file-name-display">Upload Manuscript File</p>
+                                    <p class="text-[11px] text-gray-500 mb-3">DOC, DOCX or PDF — max 25 MB</p>
+                                    <span class="bg-[#11244E] text-white px-3 py-1.5 rounded-lg text-xs font-semibold pointer-events-none">Choose File</span>
+                                </div>
+                            </div>
 
-                    <div>
-                        <x-input-label value="Manuscript File * (PDF, DOCX - max 25MB)" />
-                        <input type="file" name="manuscript_file" accept=".pdf,.docx" class="mt-1 block w-full border border-gray-300 rounded-md p-2">
-                        @error('manuscript_file')
-                            <p class="text-red-600 text-xs mt-1">{{ $message }}</p>
-                        @enderror
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1.5">Cover Letter <span class="text-gray-400 font-normal">(optional)</span></label>
+                                <div class="file-dropzone border-2 border-dashed border-gray-300 hover:border-black rounded-xl p-5 text-center transition relative overflow-hidden group cursor-pointer" id="dropzone-cover">
+                                    <input type="file" name="cover_letter" id="file-cover" accept=".doc,.docx,.pdf" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10 file-input">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-gray-400 group-hover:text-black mx-auto mb-2 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                                    </svg>
+                                    <p class="text-xs font-medium text-gray-900 mb-0.5 file-name-display">Upload Cover Letter</p>
+                                    <p class="text-[11px] text-gray-500 mb-3">DOC, DOCX, PDF — max 5 MB</p>
+                                    <span class="bg-[#11244E] text-white px-3 py-1.5 rounded-lg text-xs font-semibold pointer-events-none">Choose File</span>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1.5">Supplementary Files <span class="text-gray-400 font-normal">(optional)</span></label>
+                                <div class="file-dropzone border-2 border-dashed border-gray-300 hover:border-black rounded-xl p-5 text-center transition relative overflow-hidden group cursor-pointer" id="dropzone-supp">
+                                    <input type="file" name="supplementary_file" id="file-supp" accept=".doc,.docx,.pdf,.zip" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10 file-input">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-gray-400 group-hover:text-black mx-auto mb-2 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                                    </svg>
+                                    <p class="text-xs font-medium text-gray-900 mb-0.5 file-name-display">Upload Supplementary Files</p>
+                                    <p class="text-[11px] text-gray-500 mb-3">DOC, DOCX, PDF or ZIP — max 50 MB</p>
+                                    <span class="bg-[#11244E] text-white px-3 py-1.5 rounded-lg text-xs font-semibold pointer-events-none">Choose File</span>
+                                </div>
+                            </div>
+
+                            <div class="pt-1">
+                                <button type="button" id="openGuideModal" class="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-800 transition focus:outline-none">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
+                                    View Complete Submission Guide &gt;
+                                </button>
+                            </div>
+                        </div>
                     </div>
 
-                    <div>
-                        <x-input-label value="Cover Letter (optional)" />
-                        <input type="file" name="cover_letter" accept=".pdf,.docx" class="mt-1 block w-full border border-gray-300 rounded-md p-2">
-                    </div>
-
-                    <div>
-                        <x-input-label value="Supplementary File (optional)" />
-                        <input type="file" name="supplementary_file" class="mt-1 block w-full border border-gray-300 rounded-md p-2">
-                    </div>
-                </div>
-
-                <!-- STEP 5: Agreement -->
-                <div x-show="step === 5" class="space-y-4" style="display: none;">
-                    <h3 class="text-lg font-medium text-gray-900">Submission Agreement</h3>
-                    <p class="text-sm text-gray-600">Please review and check all agreement items before submitting your manuscript.</p>
-
-                    <div class="space-y-2 border p-4 rounded-md bg-gray-50">
-                        <label class="flex items-center space-x-3 text-sm text-gray-700">
-                            <input type="checkbox" class="rounded border-gray-300">
-                            <span>I confirm that all manuscript information provided is accurate and complete.</span>
-                        </label>
-                        <label class="flex items-center space-x-3 text-sm text-gray-700">
-                            <input type="checkbox" class="rounded border-gray-300">
-                            <span>I confirm that the manuscript follows the required submission guidelines of this journal.</span>
-                        </label>
-                        <label class="flex items-center space-x-3 text-sm text-gray-700">
-                            <input type="checkbox" class="rounded border-gray-300">
-                            <span>I confirm that the uploaded file is the final version of the manuscript.</span>
-                        </label>
-                        <label class="flex items-center space-x-3 text-sm text-gray-700">
-                            <input type="checkbox" class="rounded border-gray-300">
-                            <span>I confirm this manuscript is original and unpublished. It is not currently under consideration by any other journal or publication.</span>
-                        </label>
-                        <label class="flex items-center space-x-3 text-sm text-gray-700">
-                            <input type="checkbox" class="rounded border-gray-300">
-                            <span>I agree to the copyright terms and conditions. I understand that if accepted, copyright will be transferred to the publisher.</span>
-                        </label>
-                        <label class="flex items-center space-x-3 text-sm text-gray-700">
-                            <input type="checkbox" class="rounded border-gray-300">
-                            <span>I consent to the collection and processing of my personal data in accordance with the privacy policy.</span>
-                        </label>
-                        <label class="flex items-center space-x-3 text-sm text-gray-700">
-                            <input type="checkbox" class="rounded border-gray-300">
-                            <span>I confirm there are no undisclosed conflicts of interest related to the content of this manuscript.</span>
-                        </label>
-                        <label class="flex items-center space-x-3 text-sm text-gray-700">
-                            <input type="checkbox" class="rounded border-gray-300">
-                            <span>I acknowledge the terms and conditions of manuscript submission to this journal.</span>
-                        </label>
+                    <div class="flex justify-between mt-5">
+                        <button type="button" class="prev-btn px-5 py-2 border border-gray-300 text-gray-700 rounded-lg text-xs font-medium hover:bg-gray-50 transition">Previous</button>
+                        <button type="button" class="next-btn px-5 py-2 bg-[#11244E] text-white rounded-lg text-xs font-semibold hover:bg-[#1E386B] transition shadow-sm flex items-center gap-1.5">
+                            Next Step <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
+                        </button>
                     </div>
                 </div>
 
-                <!-- Wizard Navigation Buttons -->
-                <div class="flex justify-between mt-8 pt-4 border-t border-gray-200">
-                    <button type="button" x-show="step > 1" @click="step--" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-md text-sm font-semibold">Previous</button>
-                    <div></div> <!-- spacer -->
-                    <button type="button" x-show="step < 5" @click="step++" class="px-4 py-2 bg-indigo-900 text-white rounded-md text-sm font-semibold">Next Step</button>
-                    <button type="submit" x-show="step === 5" class="px-6 py-2 bg-green-600 text-white rounded-md text-sm font-semibold">Submit Manuscript</button>
+                <!-- STEP 5: Submission Agreement -->
+                <div class="form-step hidden" id="step-5">
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+                        <h2 class="text-base font-bold text-gray-900 mb-1">Submission Agreement</h2>
+                        <p class="text-xs text-gray-500 mb-4">Please read and accept all agreement items before submitting your manuscript.</p>
+                        
+                        <div class="border border-gray-200 rounded-xl overflow-hidden mb-4">
+                            <div class="bg-gray-50 px-4 py-2.5 border-b border-gray-200">
+                                <span class="text-[10px] font-bold text-gray-500 uppercase tracking-wider">Submission Agreements</span>
+                            </div>
+                            <div class="divide-y divide-gray-100 text-xs">
+                                <label class="flex items-start gap-2.5 p-4 hover:bg-gray-50 cursor-pointer transition">
+                                    <input type="checkbox" class="agreement-check mt-0.5 w-4 h-4 text-[#11244E] rounded border-gray-300 focus:ring-[#11244E]">
+                                    <span class="text-gray-700 font-medium leading-relaxed">I confirm that all manuscript information provided is accurate and complete.</span>
+                                </label>
+                                <label class="flex items-start gap-2.5 p-4 hover:bg-gray-50 cursor-pointer transition">
+                                    <input type="checkbox" class="agreement-check mt-0.5 w-4 h-4 text-[#11244E] rounded border-gray-300 focus:ring-[#11244E]">
+                                    <span class="text-gray-700 font-medium leading-relaxed">I confirm that the manuscript follows the required submission guidelines of this journal.</span>
+                                </label>
+                                <label class="flex items-start gap-2.5 p-4 hover:bg-gray-50 cursor-pointer transition">
+                                    <input type="checkbox" class="agreement-check mt-0.5 w-4 h-4 text-[#11244E] rounded border-gray-300 focus:ring-[#11244E]">
+                                    <span class="text-gray-700 font-medium leading-relaxed">I confirm that the uploaded file is the final version of the manuscript.</span>
+                                </label>
+                                <label class="flex items-start gap-2.5 p-4 hover:bg-gray-50 cursor-pointer transition">
+                                    <input type="checkbox" class="agreement-check mt-0.5 w-4 h-4 text-[#11244E] rounded border-gray-300 focus:ring-[#11244E]">
+                                    <span class="text-gray-700 font-medium leading-relaxed">I confirm this manuscript is original and unpublished. It is not currently under consideration by any other journal or publication.</span>
+                                </label>
+                                <label class="flex items-start gap-2.5 p-4 hover:bg-gray-50 cursor-pointer transition">
+                                    <input type="checkbox" class="agreement-check mt-0.5 w-4 h-4 text-[#11244E] rounded border-gray-300 focus:ring-[#11244E]">
+                                    <span class="text-gray-700 font-medium leading-relaxed">I agree to the copyright terms and conditions. I understand that if accepted, copyright will be transferred to the publisher.</span>
+                                </label>
+                                <label class="flex items-start gap-2.5 p-4 hover:bg-gray-50 cursor-pointer transition">
+                                    <input type="checkbox" class="agreement-check mt-0.5 w-4 h-4 text-[#11244E] rounded border-gray-300 focus:ring-[#11244E]">
+                                    <span class="text-gray-700 font-medium leading-relaxed">I consent to the collection and processing of my personal data in accordance with the privacy policy.</span>
+                                </label>
+                                <label class="flex items-start gap-2.5 p-4 hover:bg-gray-50 cursor-pointer transition">
+                                    <input type="checkbox" class="agreement-check mt-0.5 w-4 h-4 text-[#11244E] rounded border-gray-300 focus:ring-[#11244E]">
+                                    <span class="text-gray-700 font-medium leading-relaxed">I confirm there are no undisclosed conflicts of interest related to the content of this manuscript.</span>
+                                </label>
+                                <label class="flex items-start gap-2.5 p-4 hover:bg-gray-50 cursor-pointer transition">
+                                    <input type="checkbox" class="agreement-check mt-0.5 w-4 h-4 text-[#11244E] rounded border-gray-300 focus:ring-[#11244E]">
+                                    <span class="text-gray-700 font-medium leading-relaxed">I acknowledge the terms and conditions of manuscript submission to this journal.</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Select All Checkbox separated at the bottom in bold -->
+                        <div class="mt-4 pt-3 border-t border-gray-100">
+                            <label class="inline-flex items-center gap-2.5 cursor-pointer">
+                                <input type="checkbox" id="selectAllCheckbox" class="w-4 h-4 text-[#11244E] rounded border-gray-300 focus:ring-[#11244E]">
+                                <span class="text-xs font-bold text-[#11244E]">Select All Agreements</span>
+                            </label>
+                        </div>
+
+                        <div id="agreementStatus" class="bg-yellow-50 border border-yellow-200 text-yellow-700 px-4 py-3 rounded-xl text-xs font-medium flex items-center gap-2.5 mb-4 mt-4 transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                            </svg>
+                            <span>Please click "Save" to finalize your submission agreement before proceeding.</span>
+                        </div>
+
+                        <button type="button" id="saveAgreementBtn" class="w-full py-2.5 bg-[#11244E] text-white rounded-xl text-xs font-bold hover:bg-[#1E386B] transition shadow-sm opacity-50 cursor-not-allowed" disabled>
+                            Save
+                        </button>
+                    </div>
+
+                    <div class="flex justify-between mt-5">
+                        <button type="button" class="prev-btn px-5 py-2 border border-gray-300 text-gray-700 rounded-lg text-xs font-medium hover:bg-gray-50 transition">Previous</button>
+                        <button type="button" id="finalSubmitBtn" class="px-5 py-2 bg-[#10B981] text-white rounded-lg text-xs font-bold hover:bg-[#059669] transition shadow-sm flex items-center gap-1.5 opacity-50 cursor-not-allowed" disabled>
+                            Submit Manuscript
+                        </button>
+                    </div>
                 </div>
+
             </form>
         </div>
     </div>
+
+    <!-- UNIFIED SUBMISSION GUIDE MODAL -->
+    <div id="guideModal" class="fixed inset-0 z-[99] flex items-center justify-center bg-black/50 backdrop-blur-sm pt-16 pb-4 px-4 overflow-y-auto hidden">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[85vh] flex flex-col overflow-hidden animate-fade-in my-auto text-xs">
+            
+            <div class="flex items-center justify-between px-5 py-4 border-b border-gray-100 flex-shrink-0 bg-white">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-blue-50 text-[#11244E] flex items-center justify-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-sm text-[#11244E]">Unified Submission Guide</h3>
+                        <p class="text-[10px] text-gray-500">Everything you need to know before submitting</p>
+                    </div>
+                </div>
+                <button type="button" id="closeGuideModal" class="text-gray-400 hover:text-gray-600 p-1 rounded-lg hover:bg-gray-100 transition">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                </button>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-4 text-gray-600">
+                <div class="flex gap-3">
+                    <div class="w-6 h-6 rounded-full bg-[#11244E] text-white flex items-center justify-center font-bold text-[10px] flex-shrink-0 mt-0.5">1</div>
+                    <div>
+                        <h4 class="font-bold text-gray-900 mb-0.5 text-xs">IMRAD Structure</h4>
+                        <p class="leading-relaxed text-[11px]">Your manuscript must follow the IMRAD format: <strong class="text-gray-900">Introduction</strong> (background and objectives), <strong class="text-gray-900">Methods</strong> (study design and procedures), <strong class="text-gray-900">Results</strong> (findings with data), and <strong class="text-gray-900">Discussion</strong> (interpretation and conclusions). Ensure each section is clearly labeled and logically developed.</p>
+                    </div>
+                </div>
+                <div class="flex gap-3">
+                    <div class="w-6 h-6 rounded-full bg-[#11244E] text-white flex items-center justify-center font-bold text-[10px] flex-shrink-0 mt-0.5">2</div>
+                    <div>
+                        <h4 class="font-bold text-gray-900 mb-0.5 text-xs">Formatting Requirements</h4>
+                        <ul class="list-disc pl-4 space-y-0.5 text-[11px]">
+                            <li>Font: Times New Roman, 12pt, double-spaced</li>
+                            <li>Margins: 1 inch on all sides</li>
+                            <li>Abstract: 150–250 words</li>
+                            <li>Keywords: 3–5 terms, comma-separated</li>
+                            <li>Page numbers on all pages (bottom center)</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="flex gap-3">
+                    <div class="w-6 h-6 rounded-full bg-[#11244E] text-white flex items-center justify-center font-bold text-[10px] flex-shrink-0 mt-0.5">3</div>
+                    <div>
+                        <h4 class="font-bold text-gray-900 mb-0.5 text-xs">Referencing Style</h4>
+                        <p class="leading-relaxed text-[11px]">Use <strong class="text-gray-900">APA 7th Edition</strong> for all citations and references. In-text citations must match the reference list. Include DOI links where available. Avoid citation of retracted works.</p>
+                    </div>
+                </div>
+                <div class="flex gap-3">
+                    <div class="w-6 h-6 rounded-full bg-[#11244E] text-white flex items-center justify-center font-bold text-[10px] flex-shrink-0 mt-0.5">4</div>
+                    <div>
+                        <h4 class="font-bold text-gray-900 mb-0.5 text-xs">Required Files</h4>
+                        <ul class="list-disc pl-4 space-y-0.5 text-[11px]">
+                            <li><strong class="text-gray-900">Manuscript File</strong> — IMRAD-formatted, .DOC or .DOCX, max 25 MB</li>
+                            <li><strong class="text-gray-900">Cover Letter</strong> (optional) — brief summary and intent, .DOC/.DOCX/.PDF</li>
+                            <li><strong class="text-gray-900">Supplementary Files</strong> (optional) — raw data, figures, or appendices, max 50 MB</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="flex gap-3">
+                    <div class="w-6 h-6 rounded-full bg-[#11244E] text-white flex items-center justify-center font-bold text-[10px] flex-shrink-0 mt-0.5">5</div>
+                    <div>
+                        <h4 class="font-bold text-gray-900 mb-0.5 text-xs">Plagiarism Policy</h4>
+                        <p class="leading-relaxed text-[11px]">All submitted manuscripts are screened for originality. A similarity index of <strong class="text-gray-900">20% or below</strong> is acceptable. Manuscripts exceeding this threshold will be returned to the author before peer review. Self-plagiarism and redundant publication are strictly prohibited.</p>
+                    </div>
+                </div>
+                <div class="flex gap-3">
+                    <div class="w-6 h-6 rounded-full bg-[#11244E] text-white flex items-center justify-center font-bold text-[10px] flex-shrink-0 mt-0.5">6</div>
+                    <div>
+                        <h4 class="font-bold text-gray-900 mb-0.5 text-xs">Review Process</h4>
+                        <p class="leading-relaxed text-[11px]">Submitted manuscripts undergo a <strong class="text-gray-900">double-blind peer review</strong>. Authors and reviewers remain anonymous throughout. The process includes initial editorial screening, external peer review, and final editorial decision. Expected turnaround is 4–8 weeks from submission.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-5 py-3 bg-gray-50 border-t border-gray-100 flex justify-end flex-shrink-0">
+                <button type="button" id="closeGuideBtn" class="px-5 py-2 bg-[#11244E] text-white rounded-xl text-xs font-bold hover:bg-[#1E386B] transition shadow-sm">
+                    Got it
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Page Logic -->
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            let currentStep = 1;
+            const totalSteps = 5;
+            
+            function updateStepper() {
+                document.querySelectorAll('.step-indicator').forEach((el, index) => {
+                    const stepNum = index + 1;
+                    const circle = el.querySelector('.step-circle');
+                    const text = el.querySelector('.step-text');
+                    
+                    if (stepNum < currentStep) {
+                        circle.innerHTML = `<svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path></svg>`;
+                        circle.className = "w-8 h-8 rounded-full border-2 flex items-center justify-center font-bold text-xs bg-[#11244E] border-[#11244E] text-white step-circle transition-colors";
+                        text.className = "text-[11px] font-semibold text-[#11244E] text-center max-w-[70px] step-text";
+                    } else if (stepNum === currentStep) {
+                        circle.innerHTML = stepNum;
+                        circle.className = "w-8 h-8 rounded-full border-2 flex items-center justify-center font-bold text-xs bg-white border-[#11244E] text-[#11244E] step-circle transition-colors shadow-sm";
+                        text.className = "text-[11px] font-semibold text-[#11244E] text-center max-w-[70px] step-text";
+                    } else {
+                        circle.innerHTML = stepNum;
+                        circle.className = "w-8 h-8 rounded-full border-2 flex items-center justify-center font-bold text-xs bg-white border-gray-300 text-gray-400 step-circle transition-colors";
+                        text.className = "text-[11px] font-medium text-gray-400 text-center max-w-[70px] step-text";
+                    }
+                });
+
+                document.querySelectorAll('.form-step').forEach((el, index) => {
+                    if (index + 1 === currentStep) {
+                        el.classList.remove('hidden');
+                    } else {
+                        el.classList.add('hidden');
+                    }
+                });
+            }
+
+            document.querySelectorAll('.next-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const currentSection = document.getElementById(`step-${currentStep}`);
+                    const requiredInputs = currentSection.querySelectorAll('input[required], select[required], textarea[required]');
+                    let isValid = true;
+                    
+                    if (currentStep === 3) {
+                        const emailInputs = currentSection.querySelectorAll('.coauthor-email-input');
+                        emailInputs.forEach(input => {
+                            const emailVal = input.value.trim();
+                            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+                            if (emailVal && !emailRegex.test(emailVal)) {
+                                input.classList.add('ring-2', 'ring-red-500', 'border-red-500');
+                                isValid = false;
+                                alert('Please enter a valid email address for all co-authors.');
+                            } else {
+                                input.classList.remove('ring-2', 'ring-red-500', 'border-red-500');
+                            }
+                        });
+
+                        const doiInputs = currentSection.querySelectorAll('.coauthor-doi-input');
+                        doiInputs.forEach(input => {
+                            if (!input.closest('.doi-container').classList.contains('hidden')) {
+                                const doiVal = input.value.trim();
+                                if (!doiVal.startsWith('https://')) {
+                                    input.classList.add('ring-2', 'ring-red-500', 'border-red-500');
+                                    isValid = false;
+                                    alert('Adviser DOI Link must be a valid https:// URL.');
+                                } else {
+                                    input.classList.remove('ring-2', 'ring-red-500', 'border-red-500');
+                                }
+                            }
+                        });
+                    }
+                    
+                    requiredInputs.forEach(input => {
+                        if (!input.value.trim()) {
+                            input.classList.add('ring-2', 'ring-red-500', 'border-red-500');
+                            isValid = false;
+                        } else {
+                            input.classList.remove('ring-2', 'ring-red-500', 'border-red-500');
+                        }
+                    });
+
+                    if (isValid && currentStep < totalSteps) {
+                        currentStep++;
+                        updateStepper();
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                    } else if (!isValid && currentStep !== 3) {
+                        alert('Please fill out all required fields marked with *');
+                    }
+                });
+            });
+
+            document.querySelectorAll('.prev-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (currentStep > 1) {
+                        currentStep--;
+                        updateStepper();
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                });
+            });
+
+            // Contact Number prefix +63 9 locked
+            const contactInput = document.getElementById('contactNumberInput');
+            if (contactInput) {
+                if (!contactInput.value.startsWith('+63 9')) {
+                    contactInput.value = '+63 9';
+                }
+                contactInput.addEventListener('input', function(e) {
+                    let cleaned = this.value.replace(/[^0-9]/g, '');
+                    if (!cleaned.startsWith('639')) {
+                        cleaned = '639' + cleaned.replace(/^639?/, '');
+                    }
+                    cleaned = cleaned.substring(0, 12);
+                    let formatted = '+' + cleaned.substring(0, 2) + ' ' + cleaned.substring(2, 3) + ' ' + cleaned.substring(3, 6) + ' ' + cleaned.substring(6, 9) + ' ' + cleaned.substring(9, 12);
+                    this.value = formatted.trim();
+                });
+            }
+
+            // ORCID ID enforced https:// link
+            const orcidInput = document.getElementById('orcidInput');
+            if (orcidInput) {
+                if (!orcidInput.value.startsWith('https://')) {
+                    orcidInput.value = 'https://orcid.org/';
+                }
+                orcidInput.addEventListener('input', function() {
+                    if (!this.value.startsWith('https://')) {
+                        this.value = 'https://' + this.value.replace(/^https?:\/\//, '');
+                    }
+                });
+            }
+
+            const keywordInput = document.getElementById('keywordInput');
+            const addKeywordBtn = document.getElementById('addKeywordBtn');
+            const keywordContainer = document.getElementById('keywordContainer');
+
+            function addKeyword() {
+                const val = keywordInput.value.trim();
+                if (val) {
+                    const badge = document.createElement('div');
+                    badge.className = "bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-1 rounded-full text-[11px] font-semibold flex items-center gap-1.5";
+                    badge.innerHTML = `
+                        ${val}
+                        <button type="button" class="hover:text-red-500 transition remove-keyword">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"></path></svg>
+                        </button>
+                        <input type="hidden" name="keywords[]" value="${val}">
+                    `;
+                    keywordContainer.appendChild(badge);
+                    keywordInput.value = '';
+                }
+            }
+
+            addKeywordBtn.addEventListener('click', addKeyword);
+            keywordInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addKeyword();
+                }
+            });
+
+            keywordContainer.addEventListener('click', (e) => {
+                if (e.target.closest('.remove-keyword')) {
+                    e.target.closest('div').remove();
+                }
+            });
+
+            const addCoAuthorBtn = document.getElementById('addCoAuthorBtn');
+            const coAuthorsContainer = document.getElementById('coAuthorsContainer');
+            let coAuthorIndex = 1;
+
+            function attachRoleListener(block) {
+                const select = block.querySelector('.role-select');
+                const doiContainer = block.querySelector('.doi-container');
+                const doiInput = block.querySelector('.coauthor-doi-input');
+
+                if (select && doiContainer) {
+                    select.addEventListener('change', function() {
+                        if (this.value === 'Adviser') {
+                            doiContainer.classList.remove('hidden');
+                            if (doiInput && !doiInput.value.startsWith('https://')) {
+                                doiInput.value = 'https://doi.org/';
+                            }
+                        } else {
+                            doiContainer.classList.add('hidden');
+                            if (doiInput) doiInput.value = 'https://doi.org/';
+                        }
+                    });
+                }
+
+                if (doiInput) {
+                    doiInput.addEventListener('input', function() {
+                        if (!this.value.startsWith('https://')) {
+                            this.value = 'https://' + this.value.replace(/^https?:\/\//, '');
+                        }
+                    });
+                }
+            }
+
+            attachRoleListener(coAuthorsContainer.querySelector('.co-author-block'));
+
+            addCoAuthorBtn.addEventListener('click', () => {
+                const block = document.createElement('div');
+                block.className = "co-author-block border border-gray-100 bg-gray-50/50 p-4 rounded-xl relative mt-3";
+                block.innerHTML = `
+                    <button type="button" class="absolute top-3 right-3 text-red-400 hover:text-red-600 remove-coauthor text-xs font-semibold flex items-center gap-1">Remove</button>
+                    <h4 class="text-xs font-bold text-gray-700 mb-3">Co-Author ${coAuthorIndex + 1}</h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+                        <input type="text" name="co_authors[${coAuthorIndex}][name]" placeholder="Full name" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none">
+                        <input type="email" name="co_authors[${coAuthorIndex}][email]" placeholder="Email address (e.g. name@domain.com)" class="coauthor-email-input w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none">
+                    </div>
+                    <div class="mb-3">
+                        <input type="text" name="co_authors[${coAuthorIndex}][affiliation]" placeholder="Institutional affiliation" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none">
+                    </div>
+                    <div class="mb-3">
+                        <label class="block text-[11px] font-medium text-gray-500 mb-1">Contribution Role (optional)</label>
+                        <select name="co_authors[${coAuthorIndex}][role]" class="role-select w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none bg-white">
+                            <option value="" disabled selected>Select role...</option>
+                            <option value="Adviser">Adviser</option>
+                            <option value="Not Adviser">Not Adviser</option>
+                        </select>
+                    </div>
+                    <div class="doi-container hidden mt-3 pt-3 border-t border-gray-200">
+                        <label class="block text-[11px] font-bold text-gray-600 uppercase tracking-wider mb-1">Adviser DOI Link</label>
+                        <input type="text" name="co_authors[${coAuthorIndex}][doi_link]" value="https://doi.org/" placeholder="https://doi.org/10.xxxx/xxxxx" class="coauthor-doi-input w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none bg-white">
+                    </div>
+                `;
+                coAuthorsContainer.appendChild(block);
+                attachRoleListener(block);
+                coAuthorIndex++;
+            });
+
+            coAuthorsContainer.addEventListener('click', (e) => {
+                if (e.target.closest('.remove-coauthor')) {
+                    e.target.closest('.co-author-block').remove();
+                }
+            });
+
+            // File Upload Permanent Solid Black Line vs Dashed Hover Logic
+            ['manuscript', 'cover', 'supp'].forEach(type => {
+                const input = document.getElementById(`file-${type}`);
+                const dropzone = document.getElementById(`dropzone-${type}`);
+                const display = dropzone.querySelector('.file-name-display');
+
+                if (input && display) {
+                    input.addEventListener('change', (e) => {
+                        if (e.target.files.length > 0) {
+                            display.textContent = e.target.files[0].name;
+                            display.classList.add('text-[#11244E]', 'font-bold');
+                            dropzone.classList.remove('border-dashed', 'border-gray-300', 'hover:border-black');
+                            dropzone.classList.add('border-solid', 'border-black');
+                        } else {
+                            dropzone.classList.remove('border-solid', 'border-black');
+                            dropzone.classList.add('border-dashed', 'border-gray-300', 'hover:border-black');
+                        }
+                    });
+                }
+            });
+
+            const guideModal = document.getElementById('guideModal');
+            const openGuideModal = document.getElementById('openGuideModal');
+            const closeGuideModal = document.getElementById('closeGuideModal');
+            const closeGuideBtn = document.getElementById('closeGuideBtn');
+
+            function toggleGuideModal() {
+                guideModal.classList.toggle('hidden');
+            }
+
+            if (openGuideModal) openGuideModal.addEventListener('click', toggleGuideModal);
+            if (closeGuideModal) closeGuideModal.addEventListener('click', toggleGuideModal);
+            if (closeGuideBtn) closeGuideBtn.addEventListener('click', toggleGuideModal);
+            if (guideModal) {
+                guideModal.addEventListener('click', (e) => {
+                    if (e.target === guideModal) toggleGuideModal();
+                });
+            }
+
+            const agreementChecks = document.querySelectorAll('.agreement-check');
+            const saveAgreementBtn = document.getElementById('saveAgreementBtn');
+            const finalSubmitBtn = document.getElementById('finalSubmitBtn');
+            const statusBox = document.getElementById('agreementStatus');
+            const selectAllCheckbox = document.getElementById('selectAllCheckbox');
+
+            function checkAgreements() {
+                let allChecked = true;
+                agreementChecks.forEach(cb => { if (!cb.checked) allChecked = false; });
+                
+                if (allChecked) {
+                    saveAgreementBtn.disabled = false;
+                    saveAgreementBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                    if (selectAllCheckbox) selectAllCheckbox.checked = true;
+                } else {
+                    saveAgreementBtn.disabled = true;
+                    saveAgreementBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                    if (selectAllCheckbox) selectAllCheckbox.checked = false;
+                }
+            }
+
+            agreementChecks.forEach(cb => cb.addEventListener('change', checkAgreements));
+
+            if (selectAllCheckbox) {
+                selectAllCheckbox.addEventListener('change', () => {
+                    const isChecked = selectAllCheckbox.checked;
+                    agreementChecks.forEach(cb => {
+                        cb.checked = isChecked;
+                    });
+                    checkAgreements();
+                });
+            }
+
+            saveAgreementBtn.addEventListener('click', () => {
+                agreementChecks.forEach(cb => cb.disabled = true);
+                saveAgreementBtn.style.display = 'none';
+                if (selectAllCheckbox) {
+                    selectAllCheckbox.disabled = true;
+                    selectAllCheckbox.closest('div').style.display = 'none';
+                }
+                statusBox.className = "bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl text-xs font-medium flex items-center gap-2.5 mb-4 transition-colors";
+                statusBox.innerHTML = `
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span>Agreement saved. Your selections are locked and ready for submission.</span>
+                `;
+                finalSubmitBtn.disabled = false;
+                finalSubmitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            });
+
+            finalSubmitBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                document.getElementById('formContainer').classList.add('hidden');
+                document.getElementById('successState').classList.remove('hidden');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            });
+        });
+    </script>
 </x-app-layout>

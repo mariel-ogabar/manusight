@@ -10,7 +10,6 @@ use Illuminate\Support\Facades\Hash;
 
 class AdminUserSeeder extends Seeder
 {
-    
     public function run(): void
     {
         $role = Role::where('role_name', 'eic')->first();
@@ -22,7 +21,8 @@ class AdminUserSeeder extends Seeder
                 'last_name' => 'User',
                 'password' => Hash::make('Admin123!'),
                 'role_id' => $role->id,
-                'is_password_reset_required' => false,
+                // Line below is removed/commented out based on backend dev's instruction!
+                // 'is_password_reset_required' => false, 
             ]
         );
     }
