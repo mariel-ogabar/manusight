@@ -16,9 +16,9 @@ use App\Http\Controllers\Author\ManuscriptController;
 
 use App\Http\Controllers\ReviewerController;
 
-
+// Redirects the homepage (http://127.0.0.1:8000) directly to the login page
 Route::get('/', function () {
-    return view('welcome');
+    return redirect()->route('login');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
@@ -51,6 +51,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     })->name('manuscript.create');
 
     Route::post('/manuscripts', [ManuscriptController::class, 'store'])->name('manuscripts.store');
+    
+    // Notifications Route
+    Route::get('/notifications', function () {
+        return view('author.notifications');
+    })->name('notifications.index');
 
    // Multi-stage workflow tracking at dynamic stage routing para sa author
     Route::prefix('author')->name('author.')->group(function () {
@@ -102,8 +107,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 });
 
 // Routes for the invited staff member to set their password
-    Route::get('/invite/accept', [StaffInvitationController::class, 'showSetupForm'])->name('invite.accept');
-    Route::post('/invite/accept', [StaffInvitationController::class, 'completeRegistration'])->name('invite.complete');
+Route::get('/invite/accept', [StaffInvitationController::class, 'showSetupForm'])->name('invite.accept');
+Route::post('/invite/accept', [StaffInvitationController::class, 'completeRegistration'])->name('invite.complete');
 
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
