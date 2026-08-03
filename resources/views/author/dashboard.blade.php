@@ -38,12 +38,10 @@
                         <select name="stage" onchange="this.form.submit()" class="border-gray-300 rounded-lg text-sm shadow-sm py-2 pl-3 pr-10 focus:ring-indigo-500 focus:border-indigo-500">
                             <option value="">All Stages</option>
                             <option value="submission" {{ request('stage') == 'submission' ? 'selected' : '' }}>Submission</option>
-                            <option value="editorial_assessment" {{ request('stage') == 'editorial_assessment' ? 'selected' : '' }}>Editorial Assessment</option>
-                            <option value="peer_review" {{ request('stage') == 'peer_review' ? 'selected' : '' }}>Peer Review</option>
+                            <option value="initial_assessment" {{ request('stage') == 'initial_assessment' ? 'selected' : '' }}>Initial Assessment</option>
+                            <option value="agreement_confirmation" {{ request('stage') == 'agreement_confirmation' ? 'selected' : '' }}>Agreement & Confirmation</option>
                             <option value="revision" {{ request('stage') == 'revision' ? 'selected' : '' }}>Revision</option>
-                            <option value="copyediting" {{ request('stage') == 'copyediting' ? 'selected' : '' }}>Copyediting</option>
-                            <option value="production" {{ request('stage') == 'production' ? 'selected' : '' }}>Production</option>
-                            <option value="publication" {{ request('stage') == 'publication' ? 'selected' : '' }}>Publication</option>
+                            <option value="rejected" {{ request('stage') == 'rejected' ? 'selected' : '' }}>Rejected</option>
                         </select>
                     </form>
                 </div>
@@ -61,9 +59,17 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-200 bg-white">
-                            @forelse(auth()->user()->manuscripts()->with('journal')->latest()->get() as $manuscript)
+                            @php
+                                $query = auth()->user()->manuscripts()->with('journal')->latest();
+                                if(request('stage')) {
+                                    $query->where('stage', request('stage'));
+                                }
+                                $manuscripts = $query->get();
+                            @endphp
+
+                            @forelse($manuscripts as $manuscript)
                                 <tr>
-                                    <td class="px-6 py-4 font-medium text-gray-900">
+                                    <td class="px-6 py-4 font-medium text-gray-900 font-mono">
                                         {{ $manuscript->reference_no }}
                                     </td>
                                     <td class="px-6 py-4">
@@ -73,29 +79,40 @@
                                         </div>
                                     </td>
                                     <td class="px-6 py-4 text-gray-600">
-                                        {{ $manuscript->created_at->format('m/d/y') }}
+                                        {{ $manuscript->created_at->format('m/d/Y') }}
                                     </td>
                                     <td class="px-6 py-4">
-                                        <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-800">
-                                            {{ ucfirst(str_replace('_', ' ', $manuscript->status->value ?? 'Submission')) }}
+                                        @php
+                                            $stageVal = is_object($manuscript->stage) ? ($manuscript->stage->value ?? 'submission') : ($manuscript->stage ?? 'submission');
+                                            $badgeColors = match($stageVal) {
+                                                'rejected' => 'bg-red-100 text-red-800',
+                                                'revision' => 'bg-orange-100 text-orange-800',
+                                                'agreement_confirmation', 'initial_assessment' => 'bg-blue-100 text-blue-800',
+                                                'publication' => 'bg-emerald-100 text-emerald-800',
+                                                default => 'bg-gray-100 text-gray-800'
+                                            };
+                                        @endphp
+                                        <span class="px-2.5 py-1 rounded-full text-xs font-semibold {{ $badgeColors }}">
+                                            {{ ucfirst(str_replace('_', ' ', $stageVal)) }}
                                         </span>
-                                    </td>
-                                    <td class="px-6 py-4 text-gray-600">
-                                        {{ $manuscript->updated_at->format('m/d/y') }}
-                                    </td>
                                     <td class="px-6 py-4 text-right space-x-2">
-                                        <a href="#" class="inline-flex items-center text-xs font-semibold text-blue-600 hover:text-blue-800 bg-blue-50 px-2.5 py-1.5 rounded-md">
-                                            View
-                                        </a>
-                                        <a href="#" class="inline-flex items-center text-xs font-semibold text-emerald-600 hover:text-emerald-800 bg-emerald-50 px-2.5 py-1.5 rounded-md">
-                                            🏆 Certificates
+                                        @php
+                                            $latestEicFeedback = $manuscript->feedbacks->where('role_type', 'eic')->sortByDesc('created_at')->first();
+                                            $isApproved = $latestEicFeedback && $latestEicFeedback->recommendation === 'approve' && $manuscript->stage === 'initial_assessment';
+                                            
+                                            // Kung aprubado na, ang target URL stage ay 'agreement_confirmation', kung hindi ay kung ano ang nasa DB
+                                            $targetRouteStage = $isApproved ? 'agreement_confirmation' : $manuscript->stage;
+                                        @endphp
+
+                                        <a href="{{ route('author.manuscripts.stage', ['manuscript' => $manuscript->id, 'stage' => $targetRouteStage]) }}" class="text-indigo-600 hover:text-indigo-900 font-semibold">
+                                            View Progress
                                         </a>
                                     </td>
                                 </tr>
                             @empty
                                 <tr>
                                     <td colspan="6" class="px-6 py-12 text-center text-gray-500">
-                                        No manuscripts submitted yet. Click "Submit New Manuscript" above to get started.
+                                        No manuscripts found. Click "Submit New Manuscript" above to get started.
                                     </td>
                                 </tr>
                             @endforelse

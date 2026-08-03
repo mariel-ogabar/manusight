@@ -46,13 +46,25 @@
                                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                                         {{ $manuscript->created_at ? $manuscript->created_at->format('m/d/Y') : 'N/A' }}
                                     </td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">
-                                            {{ ucfirst(str_replace('_', ' ', $manuscript->stage->value ?? 'submission')) }}
-                                        </span>
-                                    </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                                        <a href="#" class="text-indigo-600 hover:text-indigo-900">View</a>
+                                        @php
+                                            $latestEicFeedback = $manuscript->feedbacks->where('role_type', 'eic')->sortByDesc('created_at')->first();
+                                            $isApproved = $latestEicFeedback && $latestEicFeedback->recommendation === 'approve';
+                                            
+                                            $dbStage = is_object($manuscript->stage) ? ($manuscript->stage->value ?? 'initial_assessment') : ($manuscript->stage ?? 'initial_assessment');
+
+                                            if ($dbStage === 'initial_assessment') {
+                                                $targetStage = $isApproved ? 'agreement_confirmation' : 'initial_assessment';
+                                            } elseif ($dbStage === 'peer_review') {
+                                                $targetStage = 'editor_assignment';
+                                            } else {
+                                                $targetStage = $dbStage;
+                                            }
+                                        @endphp
+
+                                        <a href="{{ route('eic.manuscripts.stage', [$manuscript, $targetStage]) }}" class="text-indigo-600 hover:text-indigo-900 font-semibold">
+                                            Assess / View
+                                        </a>
                                     </td>
                                 </tr>
                             @empty

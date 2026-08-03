@@ -1,22 +1,19 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Author;
 
+use App\Http\Controllers\Controller;
 use App\Models\Manuscript;
 use App\Models\Journal;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Enums\ManuscriptStatus;
 use Illuminate\Support\Facades\Auth;
+use App\Notifications\ManuscriptNotification;
 
 class ManuscriptController extends Controller
 {
-    public function dashboard()
-    {
-        $manuscripts = Manuscript::with(['user', 'journal'])->latest()->get();
-
-        return view('eic.dashboard', compact('manuscripts'));
-    }
     public function store(Request $request)
     {
         // 1. Validate all step inputs
@@ -38,9 +35,9 @@ class ManuscriptController extends Controller
             'keywords.required' => 'Please provide at least one keyword.',
             'manuscript_file.required' => 'Please upload the main manuscript file.',
         ]);
-
-        // Use a database transaction to ensure everything saves safely
-        DB::transaction(function () use ($request) {
+        
+        /** @var Manuscript $manuscript */
+        DB::transaction(function () use ($request, &$manuscript) {
             $journal = Journal::findOrFail($request->journal_id);
 
             // Uses the EIC configuration: prefix + year + padded start number + count
@@ -59,7 +56,7 @@ class ManuscriptController extends Controller
                 'subtitle' => $request->subtitle,
                 'abstract' => $request->abstract,
                 'page_count' => $request->page_count,
-                'stage' => ManuscriptStatus::SUBMISSION,
+                'stage' => 'initial_assessment',
             ]);
 
             // Save Keywords
@@ -107,8 +104,82 @@ class ManuscriptController extends Controller
                     'version' => 1,
                 ]);
             }
+
+            // Notify the EIC of the new submission
+            if ($manuscript) {
+                $eics = User::whereHas('role', function ($query) {
+                    $query->where('role_name', 'eic');
+                })->get();
+
+                foreach ($eics as $eic) {
+                    $eic->notify(new ManuscriptNotification(
+                        "New Submission: A new manuscript ({$manuscript->reference_no}) - \"{$manuscript->title}\" has been submitted and requires your initial assessment.",
+                        route('eic.manuscripts.stage', [$manuscript, $manuscript->stage])
+                    ));
+                }
+            }
+
         });
 
-        return redirect()->route('dashboard')->with('success', 'Manuscript submitted successfully!');
+        return redirect()->route('author.manuscripts.stage', [
+            'manuscript' => $manuscript->id, 
+            'stage' => $manuscript->stage
+        ])->with('success', 'Manuscript submitted successfully!');
+    }
+
+    public function storeRevision(Request $request, Manuscript $manuscript)
+    {
+        if ($manuscript->user_id !== Auth::id()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $request->validate([
+            'files' => 'required|array|min:1',
+            'files.*.file_type' => 'required|string|in:manuscript,supplementary,cover_letter',
+            'files.*.file' => 'required|file|mimes:pdf,docx,zip,png,jpg|max:51200',
+        ]);
+
+        foreach ($request->file('files') as $index => $uploadedData) {
+            $fileType = $request->input("files.{$index}.file_type");
+            $fileObj = $uploadedData['file'];
+
+            // Kunin ang pinakamataas na version para sa partikular na file type na ito
+            $latestVersion = $manuscript->files()
+                ->where('file_type', $fileType)
+                ->max('version') ?? 0;
+
+            $newVersion = $latestVersion + 1;
+
+            $folder = $fileType === 'supplementary' ? 'supplementary_files' : ($fileType === 'cover_letter' ? 'cover_letters' : 'manuscripts');
+            $filePath = $fileObj->store($folder, 'public');
+
+            \App\Models\ManuscriptFile::create([
+                'manuscript_id' => $manuscript->id,
+                'file_path' => $filePath,
+                'file_type' => $fileType,
+                'version' => $newVersion,
+            ]);
+        }
+
+        $manuscript->update([
+            'stage' => 'initial_assessment' 
+        ]);
+
+        // Notifications...
+        $eics = User::whereHas('role', function ($query) {
+            $query->where('role_name', 'eic');
+        })->get();
+
+        foreach ($eics as $eic) {
+            $eic->notify(new ManuscriptNotification(
+                "Revision Submitted: The author has submitted revised files for manuscript ({$manuscript->reference_no}).",
+                route('eic.manuscripts.stage', [$manuscript, $manuscript->stage])
+            ));
+        }
+
+        return redirect()->route('author.manuscripts.stage', [
+            'manuscript' => $manuscript->id, 
+            'stage' => 'initial_assessment'
+        ])->with('success', 'Revision files uploaded successfully.');
     }
 }

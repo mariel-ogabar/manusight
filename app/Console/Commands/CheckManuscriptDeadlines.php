@@ -1,0 +1,49 @@
+<?php
+
+namespace App\Console\Commands;
+
+use Illuminate\Console\Command;
+use App\Models\Manuscript;
+use App\Models\EditorialFeedback;
+use App\Notifications\ManuscriptNotification;
+use Carbon\Carbon;
+
+class CheckManuscriptDeadlines extends Command
+{
+    protected $signature = 'manuscripts:check-deadlines';
+    protected $description = 'Check for approaching and overdue manuscript revision deadlines and notify authors.';
+
+    public function handle()
+    {
+        $feedbacks = EditorialFeedback::where('recommendation', 'revision')
+            ->whereNotNull('deadline')
+            ->with(['manuscript.user'])
+            ->get();
+
+        $today = Carbon::today();
+
+        foreach ($feedbacks as $feedback) {
+            $manuscript = $feedback->manuscript;
+            if (!$manuscript || !$manuscript->user) continue;
+
+            $deadline = Carbon::parse($feedback->deadline)->startOfDay();
+            $author = $manuscript->user;
+
+            if ($today->copy()->addDay()->equalTo($deadline)) {
+                $author->notify(new ManuscriptNotification(
+                    "Urgent: Your revision deadline for manuscript ({$manuscript->reference_no}) is tomorrow (" . $deadline->format('F d, Y') . "). Please submit your updates soon.",
+                    route('author.manuscripts.show', $manuscript)
+                ));
+            }
+
+            elseif ($today->greaterThan($deadline)) {
+                $author->notify(new ManuscriptNotification(
+                    "Overdue Notice: The submission deadline for your manuscript ({$manuscript->reference_no}) revision was on " . $deadline->format('F d, Y') . ". Please submit immediately.",
+                    route('author.manuscripts.show', $manuscript)
+                ));
+            }
+        }
+
+        $this->info('Manuscript deadlines checked successfully.');
+    }
+}

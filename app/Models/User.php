@@ -54,6 +54,11 @@ class User extends Authenticatable
         ];
     }
 
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+
     public function role(): BelongsTo
     {
         return $this->belongsTo(Role::class, 'role_id');
@@ -81,7 +86,17 @@ class User extends Authenticatable
     }
 
     public function manuscripts(): HasMany
-{
-    return $this->hasMany(Manuscript::class);
-}
+    {
+        return $this->hasMany(Manuscript::class);
+    }
+
+    public function reviewerProfile(): HasOne
+    {
+        return $this->hasOne(ReviewerProfile::class);
+    }
+
+    public function reviewerExpertises(): HasMany
+    {
+        return $this->hasMany(ReviewerExpertise::class);
+    }
 }

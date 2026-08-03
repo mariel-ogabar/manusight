@@ -48,4 +48,14 @@ class Manuscript extends Model
     {
         return $this->files()->where('file_type', $type)->latest('version')->first();
     }
+
+    public function feedbacks()
+    {
+        return $this->hasMany(EditorialFeedback::class);
+    }
+
+    public function assignedEditor()
+    {
+        return $this->belongsTo(User::class, 'assigned_editor_id');
+    }
 }

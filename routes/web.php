@@ -5,11 +5,15 @@ use Illuminate\Support\Facades\Route;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 
+use App\Http\Controllers\NotificationController;
+
 use App\Http\Controllers\Admin\JournalController;
 use App\Http\Controllers\Admin\StaffInvitationController;
 use App\Http\Controllers\Admin\EicDashboardController;
 
-use App\Http\Controllers\ManuscriptController;
+use App\Http\Controllers\Author\AuthorWorkflowController;
+use App\Http\Controllers\Author\ManuscriptController;
+
 use App\Http\Controllers\ReviewerController;
 
 
@@ -39,7 +43,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         return redirect('/');
     })->name('dashboard');
 
-    // AUTHOR ROUTES
+   // AUTHOR ROUTES
 
     // Route to show the submission form
     Route::get('/manuscript/create', function () {
@@ -47,6 +51,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     })->name('manuscript.create');
 
     Route::post('/manuscripts', [ManuscriptController::class, 'store'])->name('manuscripts.store');
+
+   // Multi-stage workflow tracking at dynamic stage routing para sa author
+    Route::prefix('author')->name('author.')->group(function () {
+        Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [AuthorWorkflowController::class, 'show'])->name('manuscripts.stage');
+        Route::post('/manuscripts/{manuscript}/agreement', [AuthorWorkflowController::class, 'storeAgreement'])->name('manuscripts.agreement.store');
+        Route::post('/manuscripts/{manuscript}/revision', [ManuscriptController::class, 'storeRevision'])->name('manuscripts.upload-revision');
+    });
 
 
     // ADMIN ROUTES
@@ -68,9 +79,25 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/eic/invite-staff', [StaffInvitationController::class, 'store'])->name('eic.invite');
     Route::delete('/eic/staff/{user}', [StaffInvitationController::class, 'destroy'])->name('staff.destroy');
 
+    // EDITORIAL WORKFLOW
+    Route::prefix('eic')->name('eic.')->group(function () {
+        Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [EicDashboardController::class, 'show'])->name('manuscripts.stage');
+        Route::post('/manuscripts/{manuscript}/assess', [EicDashboardController::class, 'assessInitial'])->name('manuscripts.assess');
+        Route::post('/manuscripts/{manuscript}/assign-editor', [EicDashboardController::class, 'assignEditor'])->name('manuscripts.assign-editor');
+    });
+
+
     // REVIEWER ROUTES
     Route::get('/reviewer/manuscripts/{manuscript}', [ReviewerController::class, 'show'])->name('reviewer.manuscripts.show');
     Route::post('/reviewer/manuscripts/{manuscript}/review', [ReviewerController::class, 'storeReview'])->name('reviewer.manuscripts.review');
+
+
+    // NOTOFICATION ROUTES
+    Route::middleware(['auth'])->group(function () {
+        Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+        Route::post('/notifications/read-all', [NotificationController::class, 'markAllAsRead'])->name('notifications.read-all');
+        Route::get('/notifications/{id}/redirect', [NotificationController::class, 'readAndRedirect'])->name('notifications.redirect');
+});
 
 });
 
