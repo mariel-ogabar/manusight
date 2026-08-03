@@ -49,9 +49,7 @@
         $currentRouteStage = 'peer_review';
     }
 
-    $activeCurrentStage = $currentRouteStage && array_key_exists($currentRouteStage, $stages) 
-        ? $currentRouteStage 
-        : ($effectiveStage === 'editor_assignment' ? 'peer_review' : $effectiveStage);
+    $activeCurrentStage = ($effectiveStage === 'editor_assignment') ? 'peer_review' : $effectiveStage;
 @endphp
 
 <!-- Top Header & Metadata Info -->

@@ -1,7 +1,7 @@
 <section>
     <header>
         <h2 class="text-lg font-medium text-gray-900">Profile Information</h2>
-        <p class="mt-1 text-sm text-gray-600">Update your account's profile information and email address.</p>
+        <p class="mt-1 text-sm text-gray-600">Update your account's profile information.</p>
     </header>
 
     <form id="send-verification" method="post" action="{{ route('verification.send') }}">@csrf</form>
@@ -23,7 +23,7 @@
 
         <div>
             <x-input-label for="email" value="Email" />
-            <x-text-input id="email" name="email" type="email" class="mt-1 block w-full" :value="old('email', $user->email)" required />
+            <x-text-input id="email" name="email" type="email" class="mt-1 block w-full bg-gray-50 text-gray-500 cursor-not-allowed" :value="old('email', $user->email)" readonly />
             @if ($user instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! $user->hasVerifiedEmail())
                 <p class="text-sm mt-2 text-gray-800">
                     Your email is unverified. 

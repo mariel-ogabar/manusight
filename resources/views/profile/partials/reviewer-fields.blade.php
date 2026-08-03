@@ -1,4 +1,4 @@
-<div class="border-t border-gray-200 pt-6 mt-6" x-data="{
+<div class="border-t border-gray-200 pt-6 mt-6 space-y-5" x-data="{
     keywords: @js($user->reviewerExpertises?->pluck('keyword')->toArray() ?? []),
     newKeyword: '',
     addKeyword() {
@@ -15,44 +15,61 @@
     }
 }">
     
-    <div class="space-y-4">
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-                <x-input-label for="contact_number" value="Contact Number" />
-                <x-text-input id="contact_number" name="contact_number" type="text" class="mt-1 block w-full" :value="old('contact_number', $user->reviewerProfile->contact_number ?? '')" />
-            </div>
-            <div>
-                <x-input-label for="orcid" value="ORCID iD" />
-                <x-text-input id="orcid" name="orcid" type="text" class="mt-1 block w-full" :value="old('orcid', $user->reviewerProfile->orcid ?? '')" />
-            </div>
-        </div>
-
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
         <div>
-            <x-input-label for="address" value="Institutional / Home Address" />
-            <x-text-input id="address" name="address" type="text" class="mt-1 block w-full" :value="old('address', $user->reviewerProfile->address ?? '')" />
+            <label class="block text-sm font-medium text-gray-700 mb-1">Contact Number</label>
+            <input type="text" id="reviewer_contact_number" name="contact_number" value="{{ old('contact_number', $user->reviewerProfile->contact_number ?? '') }}" placeholder="+09XXXXXXXXX" class="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-[#11244E] focus:border-[#11244E] outline-none transition" />
         </div>
-
         <div>
-            <x-input-label for="subject" value="Primary Academic Subject / Field" />
-            <x-text-input id="subject" name="subject" type="text" class="mt-1 block w-full" :value="old('subject', $user->reviewerProfile->subject ?? '')" />
+            <label class="block text-sm font-medium text-gray-700 mb-1">ORCID iD</label>
+            <input type="text" id="reviewer_orcid" name="orcid" value="{{ old('orcid', $user->reviewerProfile->orcid ?? '') }}" placeholder="https://orcid.org/" class="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-[#11244E] focus:border-[#11244E] outline-none transition" />
         </div>
+    </div>
 
-        <div>
-            <x-input-label value="Areas of Expertise (Keywords) *" />
-            <div class="flex gap-2 mt-1">
-                <x-text-input x-model="newKeyword" @keydown.enter.prevent="addKeyword()" placeholder="Type a keyword and click Add..." class="w-full" />
-                <button type="button" @click="addKeyword()" class="px-4 py-2 bg-indigo-900 text-white rounded-md text-sm font-semibold">Add</button>
-            </div>
-            
-            <div class="flex flex-wrap gap-2 mt-2">
-                <template x-for="(kw, index) in keywords" :key="index">
-                    <span class="inline-flex items-center px-3 py-1 rounded-full text-sm bg-gray-100 text-gray-800">
-                        <span x-text="kw"></span>
-                        <input type="hidden" name="expertise[]" :value="kw">
-                        <button type="button" @click="removeKeyword(index)" class="ml-2 text-red-500 font-bold">&times;</button>
-                    </span>
-                </template>
-            </div>
+    <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Institutional / Home Address</label>
+        <input type="text" name="address" value="{{ old('address', $user->reviewerProfile->address ?? '') }}" placeholder="Street, City, Province, Country" class="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-[#11244E] focus:border-[#11244E] outline-none transition" />
+    </div>
+
+    <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Primary Academic Subject / Field</label>
+        <input type="text" name="subject" value="{{ old('subject', $user->reviewerProfile->subject ?? '') }}" placeholder="e.g. Information Technology" class="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-[#11244E] focus:border-[#11244E] outline-none transition" />
+    </div>
+
+    <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Areas of Expertise (Keywords) *</label>
+        <div class="flex gap-2 mt-1">
+            <input type="text" x-model="newKeyword" @keydown.enter.prevent="addKeyword()" placeholder="Type a keyword and click Add..." class="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-[#11244E] focus:border-[#11244E] outline-none transition" />
+            <button type="button" @click="addKeyword()" class="px-5 py-2.5 bg-[#11244E] text-white rounded-lg text-sm font-semibold hover:bg-[#1E386B] transition shadow-sm cursor-pointer">Add</button>
+        </div>
+        
+        <div class="flex flex-wrap gap-2 mt-3">
+            <template x-for="(kw, index) in keywords" :key="index">
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                    <span x-text="kw"></span>
+                    <input type="hidden" name="expertise[]" :value="kw">
+                    <button type="button" @click="removeKeyword(index)" class="ml-2 text-red-500 font-bold hover:text-red-700">&times;</button>
+                </span>
+            </template>
         </div>
     </div>
 </div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const form = document.querySelector('form');
+        if (form) {
+            form.addEventListener('submit', function() {
+                const contactInput = document.getElementById('reviewer_contact_number');
+                const orcidInput = document.getElementById('reviewer_orcid');
+
+                if (contactInput && contactInput.value.trim() === '09') {
+                    contactInput.value = '';
+                }
+                if (orcidInput && orcidInput.value.trim() === 'https://orcid.org/') {
+                    orcidInput.value = '';
+                }
+            });
+        }
+    });
+</script>

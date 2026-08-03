@@ -1,75 +1,128 @@
 <x-app-layout>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-            {{ __('Notifications') }}
-        </h2>
-    </x-slot>
 
-    <div class="py-12">
-        <div class="max-w-4xl mx-auto sm:px-6 lg:px-8 space-y-6">
+    @php
+        try {
+            $notifications = auth()->user()->notifications;
+            $unreadCount = auth()->user()->unreadNotifications->count();
+        } catch (\Exception $e) {
+            $notifications = collect();
+            $unreadCount = 0;
+        }
+    @endphp
 
-            <!-- Header & Mark all as read -->
-            <div class="flex justify-between items-center bg-white p-6 shadow sm:rounded-lg">
-                <div>
-                    <h3 class="text-lg font-bold text-gray-900">Notifications</h3>
-                    <p class="text-xs text-gray-500 mt-0.5">
-                        {{ auth()->user()->unreadNotifications->count() }} unread notifications
-                    </p>
-                </div>
-                <div>
-                    @if(auth()->user()->unreadNotifications->count() > 0)
-                        <form action="{{ route('notifications.read-all') }}" method="POST">
-                            @csrf
-                            <button type="submit" class="text-sm font-semibold text-indigo-600 hover:text-indigo-800">
-                                Mark all as read
-                            </button>
-                        </form>
-                    @endif
-                </div>
+    <div class="py-10 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto w-full space-y-1">
+
+        <a href="{{ route('dashboard') }}" class="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#11244E] transition-colors mb-4">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+            </svg>
+            Back to Dashboard
+        </a>
+        
+        <!-- Header Section & Mark All As Read -->
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+                <h1 class="text-3xl font-bold text-[#11244E]">Notifications</h1>
+                <p class="text-gray-500 mt-1 text-sm">{{ $unreadCount }} unread notifications</p>
             </div>
+            
+            @if($unreadCount > 0)
+                <form action="{{ route('notifications.read-all') ?? route('notifications.markAllRead') ?? '#' }}" method="POST">
+                    @csrf
+                    <button type="submit" class="text-blue-600 hover:text-blue-800 font-semibold text-sm transition cursor-pointer">
+                        Mark all as read
+                    </button>
+                </form>
+            @endif
+        </div>
 
-            <!-- Listahan ng Notifications -->
-            <div class="space-y-3">
-                @forelse(auth()->user()->notifications as $notification)
-                    <a href="{{ route('notifications.redirect', $notification->id) }}" class="block bg-white p-5 shadow-sm hover:shadow transition rounded-xl border border-gray-100 relative group">
-                        <div class="flex items-start space-x-4">
-                            
-                            <!-- Icon -->
-                            <div class="p-2.5 rounded-full {{ $notification->read_at ? 'bg-gray-100 text-gray-500' : 'bg-blue-50 text-blue-600' }}">
-                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
-                                </svg>
-                            </div>
+        <!-- Notifications Container (Single Card with Divide-y) -->
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm divide-y divide-gray-100 overflow-hidden">
+            
+            @forelse($notifications as $notification)
+                @php
+                    $isUnread = $notification->unread();
+                    
+                    // Default Icon & Color Styles
+                    $iconBg = 'bg-blue-50';
+                    $iconText = 'text-blue-600';
+                    
+                    // Dynamic styling batay sa type o nilalaman ng notification data
+                    $type = $notification->data['type'] ?? 'info';
+                    $title = strtolower($notification->data['title'] ?? '');
+                    $message = strtolower($notification->data['message'] ?? '');
 
-                            <!-- Mensahe at Oras -->
-                            <div class="flex-1">
-                                <p class="text-sm text-gray-800 font-medium leading-relaxed">
-                                    {{ $notification->data['message'] }}
-                                </p>
-                                <p class="text-xs text-gray-400 mt-1 flex items-center space-x-1">
-                                    <span>📅</span>
-                                    <span>{{ $notification->created_at->diffForHumans() }}</span>
-                                </p>
-                            </div>
+                    if ($type === 'warning' || $type === 'revision' || str_contains($title, 'revision') || str_contains($message, 'revision')) {
+                        $iconBg = 'bg-yellow-50';
+                        $iconText = 'text-yellow-600';
+                    } elseif ($type === 'success' || $type === 'received' || str_contains($title, 'confirmed') || str_contains($title, 'accepted') || str_contains($message, 'agreed')) {
+                        $iconBg = 'bg-green-50';
+                        $iconText = 'text-green-600';
+                    }
+                @endphp
 
-                            <!-- Unread Blue Dot -->
-                            @if(is_null($notification->read_at))
-                                <div class="flex items-center">
-                                    <span class="h-2.5 w-2.5 bg-blue-600 rounded-full"></span>
-                                </div>
-                            @endif
-
+                <!-- Notification Item Row -->
+                <a href="{{ isset($notification->id) ? route('notifications.redirect', $notification->id) : ($notification->data['url'] ?? '#') }}" class="p-6 flex items-start gap-4 hover:bg-gray-50/50 transition group {{ $isUnread ? 'bg-blue-50/20' : 'opacity-80 hover:opacity-100' }}">
+                    
+                    <!-- Dynamic Icon -->
+                    <div class="w-10 h-10 rounded-full {{ $iconBg }} {{ $iconText }} flex items-center justify-center flex-shrink-0 mt-0.5">
+                        @if($type === 'warning' || $type === 'revision' || str_contains($title, 'revision'))
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                            </svg>
+                        @elseif($type === 'success' || $type === 'received' || str_contains($title, 'confirmed'))
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                        @else
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0a3 3 0 11-6 0m6 0H9" />
+                            </svg>
+                        @endif
+                    </div>
+                    
+                    <!-- Content (Title & Message) -->
+                    <div class="flex-1 space-y-1">
+                        @if(isset($notification->data['title']))
+                            <h3 class="text-sm font-bold text-gray-900">
+                                {{ $notification->data['title'] }}
+                            </h3>
+                        @endif
+                        <p class="text-sm text-gray-700 leading-relaxed font-medium">
+                            {{ $notification->data['message'] ?? 'You have a new update regarding your manuscript.' }}
+                        </p>
+                        
+                        <div class="flex items-center gap-2 pt-1 text-xs text-gray-400">
+                            <span>📅</span>
+                            <span>{{ $notification->created_at->diffForHumans() }}</span>
                         </div>
-                    </a>
-                @empty
-                    <div class="bg-white p-12 text-center shadow sm:rounded-lg">
-                        <svg class="w-12 h-12 mx-auto text-gray-300 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    </div>
+                    
+                    <!-- Unread Indicator & Arrow -->
+                    <div class="flex items-center gap-3 ml-4 mt-2">
+                        @if($isUnread)
+                            <span class="w-2.5 h-2.5 rounded-full bg-blue-600 flex-shrink-0"></span>
+                        @else
+                            <span class="w-2.5 h-2.5 rounded-full bg-gray-300 flex-shrink-0"></span>
+                        @endif
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-gray-300 group-hover:text-blue-600 transition" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                        </svg>
+                    </div>
+
+                </a>
+            @empty
+                <!-- Empty State -->
+                <div class="p-12 text-center space-y-3">
+                    <div class="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-3 text-gray-300">
+                        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/>
                         </svg>
-                        <p class="text-gray-500 text-sm font-medium">No notifications found.</p>
                     </div>
-                @endforelse
-            </div>
+                    <p class="text-gray-800 font-bold text-sm">No notifications found.</p>
+                    <p class="text-gray-400 text-xs">You're all caught up! New manuscript updates will appear here.</p>
+                </div>
+            @endforelse
 
         </div>
     </div>

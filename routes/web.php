@@ -16,7 +16,7 @@ use App\Http\Controllers\Author\ManuscriptController;
 
 use App\Http\Controllers\ReviewerController;
 
-// Redirects the homepage (http://127.0.0.1:8000) directly to the login page
+
 Route::get('/', function () {
     return redirect()->route('login');
 });
@@ -51,11 +51,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     })->name('manuscript.create');
 
     Route::post('/manuscripts', [ManuscriptController::class, 'store'])->name('manuscripts.store');
-    
-    // Notifications Route
-    Route::get('/notifications', function () {
-        return view('author.notifications');
-    })->name('notifications.index');
 
    // Multi-stage workflow tracking at dynamic stage routing para sa author
     Route::prefix('author')->name('author.')->group(function () {
@@ -69,6 +64,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // EIC Dashboard
     Route::get('/eic/dashboard', [EicDashboardController::class, 'index'])->name('eic.dashboard');
+    // EIC REPORTS
+    Route::get('/eic/reports', function () {return view('eic.reports');})->name('eic.reports');
 
     // Journal Management Routes
     Route::get('/eic/journals', [JournalController::class, 'index'])->name('journals.index');
@@ -97,12 +94,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/reviewer/manuscripts/{manuscript}/review', [ReviewerController::class, 'storeReview'])->name('reviewer.manuscripts.review');
 
 
-    // NOTOFICATION ROUTES
-    Route::middleware(['auth'])->group(function () {
-        Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
-        Route::post('/notifications/read-all', [NotificationController::class, 'markAllAsRead'])->name('notifications.read-all');
-        Route::get('/notifications/{id}/redirect', [NotificationController::class, 'readAndRedirect'])->name('notifications.redirect');
-});
+    // NOTIFICATION ROUTES (Centralized)
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('/notifications/markAllAsRead', [NotificationController::class, 'markAllAsRead'])->name('notifications.read-all');
+    Route::get('/notifications/{id}/redirect', [NotificationController::class, 'readAndRedirect'])->name('notifications.redirect');
 
 });
 

@@ -7,27 +7,6 @@
 
     <div class="py-6 px-4 sm:px-6 max-w-4xl mx-auto w-full font-sans text-sm">
         
-        <!-- MANUSCRIPT SUBMITTED SUCCESS STATE -->
-        <div id="successState" class="py-20 px-4 flex flex-col items-center justify-center text-center hidden animate-fade-in">
-            <div class="w-16 h-16 bg-[#E6F8ED] rounded-full flex items-center justify-center mb-5">
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 text-[#10B981]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                </svg>
-            </div>
-
-            <h2 class="text-2xl font-bold text-[#11244E] mb-2">Manuscript Submitted!</h2>
-            <p class="text-gray-500 text-xs leading-relaxed max-w-sm mb-1">
-                Your manuscript has been received and is now<br>under initial review.
-            </p>
-            <p class="text-gray-400 text-[11px] leading-relaxed max-w-md mb-8">
-                You will be notified by email and in-app as it progresses through each stage.
-            </p>
-
-            <a href="{{ route('dashboard') }}" class="bg-[#11244E] hover:bg-[#1E386B] text-white px-6 py-2.5 rounded-xl text-xs font-semibold shadow-sm transition">
-                Return to Dashboard
-            </a>
-        </div>
-
         <!-- MAIN FORM CONTAINER -->
         <div id="formContainer">
             <!-- Back Link -->
@@ -136,48 +115,48 @@
                 <div class="form-step hidden" id="step-2">
                     <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
                         <h2 class="text-base font-bold text-gray-900 mb-1">Author Information</h2>
-                        <p class="text-xs text-gray-500 mb-5">Confirm your details. To update permanent records, please visit Account Settings.</p>
+                        <p class="text-xs text-gray-500 mb-5">Your profile details are pulled automatically from your account settings.</p>
                         
                         <div class="space-y-4">
                             <div class="grid grid-cols-1 sm:grid-cols-12 gap-4">
                                 <div class="sm:col-span-5">
-                                    <label class="block text-xs font-medium text-gray-700 mb-1">First Name <span class="text-red-500">*</span></label>
-                                    <input type="text" name="author_first_name" value="{{ old('author_first_name', optional($user)->first_name) }}" placeholder="Jane" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none transition" required>
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">First Name</label>
+                                    <input type="text" value="{{ optional($user)->first_name }}" class="w-full border border-gray-300 bg-gray-50 text-gray-500 rounded-lg px-3 py-2 text-xs outline-none cursor-not-allowed" readonly>
                                 </div>
                                 <div class="sm:col-span-2">
-                                    <label class="block text-xs font-medium text-gray-700 mb-1">M.I. <span class="text-gray-400 font-normal">(optional)</span></label>
-                                    <input type="text" name="author_middle_initial" value="{{ old('author_middle_initial', optional($user)->middle_initial) }}" placeholder="A." maxlength="3" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none transition">
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">M.I.</label>
+                                    <input type="text" value="{{ optional($user)->middle_initial }}" class="w-full border border-gray-300 bg-gray-50 text-gray-500 rounded-lg px-3 py-2 text-xs outline-none cursor-not-allowed" readonly>
                                 </div>
                                 <div class="sm:col-span-5">
-                                    <label class="block text-xs font-medium text-gray-700 mb-1">Last Name <span class="text-red-500">*</span></label>
-                                    <input type="text" name="author_last_name" value="{{ old('author_last_name', optional($user)->last_name) }}" placeholder="Smith" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none transition" required>
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">Last Name</label>
+                                    <input type="text" value="{{ optional($user)->last_name }}" class="w-full border border-gray-300 bg-gray-50 text-gray-500 rounded-lg px-3 py-2 text-xs outline-none cursor-not-allowed" readonly>
                                 </div>
                             </div>
 
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
-                                    <label class="block text-xs font-medium text-gray-700 mb-1">Email Address <span class="text-red-500">*</span></label>
-                                    <input type="email" name="author_email" value="{{ old('author_email', optional($user)->email) }}" placeholder="jane.smith@university.edu" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none transition" required>
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">Email Address</label>
+                                    <input type="email" value="{{ optional($user)->email }}" class="w-full border border-gray-300 bg-gray-50 text-gray-500 rounded-lg px-3 py-2 text-xs outline-none cursor-not-allowed" readonly>
                                 </div>
                                 <div>
-                                    <label class="block text-xs font-medium text-gray-700 mb-1">Contact Number <span class="text-red-500">*</span></label>
-                                    <input type="tel" id="contactNumberInput" name="author_contact" value="{{ old('author_contact', optional($authorProfile)->contact_no ?? '+63 9') }}" placeholder="+63 900 000 0000" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none transition" required>
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">Contact Number</label>
+                                    <input type="tel" value="{{ optional($authorProfile)->contact_no ?? '' }}" class="w-full border border-gray-300 bg-gray-50 text-gray-500 rounded-lg px-3 py-2 text-xs outline-none cursor-not-allowed" readonly>
                                 </div>
                             </div>
 
                             <div>
-                                <label class="block text-xs font-medium text-gray-700 mb-1">Author Biography <span class="text-red-500">*</span></label>
-                                <textarea name="author_biography" rows="3" placeholder="Brief professional biography (100-750 words)..." class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none transition resize-none" required>{{ old('author_biography', optional($authorProfile)->biography ?? optional($user)->biography) }}</textarea>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">Author Biography</label>
+                                <textarea rows="3" class="w-full border border-gray-300 bg-gray-50 text-gray-500 rounded-lg px-3 py-2 text-xs outline-none resize-none cursor-not-allowed" readonly>{{ optional($authorProfile)->biography ?? optional($user)->biography }}</textarea>
                             </div>
 
                             <div>
-                                <label class="block text-xs font-medium text-gray-700 mb-1">ORCID ID <span class="text-gray-400 font-normal">(optional)</span></label>
-                                <input type="text" id="orcidInput" name="author_orcid" value="{{ old('author_orcid', optional($authorProfile)->orcid_id ?? 'https://orcid.org/') }}" placeholder="https://orcid.org/xxxx-xxxx-xxxx-xxxx" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none transition">
+                                <label class="block text-xs font-medium text-gray-700 mb-1">ORCID ID</label>
+                                <input type="text" value="{{ optional($authorProfile)->orcid_id ?? '' }}" class="w-full border border-gray-300 bg-gray-50 text-gray-500 rounded-lg px-3 py-2 text-xs outline-none cursor-not-allowed" readonly>
                             </div>
 
                             <div>
-                                <label class="block text-xs font-medium text-gray-700 mb-1">Address <span class="text-gray-400 font-normal">(optional)</span></label>
-                                <input type="text" name="author_address" value="{{ old('author_address', optional($authorProfile)->address ?? optional($user)->address) }}" placeholder="Street, City, Province, Country" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none transition">
+                                <label class="block text-xs font-medium text-gray-700 mb-1">Address</label>
+                                <input type="text" value="{{ optional($authorProfile)->address ?? optional($user)->address }}" class="w-full border border-gray-300 bg-gray-50 text-gray-500 rounded-lg px-3 py-2 text-xs outline-none cursor-not-allowed" readonly>
                             </div>
                         </div>
                     </div>
@@ -367,7 +346,7 @@
 
                     <div class="flex justify-between mt-5">
                         <button type="button" class="prev-btn px-5 py-2 border border-gray-300 text-gray-700 rounded-lg text-xs font-medium hover:bg-gray-50 transition">Previous</button>
-                        <button type="button" id="finalSubmitBtn" class="px-5 py-2 bg-[#10B981] text-white rounded-lg text-xs font-bold hover:bg-[#059669] transition shadow-sm flex items-center gap-1.5 opacity-50 cursor-not-allowed" disabled>
+                        <button type="submit" id="finalSubmitBtn" class="px-5 py-2 bg-[#10B981] text-white rounded-lg text-xs font-bold hover:bg-[#059669] transition shadow-sm flex items-center gap-1.5 opacity-50 cursor-not-allowed" disabled>
                             Submit Manuscript
                         </button>
                     </div>
@@ -460,7 +439,7 @@
         </div>
     </div>
 
-    <!-- Page Logic -->
+    <!-- Essential Page Logic (Stepper, Keywords, Co-Authors, Uploads, Modals, Agreements) -->
     <script>
         document.addEventListener('DOMContentLoaded', function() {
             let currentStep = 1;
@@ -559,36 +538,6 @@
                     }
                 });
             });
-
-            // Contact Number prefix +63 9 locked
-            const contactInput = document.getElementById('contactNumberInput');
-            if (contactInput) {
-                if (!contactInput.value.startsWith('+63 9')) {
-                    contactInput.value = '+63 9';
-                }
-                contactInput.addEventListener('input', function(e) {
-                    let cleaned = this.value.replace(/[^0-9]/g, '');
-                    if (!cleaned.startsWith('639')) {
-                        cleaned = '639' + cleaned.replace(/^639?/, '');
-                    }
-                    cleaned = cleaned.substring(0, 12);
-                    let formatted = '+' + cleaned.substring(0, 2) + ' ' + cleaned.substring(2, 3) + ' ' + cleaned.substring(3, 6) + ' ' + cleaned.substring(6, 9) + ' ' + cleaned.substring(9, 12);
-                    this.value = formatted.trim();
-                });
-            }
-
-            // ORCID ID enforced https:// link
-            const orcidInput = document.getElementById('orcidInput');
-            if (orcidInput) {
-                if (!orcidInput.value.startsWith('https://')) {
-                    orcidInput.value = 'https://orcid.org/';
-                }
-                orcidInput.addEventListener('input', function() {
-                    if (!this.value.startsWith('https://')) {
-                        this.value = 'https://' + this.value.replace(/^https?:\/\//, '');
-                    }
-                });
-            }
 
             const keywordInput = document.getElementById('keywordInput');
             const addKeywordBtn = document.getElementById('addKeywordBtn');
@@ -784,13 +733,6 @@
                 `;
                 finalSubmitBtn.disabled = false;
                 finalSubmitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-            });
-
-            finalSubmitBtn.addEventListener('click', function(e) {
-                e.preventDefault();
-                document.getElementById('formContainer').classList.add('hidden');
-                document.getElementById('successState').classList.remove('hidden');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
             });
         });
     </script>

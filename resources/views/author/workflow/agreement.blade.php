@@ -5,8 +5,16 @@
         </h2>
     </x-slot>
 
-    <div class="py-12">
-        <div class="max-w-5xl mx-auto sm:px-6 lg:px-8 space-y-6">
+    <div class="py-6 px-4 sm:px-6 max-w-7xl mx-auto w-full">
+        
+        <a href="{{ route('dashboard') }}" class="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#11244E] transition-colors mb-4">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+            </svg>
+            Back to Dashboard
+        </a>
+
+        <div class="space-y-6">
 
             <!-- ================= INTERACTIVE WORKFLOW TRACKER COMPONENT ================= -->
             <x-author-tracker :manuscript="$manuscript" :viewingStage="$stage ?? null" />
@@ -61,11 +69,6 @@
                         <p class="text-xs text-emerald-700">This stage is already completed. Your manuscript is currently moving forward in the workflow.</p>
                     </div>
 
-                    <div class="flex justify-start pt-2">
-                        <a href="{{ route('dashboard') }}" class="px-5 py-2.5 bg-gray-200 text-gray-700 rounded-xl text-sm font-bold hover:bg-gray-300 transition">
-                            ← Back to Dashboard
-                        </a>
-                    </div>
                 @else
                     <form action="{{ route('author.manuscripts.agreement.store', $manuscript) }}" method="POST">
                         @csrf

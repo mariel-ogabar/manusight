@@ -27,7 +27,7 @@
                 <img
                     src="{{ asset('images/logo.png') }}"
                     alt="Manusight Logo"
-                    class="w- mx-auto object-contain mb-2">
+                    class="w-20 mx-auto object-contain mb-2">
                 <h1 class="text-[#1F2B4D] text-3xl font-serif font-bold">Manusight</h1>
                 <p class="text-[#56657F] text-xs">Academic Publishing Portal</p>
             </div>

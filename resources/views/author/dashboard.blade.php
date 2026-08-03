@@ -26,8 +26,7 @@
         $publishedCount = (clone $allUserManuscripts)->where('stage', 'publication')->count();
     @endphp
 
-    <!-- Tightened max-width and padding to fit 100% view cleanly -->
-    <div class="py-6 px-4 sm:px-6 max-w-[1200px] mx-auto w-full font-sans text-sm">
+    <div class="py-6 px-4 sm:px-6 max-w-[1200px] mx-auto w-full font-sans text-sm space-y-5">
         
         <!-- Welcome Banner -->
         <div class="relative bg-[#11244E] rounded-xl p-6 lg:p-8 text-white shadow-sm overflow-hidden">
@@ -103,7 +102,7 @@
         </div>
 
         <!-- Manuscripts Table Section -->
-        <div class="mt-8">
+         <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-6 mt-5">
             <div class="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
                     <h2 class="text-lg font-bold text-gray-900">My Manuscripts</h2>
@@ -145,35 +144,34 @@
             </form>
 
             <!-- Table -->
-            <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left whitespace-nowrap">
-                        <thead class="bg-gray-50/50 border-b border-gray-100">
-                            <tr class="text-gray-500 text-[11px] uppercase font-bold tracking-wider">
-                                <th class="px-5 py-3">ID No.</th>
-                                <th class="px-5 py-3">Title</th>
-                                <th class="px-5 py-3">Date Submission</th>
-                                <th class="px-5 py-3">Stage</th>
-                                <th class="px-5 py-3">Status / Action Required</th>
-                                <th class="px-5 py-3">Last Updated</th>
-                                <th class="px-5 py-3 text-right">Action</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-gray-100 bg-white text-xs">
+            <div class="max-h-[450px] overflow-y-auto overflow-x-auto relative border border-gray-100 rounded-xl">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-gray-100 text-[11px] font-bold text-gray-400 uppercase tracking-wider bg-white sticky top-0 z-10 shadow-sm">
+                            <th class="pb-3 pt-3 px-3">Reference No.</th>
+                            <th class="pb-3 pt-3 px-3">Title</th>
+                            <th class="pb-3 pt-3 px-3">Date Submission</th>
+                            <th class="pb-3 pt-3 px-3">Stage</th>
+                            <th class="pb-3 pt-3 px-3">Status</th>
+                            <th class="pb-3 pt-3 px-3">Last Updated</th>
+                            <th class="pb-3 pt-3 px-3 text-right">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-50 text-sm">
                             
                             @forelse($userManuscripts as $manuscript)
                                 <tr class="hover:bg-gray-50/50 transition">
-                                    <td class="px-5 py-3.5 font-mono text-gray-400 font-medium">
+                                    <td class="py-4 px-3 font-mono text-xs text-gray-500 font-medium">
                                         {{ $manuscript->reference_no }}
                                     </td>
-                                    <td class="px-5 py-3.5">
-                                        <div class="font-semibold text-gray-800">{{ $manuscript->title }}</div>
+                                    <td class="py-4 px-3">
+                                        <div class="font-semibold text-gray-900">{{ $manuscript->title }}</div>
                                         <div class="text-[11px] text-gray-400 mt-0.5">{{ $manuscript->journal->title ?? 'No Journal Assigned' }}</div>
                                     </td>
-                                    <td class="px-5 py-3.5 text-gray-500">
+                                    <td class="py-4 px-3 text-gray-500 text-xs">
                                         {{ $manuscript->created_at->format('m/d/Y') }}
                                     </td>
-                                    <td class="px-5 py-3.5">
+                                    <td class="py-4 px-3">
                                         @php
                                             $stageVal = is_object($manuscript->stage) ? ($manuscript->stage->value ?? 'submission') : ($manuscript->stage ?? 'submission');
                                             
@@ -191,7 +189,7 @@
                                             {{ ucfirst(str_replace('_', ' ', $stageVal)) }}
                                         </span>
                                     </td>
-                                    <td class="px-5 py-3.5">
+                                    <td class="py-4 px-3">
                                         @php
                                             $latestEicFeedback = $manuscript->feedbacks->where('role_type', 'eic')->sortByDesc('created_at')->first();
                                             $isApproved = $latestEicFeedback && $latestEicFeedback->recommendation === 'approve' && $stageVal === 'initial_assessment';
@@ -219,10 +217,10 @@
                                             {{ $statusText }}
                                         </span>
                                     </td>
-                                    <td class="px-5 py-3.5 text-gray-500">
+                                    <td class="py-4 px-3 text-gray-500 text-xs">
                                         {{ $manuscript->updated_at ? $manuscript->updated_at->format('m/d/Y') : $manuscript->created_at->format('m/d/Y') }}
                                     </td>
-                                    <td class="px-5 py-3.5 text-right">
+                                    <td class="py-4 px-3 text-right">
                                         <div class="flex items-center justify-end gap-2">
                                             <a href="{{ route('author.manuscripts.stage', ['manuscript' => $manuscript->id, 'stage' => $targetRouteStage]) }}" class="border border-blue-200 text-blue-600 hover:bg-blue-50 px-2.5 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1 transition">
                                                 <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
@@ -230,7 +228,7 @@
                                             </a>
                                             @if($stageVal === 'publication')
                                                 <a href="{{ route('author.certificates.index', ['manuscript' => $manuscript->id]) }}" class="border border-green-200 text-green-600 hover:bg-green-50 px-2.5 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1 transition">
-                                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 013.138-3.138z"/></svg>
+                                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138z"/></svg>
                                                     Certificates
                                                 </a>
                                             @endif
