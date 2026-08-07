@@ -13,7 +13,6 @@
 
     <div class="py-6 px-4 sm:px-6 max-w-7xl mx-auto w-full" x-data="{ openRevisionModal: false, openAcceptModal: false, openDeclineModal: false }">
         
-        <!-- Back Link (Gaya ng sa Submission Page) -->
         <a href="{{ route('dashboard') }}" class="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#11244E] transition-colors mb-4">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
@@ -49,7 +48,9 @@
                                         </div>
                                         <div>
                                             <div class="flex items-center space-x-2">
-                                                <span class="font-semibold text-gray-900 text-sm">{{ basename($file->file_path) }}</span>
+                                                <a href="{{ route('manuscripts.annotate', [$manuscript->id, $file->id]) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 text-sm hover:underline">
+                                                    {{ $file->original_name ?: basename($file->file_path) }}
+                                                </a>
                                                 <span class="px-2 py-0.5 text-[10px] font-bold bg-gray-200 text-gray-700 rounded uppercase">{{ str_replace('_', ' ', $file->file_type) }}</span>
                                             </div>
                                             <p class="text-xs text-gray-500 mt-0.5">
@@ -60,7 +61,7 @@
                                         </div>
                                     </div>
                                     <div class="flex items-center space-x-3">
-                                        <a href="{{ Storage::url($file->file_path) }}" target="_blank" class="text-gray-400 hover:text-gray-600" title="View File">
+                                        <a href="{{ route('manuscripts.annotate', [$manuscript->id, $file->id]) }}" class="text-gray-400 hover:text-indigo-600 cursor-pointer" title="Preview & Annotate">
                                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                         </a>
                                         <a href="{{ Storage::url($file->file_path) }}" target="_blank" class="text-gray-400 hover:text-gray-600" title="Download File">
@@ -149,7 +150,9 @@
                                         </div>
                                         <div>
                                             <div class="flex items-center space-x-2">
-                                                <span class="font-semibold text-gray-900 text-sm">{{ basename($revFile->file_path) }}</span>
+                                                <a href="{{ route('manuscripts.annotate', [$manuscript->id, $revFile->id]) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 text-sm hover:underline">
+                                                    {{ $revFile->original_name ?: basename($revFile->file_path) }}
+                                                </a>
                                                 <span class="px-2 py-0.5 text-[10px] font-bold bg-orange-100 text-orange-800 rounded uppercase">
                                                     {{ str_replace('_', ' ', $revFile->file_type) }} (v{{ $revFile->version }})
                                                 </span>
@@ -160,7 +163,7 @@
                                         </div>
                                     </div>
                                     <div class="flex items-center space-x-3">
-                                        <a href="{{ Storage::url($revFile->file_path) }}" target="_blank" class="text-gray-400 hover:text-gray-600" title="View File">
+                                        <a href="{{ route('manuscripts.annotate', [$manuscript->id, $revFile->id]) }}" class="text-gray-400 hover:text-indigo-600" title="Preview & Annotate">
                                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                         </a>
                                         <a href="{{ Storage::url($revFile->file_path) }}" target="_blank" class="text-gray-400 hover:text-gray-600" title="Download File">
@@ -175,7 +178,6 @@
                             @endforelse
                         </div>
                     </div>
-
                 </div>
 
                 <!-- RIGHT COLUMN: Decision & Actions Buttons -->
@@ -290,7 +292,7 @@
                                         <label class="flex items-center space-x-3 cursor-pointer flex-1">
                                             <input type="checkbox" name="selected_files[]" value="{{ $latestFile->id }}" class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500 w-4 h-4">
                                             <span class="text-sm font-bold text-gray-900">
-                                                {{ ucfirst(str_replace('_', ' ', $type)) }} - {{ basename($latestFile->file_path) }} 
+                                                {{ ucfirst(str_replace('_', ' ', $type)) }} - {{ $latestFile->original_name ?: basename($latestFile->file_path) }} 
                                                 <span class="text-xs font-semibold text-indigo-600">(v{{ $latestFile->version }})</span>
                                             </span>
                                         </label>
@@ -305,7 +307,7 @@
                                             <label class="flex items-center space-x-2 cursor-pointer flex-1">
                                                 <input type="checkbox" name="selected_files[]" value="{{ $oldFile->id }}" class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500 w-4 h-4">
                                                 <span class="text-xs font-medium text-gray-700">
-                                                    └─ {{ basename($oldFile->file_path) }} <span class="text-gray-400">(v{{ $oldFile->version }})</span>
+                                                    {{ $oldFile->original_name ?: basename($oldFile->file_path) }} <span class="text-gray-400">(v{{ $oldFile->version }})</span>
                                                 </span>
                                             </label>
                                             <a href="{{ Storage::url($oldFile->file_path) }}" target="_blank" class="text-gray-400 hover:text-indigo-600 ml-2" title="Download">

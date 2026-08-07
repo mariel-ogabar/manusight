@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use App\Enums\ManuscriptStatus;
+use App\Models\ManuscriptAnnotation;
 
 class Manuscript extends Model
 {
@@ -52,6 +52,11 @@ class Manuscript extends Model
     public function feedbacks()
     {
         return $this->hasMany(EditorialFeedback::class);
+    }
+
+    public function annotations()
+    {
+        return $this->hasMany(ManuscriptAnnotation::class);
     }
 
     public function assignedEditor()
