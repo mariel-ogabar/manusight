@@ -35,6 +35,7 @@
 
                 $latestEicFeedback = $manuscript->feedbacks->where('role_type', 'eic')->whereNotNull('deadline')->sortByDesc('created_at')->first();
                 
+                // Sinusuri kung mayroon nang na-upload na revision files (version > 1)
                 $hasSubmittedRevision = $manuscript->files->where('version', '>', 1)->count() > 0;
 
                 $isOverdue = false;
@@ -82,15 +83,11 @@
                             <div class="p-4 border border-gray-200 rounded-lg flex items-center justify-between bg-gray-50/50">
                                 <div class="flex items-center space-x-3">
                                     <div class="text-blue-600">
-                                        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
-                                                d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                                        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
                                     </div>
-                                    <div class="min-w-0">
+                                    <div>
                                         <div class="flex items-center space-x-2">
-                                            <span class="font-semibold text-gray-900 text-sm break-all">
-                                                    {{ $file->original_name ?: basename($file->file_path) }}
-                                                </span>
+                                            <span class="font-semibold text-gray-900 text-sm">{{ basename($file->file_path) }}</span>
                                             <span class="px-2 py-0.5 text-[10px] font-bold bg-gray-200 text-gray-700 rounded uppercase">{{ str_replace('_', ' ', $file->file_type) }}</span>
                                         </div>
                                         <p class="text-xs text-gray-500 mt-0.5">
@@ -200,9 +197,7 @@
                                     </div>
                                     <div>
                                         <div class="flex items-center space-x-2">
-                                            <span class="font-semibold text-gray-900 text-sm break-all">
-                                                {{ $revFile->original_name ?: basename($revFile->file_path) }}
-                                            </span>
+                                            <span class="font-semibold text-gray-900 text-sm">{{ basename($revFile->file_path) }}</span>
                                             <span class="px-2 py-0.5 text-[10px] font-bold bg-orange-100 text-orange-800 rounded uppercase">
                                                 {{ str_replace('_', ' ', $revFile->file_type) }} (v{{ $revFile->version }})
                                             </span>
