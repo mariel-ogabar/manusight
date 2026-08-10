@@ -48,7 +48,7 @@
                                         </div>
                                         <div>
                                             <div class="flex items-center space-x-2">
-                                                <a href="{{ route('manuscripts.annotate', [$manuscript->id, $file->id]) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 text-sm hover:underline">
+                                                <a href="{{ route('manuscripts.preview', [$manuscript->id, $file->id]) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 text-sm hover:underline">
                                                     {{ $file->original_name ?: basename($file->file_path) }}
                                                 </a>
                                                 <span class="px-2 py-0.5 text-[10px] font-bold bg-gray-200 text-gray-700 rounded uppercase">{{ str_replace('_', ' ', $file->file_type) }}</span>
@@ -61,7 +61,7 @@
                                         </div>
                                     </div>
                                     <div class="flex items-center space-x-3">
-                                        <a href="{{ route('manuscripts.annotate', [$manuscript->id, $file->id]) }}" class="text-gray-400 hover:text-indigo-600 cursor-pointer" title="Preview & Annotate">
+                                        <a href="{{ route('manuscripts.preview', [$manuscript->id, $file->id]) }}" class="text-gray-400 hover:text-indigo-600 cursor-pointer" title="Preview & Annotate">
                                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                         </a>
                                         <a href="{{ Storage::url($file->file_path) }}" target="_blank" class="text-gray-400 hover:text-gray-600" title="Download File">
@@ -150,7 +150,7 @@
                                         </div>
                                         <div>
                                             <div class="flex items-center space-x-2">
-                                                <a href="{{ route('manuscripts.annotate', [$manuscript->id, $revFile->id]) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 text-sm hover:underline">
+                                                <a href="{{ route('manuscripts.preview', [$manuscript->id, $revFile->id]) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 text-sm hover:underline">
                                                     {{ $revFile->original_name ?: basename($revFile->file_path) }}
                                                 </a>
                                                 <span class="px-2 py-0.5 text-[10px] font-bold bg-orange-100 text-orange-800 rounded uppercase">
@@ -163,7 +163,7 @@
                                         </div>
                                     </div>
                                     <div class="flex items-center space-x-3">
-                                        <a href="{{ route('manuscripts.annotate', [$manuscript->id, $revFile->id]) }}" class="text-gray-400 hover:text-indigo-600" title="Preview & Annotate">
+                                        <a href="{{ route('manuscripts.preview', [$manuscript->id, $revFile->id]) }}" class="text-gray-400 hover:text-indigo-600" title="Preview & Annotate">
                                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                         </a>
                                         <a href="{{ Storage::url($revFile->file_path) }}" target="_blank" class="text-gray-400 hover:text-gray-600" title="Download File">

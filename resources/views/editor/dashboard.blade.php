@@ -1,108 +1,165 @@
 <x-app-layout>
-    <div class="py-6 px-4 sm:px-6 max-w-7xl mx-auto w-full font-sans text-sm">
+    <div class="py-6 px-4 sm:px-6 max-w-[1200px] mx-auto w-full font-sans text-sm space-y-5">
         
-        <!-- Editor Portal Banner -->
-        <div class="bg-[#11244E] text-white rounded-2xl p-6 sm:p-8 mb-6 relative overflow-hidden shadow-sm flex flex-col justify-between">
+        <!-- Welcome Banner Section -->
+        <div class="relative bg-[#11244E] rounded-xl p-6 lg:p-8 text-white shadow-sm overflow-hidden">
+            <div class="absolute right-0 top-0 h-full w-1/2 opacity-40 pointer-events-none">
+                <div class="absolute right-10 -top-10 w-48 h-48 bg-[#234079] rounded-full mix-blend-screen filter blur-2xl"></div>
+                <div class="absolute -right-10 top-10 w-60 h-60 bg-[#1E386B] rounded-full mix-blend-screen"></div>
+            </div>
+
             <div class="relative z-10">
-                <span class="text-xs font-semibold text-blue-200 uppercase tracking-wider">Editor Portal</span>
-                <h1 class="text-xl sm:text-2xl font-bold mt-1">Welcome back, {{ Auth::user()->first_name ?? 'Editor' }} {{ Auth::user()->last_name ?? '' }} 👋</h1>
-                <p class="text-xs text-blue-100 mt-1 max-w-xl">Manage assigned manuscripts, coordinate peer review, and submit editorial recommendations.</p>
-            </div>
-            <div class="absolute right-0 bottom-0 translate-x-10 translate-y-10 w-64 h-64 bg-white/5 rounded-full pointer-events-none"></div>
-        </div>
-
-        @php
-            $list = $manuscripts ?? $assignedManuscripts ?? collect();
-            $totalAssigned = $list->count();
-            $underReview = $list->where('status', 'Under Review')->count();
-            $needsRec = $list->where('status', 'Needs Recommendation')->count();
-            $accepted = $list->where('status', 'Accepted')->count();
-        @endphp
-
-        <!-- Metrics Cards Grid -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-            <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between">
-                <div>
-                    <p class="text-xs font-medium text-gray-500">Total Assigned</p>
-                    <h3 class="text-2xl font-bold text-gray-900 mt-1">{{ $totalAssigned }}</h3>
-                </div>
-                <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                </div>
-            </div>
-
-            <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between">
-                <div>
-                    <p class="text-xs font-medium text-gray-500">Under Review</p>
-                    <h3 class="text-2xl font-bold text-gray-900 mt-1">{{ $underReview }}</h3>
-                </div>
-                <div class="w-10 h-10 rounded-xl bg-yellow-50 text-yellow-600 flex items-center justify-center">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                </div>
-            </div>
-
-            <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between">
-                <div>
-                    <p class="text-xs font-medium text-gray-500">Needs Recommendation</p>
-                    <h3 class="text-2xl font-bold text-gray-900 mt-1">{{ $needsRec }}</h3>
-                </div>
-                <div class="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
-                </div>
-            </div>
-
-            <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between">
-                <div>
-                    <p class="text-xs font-medium text-gray-500">Accepted</p>
-                    <h3 class="text-2xl font-bold text-gray-900 mt-1">{{ $accepted }}</h3>
-                </div>
-                <div class="w-10 h-10 rounded-xl bg-green-50 text-green-600 flex items-center justify-center">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                </div>
+                <p class="text-blue-200/80 text-[10px] font-semibold uppercase tracking-wider mb-1">Editor Portal</p>
+                <h1 class="text-2xl font-bold">Welcome back, {{ Auth::user()->first_name ?? 'Editor' }} {{ Auth::user()->last_name ?? '' }} 👋</h1>
+                <p class="mt-1 text-blue-100/80 text-xs max-w-xl font-light">
+                    Manage assigned manuscripts, coordinate peer review, and submit editorial recommendations.
+                </p>
             </div>
         </div>
 
-        <!-- Manuscripts Table Section -->
-        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-            <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
-                <h2 class="font-bold text-gray-900 text-sm">Assigned Manuscripts — Workflow Stages</h2>
-                <a href="{{ route('editor.manuscripts.index') }}" class="text-xs font-semibold text-blue-600 hover:text-blue-800 transition">View All &rarr;</a>
+        <!-- Top Metric Cards Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mt-5">
+            
+            <!-- Card 1 -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 flex items-center gap-4">
+                <div class="w-11 h-11 rounded-lg bg-blue-50 text-blue-500 flex items-center justify-center flex-shrink-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                </div>
+                <div>
+                    <h2 class="text-xl font-bold text-gray-900 leading-none mb-1">{{ $totalCount }}</h2>
+                    <p class="text-gray-500 text-xs font-medium">Total Assigned</p>
+                </div>
             </div>
 
-            <div class="overflow-x-auto">
+            <!-- Card 2 -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 flex items-center gap-4">
+                <div class="w-11 h-11 rounded-lg bg-yellow-50 text-yellow-500 flex items-center justify-center flex-shrink-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                </div>
+                <div>
+                    <h2 class="text-xl font-bold text-gray-900 leading-none mb-1">{{ $underReviewCount }}</h2>
+                    <p class="text-gray-500 text-xs font-medium">Under Review</p>
+                </div>
+            </div>
+
+            <!-- Card 3 -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 flex items-center gap-4">
+                <div class="w-11 h-11 rounded-lg bg-purple-50 text-purple-500 flex items-center justify-center flex-shrink-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+                </div>
+                <div>
+                    <h2 class="text-xl font-bold text-gray-900 leading-none mb-1">{{ $needsRecCount }}</h2>
+                    <p class="text-gray-500 text-xs font-medium">Needs Recommendation</p>
+                </div>
+            </div>
+
+            <!-- Card 4 -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 flex items-center gap-4">
+                <div class="w-11 h-11 rounded-lg bg-green-50 text-green-500 flex items-center justify-center flex-shrink-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                </div>
+                <div>
+                    <h2 class="text-xl font-bold text-gray-900 leading-none mb-1">{{ $acceptedCount }}</h2>
+                    <p class="text-gray-500 text-xs font-medium">Accepted / Published</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Manuscripts Workflow Table Section -->
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-6 mt-5">
+            <div>
+                <h2 class="text-lg font-bold text-gray-900">Assigned Manuscripts</h2>
+                <p class="text-gray-500 text-xs">Track stages, coordinate peer review, and manage assigned manuscripts.</p>
+            </div>
+
+            <!-- Filter Controls Bar -->
+            <form method="GET" action="{{ route('editor.manuscripts.index') }}" class="flex flex-col sm:flex-row items-center gap-3 mb-4">
+                <div class="relative w-full sm:max-w-xs">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-gray-400">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    </span>
+                    <input type="text" name="search" value="{{ request('search') }}" placeholder="Search by title or ID..." class="w-full bg-white border border-gray-200 text-gray-900 text-xs rounded-xl pl-9 pr-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 shadow-sm outline-none transition">
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <span class="text-gray-400">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+                    </span>
+                    <select name="stage" onchange="this.form.submit()" class="bg-white border border-gray-200 text-gray-700 text-xs rounded-xl px-3 py-2 pr-7 focus:ring-2 focus:ring-blue-500 focus:outline-none shadow-sm appearance-none min-w-[140px] cursor-pointer">
+                        <option value="">All Stages</option>
+                        <option value="submission" @selected(request('stage') == 'submission')>Submission</option>
+                        <option value="initial_assessment" @selected(request('stage') == 'initial_assessment')>Initial Assessment</option>
+                        <option value="peer_review" @selected(request('stage') == 'peer_review')>Peer Review</option>
+                        <option value="revision" @selected(request('stage') == 'revision')>Revision</option>
+                        <option value="production" @selected(request('stage') == 'production')>Production</option>
+                        <option value="publication" @selected(request('stage') == 'publication')>Publication</option>
+                        <option value="rejected" @selected(request('stage') == 'rejected')>Rejected</option>
+                    </select>
+                </div>
+            </form>
+
+            <!-- Data Table -->
+            <div class="max-h-[450px] overflow-y-auto overflow-x-auto relative border border-gray-100 rounded-xl">
                 <table class="w-full text-left border-collapse">
                     <thead>
-                        <tr class="bg-gray-50/70 text-[11px] font-bold text-gray-400 uppercase tracking-wider border-b border-gray-100">
-                            <th class="py-3 px-6">Title</th>
-                            <th class="py-3 px-6">Status</th>
-                            <th class="py-3 px-6">Author</th>
-                            <th class="py-3 px-6 text-right">Action</th>
+                        <tr class="border-b border-gray-100 text-[11px] font-bold text-gray-400 uppercase tracking-wider bg-white sticky top-0 z-10 shadow-sm">
+                            <th class="pb-3 pt-3 px-3">Reference No.</th>
+                            <th class="pb-3 pt-3 px-3">Title</th>
+                            <th class="pb-3 pt-3 px-3">Date Submission</th>
+                            <th class="pb-3 pt-3 px-3">Stage</th>
+                            <th class="pb-3 pt-3 px-3">Status</th>
+                            <th class="pb-3 pt-3 px-3">Last Updated</th>
+                            <th class="pb-3 pt-3 px-3 text-right">Action</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-100 text-xs">
+                    <tbody class="divide-y divide-gray-50 text-sm">
                         @forelse($list as $manuscript)
                             <tr class="hover:bg-gray-50/50 transition">
-                                <td class="py-4 px-6">
-                                    <p class="font-bold text-gray-900 line-clamp-1">{{ $manuscript->title }}</p>
-                                    <span class="text-[10px] text-gray-400 font-mono">MS-{{ $manuscript->created_at ? $manuscript->created_at->format('Y') : '2026' }}-{{ $manuscript->id }}</span>
+                                <td class="py-4 px-3 font-mono text-xs text-gray-500 font-medium">
+                                    {{ $manuscript->reference_no }}
                                 </td>
-                                <td class="py-4 px-6">
-                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold bg-yellow-50 text-yellow-700 border border-yellow-200">
+                                <td class="py-4 px-3">
+                                    <div class="font-bold text-gray-900 line-clamp-1">{{ $manuscript->title }}</div>
+                                    <div class="text-[11px] text-gray-400 mt-0.5">Author: {{ $manuscript->user->first_name ?? 'N/A' }} {{ $manuscript->user->last_name ?? '' }}</div>
+                                </td>
+                                <td class="py-4 px-3 text-gray-500 text-xs">
+                                    {{ $manuscript->created_at->format('m/d/Y') }}
+                                </td>
+                                <td class="py-4 px-3">
+                                    @php
+                                        $dbStage = is_object($manuscript->stage) ? ($manuscript->stage->value ?? 'peer_review') : ($manuscript->stage ?? 'peer_review');
+                                        
+                                        $stageBadgeColors = match($dbStage) {
+                                            'rejected' => 'bg-red-100 text-red-800',
+                                            'revision' => 'bg-orange-100 text-orange-800',
+                                            'initial_assessment' => 'bg-blue-100 text-blue-800',
+                                            'peer_review' => 'bg-purple-100 text-purple-800',
+                                            'production' => 'bg-indigo-100 text-indigo-800',
+                                            'publication' => 'bg-emerald-100 text-emerald-800',
+                                            default => 'bg-gray-100 text-gray-800'
+                                        };
+                                    @endphp
+                                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold {{ $stageBadgeColors }}">
+                                        {{ ucfirst(str_replace('_', ' ', $dbStage)) }}
+                                    </span>
+                                </td>
+                                <td class="py-4 px-3">
+                                    <span class="px-2.5 py-1 rounded-md text-xs font-medium bg-purple-50 text-purple-700 border border-purple-200">
                                         {{ $manuscript->status ?? 'Under Review' }}
                                     </span>
                                 </td>
-                                <td class="py-4 px-6 font-medium text-gray-700">
-                                    {{ $manuscript->user->first_name ?? 'Author' }} {{ $manuscript->user->last_name ?? '' }}
+                                <td class="py-4 px-3 text-gray-500 text-xs">
+                                    {{ $manuscript->updated_at ? $manuscript->updated_at->format('m/d/Y') : $manuscript->created_at->format('m/d/Y') }}
                                 </td>
-                                <td class="py-4 px-6 text-right">
-                                    <a href="{{ route('reviewer.manuscripts.show', $manuscript->id) }}" class="inline-flex items-center gap-1 font-semibold text-blue-600 hover:text-blue-800 transition">
-                                        Review
+                                <td class="py-4 px-3 text-right">
+                                    <a href="{{ route('editor.manuscripts.stage', [$manuscript, 'reviewer-assignment']) }}" class="inline-flex items-center gap-1 bg-indigo-50 text-indigo-600 hover:bg-indigo-100 px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+                                        View
                                     </a>
                                 </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="4" class="py-8 px-6 text-center text-gray-400 text-xs italic">
+                                <td colspan="7" class="py-10 text-center text-gray-400 text-xs italic">
                                     No manuscripts currently assigned to your account.
                                 </td>
                             </tr>

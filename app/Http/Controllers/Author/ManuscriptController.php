@@ -42,11 +42,23 @@ class ManuscriptController extends Controller
             $journal = Journal::findOrFail($request->journal_id);
 
             // Uses the EIC configuration: prefix + year + padded start number + count
-            $latestCount = Manuscript::where('journal_id', $journal->id)->count();
-            $nextNumber = $journal->ref_start_number + $latestCount;
-            $formattedNumber = str_pad($nextNumber, $journal->ref_digits, '0', STR_PAD_LEFT);
+           $latestManuscript = Manuscript::where('journal_id', $journal->id)->latest('id')->first();
+            
+            if ($latestManuscript && preg_match('/-(\d+)$/', $latestManuscript->reference_no, $matches)) {
+                $nextNumber = intval($matches[1]) + 1;
+            } else {
+                $nextNumber = $journal->ref_start_number;
+            }
 
-            $referenceNumber = "{$journal->ref_prefix}-{$journal->ref_year}-{$formattedNumber}";
+            do {
+                $formattedNumber = str_pad($nextNumber, $journal->ref_digits, '0', STR_PAD_LEFT);
+                $referenceNumber = "{$journal->ref_prefix}-{$journal->ref_year}-{$formattedNumber}";
+                
+                $exists = Manuscript::where('reference_no', $referenceNumber)->exists();
+                if ($exists) {
+                    $nextNumber++;
+                }
+            } while ($exists);
 
             // Create the main manuscript record
             $manuscript = Manuscript::create([
