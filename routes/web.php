@@ -6,7 +6,6 @@ use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 
 use App\Http\Controllers\NotificationController;
-use App\Http\Controllers\ManuscriptAnnotationController;
 
 use App\Http\Controllers\Admin\JournalController;
 use App\Http\Controllers\Admin\StaffInvitationController;
@@ -113,12 +112,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/notifications/markAllAsRead', [NotificationController::class, 'markAllAsRead'])->name('notifications.read-all');
     Route::get('/notifications/{id}/redirect', [NotificationController::class, 'readAndRedirect'])->name('notifications.redirect');
 
+<<<<<<< HEAD
+=======
     // ANNOTATION ROUTES
     Route::get('/manuscripts/{manuscript}/files/{file}/preview', [ManuscriptAnnotationController::class, 'preview'])->name('manuscripts.preview');
     Route::get('/manuscripts/{manuscript}/annotate/{file}',[ManuscriptAnnotationController::class, 'show'])->name('manuscripts.annotate');
     Route::get('/{manuscript}/annotations',[ManuscriptAnnotationController::class,'index'])->name('annotations.index');
     Route::post('/manuscripts/{manuscript}/files/{file}/annotations',[ManuscriptAnnotationController::class, 'store'])->name('annotations.store');
     Route::delete('/annotations/{annotation}', [ManuscriptAnnotationController::class, 'destroy']);
+>>>>>>> feature/annotation-test
 });
 
 // Routes for the invited staff member to set their password
