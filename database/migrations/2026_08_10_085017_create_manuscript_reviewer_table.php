@@ -11,8 +11,11 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('manuscript_files', function (Blueprint $table) {
-            $table->string('original_name')->nullable()->after('file_path');
+        Schema::create('manuscript_reviewer', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('manuscript_id')->constrained()->onDelete('cascade');
+            $table->foreignId('reviewer_id')->constrained('users')->onDelete('cascade');
+            $table->timestamps();
         });
     }
 
@@ -21,8 +24,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('manuscript_files', function (Blueprint $table) {
-            $table->dropColumn('original_name');
-        });
+        Schema::dropIfExists('manuscript_reviewer');
     }
 };

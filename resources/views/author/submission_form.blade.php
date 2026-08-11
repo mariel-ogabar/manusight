@@ -1,14 +1,4 @@
 <x-app-layout>
-    @if ($errors->any())
-    <div class="bg-red-50 border-l-4 border-red-500 p-4 mb-4 text-xs text-red-700">
-        <p class="font-bold">May error sa pag-submit:</p>
-        <ul class="list-disc pl-5 mt-1">
-            @foreach ($errors->all() as $error)
-                <li>{{ $error }}</li>
-            @endforeach
-        </ul>
-    </div>
-@endif
     @php
         $user = auth()->user();
         $authorProfile = $user ? $user->authorProfile : null;

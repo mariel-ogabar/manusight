@@ -27,7 +27,6 @@ class User extends Authenticatable
         'email',
         'password',
         'role_id',
-        'is_password_reset_required',
     ];
 
     /**
@@ -50,7 +49,6 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
-            'is_password_reset_required' => 'boolean',
         ];
     }
 
@@ -90,6 +88,11 @@ class User extends Authenticatable
         return $this->hasMany(Manuscript::class);
     }
 
+     public function editorAssignedManuscripts()
+    {
+        return $this->hasMany(Manuscript::class, 'assigned_editor_id');
+    }
+
     public function reviewerProfile(): HasOne
     {
         return $this->hasOne(ReviewerProfile::class);
@@ -98,5 +101,11 @@ class User extends Authenticatable
     public function reviewerExpertises(): HasMany
     {
         return $this->hasMany(ReviewerExpertise::class);
+    }
+
+    public function reviewedManuscripts()
+    {
+        return $this->belongsToMany(Manuscript::class, 'manuscript_reviewer', 'reviewer_id', 'manuscript_id')
+                    ->withPivot('status', 'responded_at');
     }
 }

@@ -8,16 +8,15 @@ use App\Models\Journal;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use App\Enums\ManuscriptStatus;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
 use App\Notifications\ManuscriptNotification;
-use App\Models\ManuscriptFile;
 
 class ManuscriptController extends Controller
 {
     public function store(Request $request)
     {
-        // 1. Validate all step inputs with strict MIME types support
+        // 1. Validate all step inputs
         $validated = $request->validate([
             'journal_id' => 'required|exists:journals,id',
             'title' => 'required|string|max:255',
@@ -26,9 +25,9 @@ class ManuscriptController extends Controller
             'page_count' => 'required|integer',
             'keywords' => 'required|array',
             'co_authors' => 'nullable|array',
-            'manuscript_file' => 'required|file|mimes:pdf,docx,doc|mimetypes:application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,application/zip|max:25600',
-            'cover_letter' => 'nullable|file|mimes:pdf,docx,doc|mimetypes:application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,application/zip|max:5120',
-            'supplementary_file' => 'nullable|file|mimes:pdf,docx,doc|mimetypes:application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,application/zip|max:51200',
+            'manuscript_file' => 'required|file|mimes:pdf,docx|max:25600',
+            'cover_letter' => 'nullable|file|mimes:pdf,docx|max:5120',
+            'supplementary_file' => 'nullable|file|mimes:pdf,docx,zip|max:51200',
         ], [
             'title.required' => 'The title field is required.',
             'abstract.required' => 'The abstract field is required.',
@@ -42,11 +41,23 @@ class ManuscriptController extends Controller
             $journal = Journal::findOrFail($request->journal_id);
 
             // Uses the EIC configuration: prefix + year + padded start number + count
-            $latestCount = Manuscript::where('journal_id', $journal->id)->count();
-            $nextNumber = $journal->ref_start_number + $latestCount;
-            $formattedNumber = str_pad($nextNumber, $journal->ref_digits, '0', STR_PAD_LEFT);
+           $latestManuscript = Manuscript::where('journal_id', $journal->id)->latest('id')->first();
+            
+            if ($latestManuscript && preg_match('/-(\d+)$/', $latestManuscript->reference_no, $matches)) {
+                $nextNumber = intval($matches[1]) + 1;
+            } else {
+                $nextNumber = $journal->ref_start_number;
+            }
 
-            $referenceNumber = "{$journal->ref_prefix}-{$journal->ref_year}-{$formattedNumber}";
+            do {
+                $formattedNumber = str_pad($nextNumber, $journal->ref_digits, '0', STR_PAD_LEFT);
+                $referenceNumber = "{$journal->ref_prefix}-{$journal->ref_year}-{$formattedNumber}";
+                
+                $exists = Manuscript::where('reference_no', $referenceNumber)->exists();
+                if ($exists) {
+                    $nextNumber++;
+                }
+            } while ($exists);
 
             // Create the main manuscript record
             $manuscript = Manuscript::create([
@@ -76,56 +87,11 @@ class ManuscriptController extends Controller
                 }
             }
 
-            // Helper function to handle upload, storage, and LibreOffice DOCX-to-PDF conversion
-            $processFile = function($uploadedFile, $folder) {
-                $extension = strtolower($uploadedFile->getClientOriginalExtension());
-
-                $originalName = $uploadedFile->getClientOriginalName();
-                
-                $originalPath = $uploadedFile->store($folder, 'public');
-                $pdfPreviewPath = $extension === 'pdf'
-                    ? $originalPath
-                    : null;
-
-                if (in_array($extension, ['docx', 'doc'])) {
-                    $pdfFileName = pathinfo($originalPath, PATHINFO_FILENAME) . '.pdf';
-                    $outputDir = Storage::disk('public')->path('manuscripts/previews');
-                    
-                    if (!file_exists($outputDir)) {
-                        mkdir($outputDir, 0777, true);
-                    }
-
-                    $inputFullPath = Storage::disk('public')->path($originalPath);
-                    $sofficePath = env(
-                        'LIBREOFFICE_PATH',
-                        '/usr/bin/soffice'
-                    );
-
-                    if (file_exists($sofficePath)) {
-                        // @ symbol to suppress errors, allowing code to proceed even if conversion hits a snag
-                        @exec("$sofficePath --headless --convert-to pdf " . escapeshellarg($inputFullPath) . " --outdir " . escapeshellarg($outputDir));
-
-                        if (Storage::disk('public')->exists('manuscripts/previews/' . $pdfFileName)) {
-                            $pdfPreviewPath = 'manuscripts/previews/' . $pdfFileName;
-                        }
-                    }
-                }
-
-                return [
-                    'file_path' => $originalPath,
-                    'pdf_preview_path' => $pdfPreviewPath,
-                    'original_name' => $originalName,
-                ];
-            };
-
-
             // Save Main Manuscript File
             if ($request->hasFile('manuscript_file')) {
-                $fileData = $processFile($request->file('manuscript_file'), 'manuscripts');
+                $path = $request->file('manuscript_file')->store('manuscripts', 'public');
                 $manuscript->files()->create([
-                    'file_path' => $fileData['file_path'],
-                    'pdf_preview_path' => $fileData['pdf_preview_path'],
-                    'original_name' => $fileData['original_name'],
+                    'file_path' => $path,
                     'file_type' => 'manuscript',
                     'version' => 1,
                 ]);
@@ -133,11 +99,9 @@ class ManuscriptController extends Controller
 
             // Save Cover Letter (if uploaded)
             if ($request->hasFile('cover_letter')) {
-                $fileData = $processFile($request->file('cover_letter'), 'cover_letters');
+                $path = $request->file('cover_letter')->store('cover_letters', 'public');
                 $manuscript->files()->create([
-                    'file_path' => $fileData['file_path'],
-                    'pdf_preview_path' => $fileData['pdf_preview_path'],
-                    'original_name' => $fileData['original_name'],
+                    'file_path' => $path,
                     'file_type' => 'cover_letter',
                     'version' => 1,
                 ]);
@@ -145,11 +109,9 @@ class ManuscriptController extends Controller
 
             // Save Supplementary File (if uploaded)
             if ($request->hasFile('supplementary_file')) {
-                $fileData = $processFile($request->file('supplementary_file'), 'supplementary_files');
+                $path = $request->file('supplementary_file')->store('supplementary_files', 'public');
                 $manuscript->files()->create([
-                    'file_path' => $fileData['file_path'],
-                    'pdf_preview_path' => $fileData['pdf_preview_path'],
-                    'original_name' => $fileData['original_name'],
+                    'file_path' => $path,
                     'file_type' => 'supplementary',
                     'version' => 1,
                 ]);
@@ -184,83 +146,29 @@ class ManuscriptController extends Controller
         }
 
         $request->validate([
-            'files' => ['required', 'array', 'min:1'],
-
-            'files.*.file_type' => [
-                'required',
-                'string',
-                'in:manuscript,supplementary,cover_letter',
-            ],
-
-            'files.*.file' => [
-                'required',
-                'file',
-                'mimes:pdf,docx,doc,xlsx,xls,png,jpg,jpeg',
-                'mimetypes:application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,application/zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,image/png,image/jpeg',
-                'max:51200',
-            ],
+            'files' => 'required|array|min:1',
+            'files.*.file_type' => 'required|string|in:manuscript,supplementary,cover_letter',
+            'files.*.file' => 'required|file|mimes:pdf,docx,zip,png,jpg|max:51200',
         ]);
 
         foreach ($request->file('files') as $index => $uploadedData) {
             $fileType = $request->input("files.{$index}.file_type");
             $fileObj = $uploadedData['file'];
-            $extension = strtolower($fileObj->getClientOriginalExtension());
 
-            $revisionCount = $manuscript->files()
-                ->where('file_type', $fileType)
-                ->where('version', '>', 1)
-                ->count();
-
+            // Kunin ang pinakamataas na version para sa partikular na file type na ito
             $latestVersion = $manuscript->files()
                 ->where('file_type', $fileType)
                 ->max('version') ?? 0;
 
             $newVersion = $latestVersion + 1;
 
-            $originalFullName = $fileObj->getClientOriginalName();
-            $nameWithoutExt = pathinfo($originalFullName, PATHINFO_FILENAME);
-
-            if ($revisionCount === 0) {
-                $customOriginalName = $nameWithoutExt . '-Revised.' . $extension;
-            } else {
-                $customOriginalName = $nameWithoutExt . '-Revised-' . ($revisionCount + 1) . '.' . $extension;
-            }
-
             $folder = $fileType === 'supplementary' ? 'supplementary_files' : ($fileType === 'cover_letter' ? 'cover_letters' : 'manuscripts');
             $filePath = $fileObj->store($folder, 'public');
-            $pdfPreviewPath = $extension === 'pdf'
-                ? $filePath
-                : null;
 
-            if (in_array($extension, ['docx', 'doc'])) {
-                $pdfFileName = pathinfo($filePath, PATHINFO_FILENAME) . '.pdf';
-                $outputDir = Storage::disk('public')->path('manuscripts/previews');
-                
-                if (!file_exists($outputDir)) {
-                    mkdir($outputDir, 0777, true);
-                }
-
-                $inputFullPath = Storage::disk('public')->path($filePath);
-                $sofficePath = env(
-                    'LIBREOFFICE_PATH',
-                    '/usr/bin/soffice'
-                );
-
-                if (file_exists($sofficePath)) {
-                    exec("$sofficePath --headless --convert-to pdf " . escapeshellarg($inputFullPath) . " --outdir " . escapeshellarg($outputDir));
-
-                    if (Storage::disk('public')->exists('manuscripts/previews/' . $pdfFileName)) {
-                        $pdfPreviewPath = 'manuscripts/previews/' . $pdfFileName;
-                    }
-                }
-            }
-
-            ManuscriptFile::create([
+            \App\Models\ManuscriptFile::create([
                 'manuscript_id' => $manuscript->id,
                 'file_path' => $filePath,
                 'file_type' => $fileType,
-                'pdf_preview_path' => $pdfPreviewPath,
-                'original_name' => $customOriginalName,
                 'version' => $newVersion,
             ]);
         }
@@ -269,6 +177,7 @@ class ManuscriptController extends Controller
             'stage' => 'initial_assessment' 
         ]);
 
+        // Notifications...
         $eics = User::whereHas('role', function ($query) {
             $query->where('role_name', 'eic');
         })->get();

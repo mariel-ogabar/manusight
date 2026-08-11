@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('manuscript_files', function (Blueprint $table) {
-            $table->string('pdf_preview_path')->nullable()->after('file_path');
+            $table->boolean('is_selected')->default(false);
         });
     }
 

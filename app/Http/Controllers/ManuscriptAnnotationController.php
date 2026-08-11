@@ -43,6 +43,17 @@ class ManuscriptAnnotationController extends Controller
     }
 
     /**
+     * Show a clean, annotation-free preview of the file.
+     */
+    public function preview(int $manuscriptId, int $fileId): View
+    {
+        $manuscript = Manuscript::with(['files', 'user'])->findOrFail($manuscriptId);
+        $mainFile = ManuscriptFile::where('manuscript_id', $manuscript->id)->findOrFail($fileId);
+
+        return view('manuscripts.preview', compact('manuscript', 'mainFile'));
+    }
+
+    /**
      * Save an annotation for one specific file.
      */
     public function store(

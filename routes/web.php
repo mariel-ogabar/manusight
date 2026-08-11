@@ -6,7 +6,6 @@ use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 
 use App\Http\Controllers\NotificationController;
-use App\Http\Controllers\ManuscriptAnnotationController;
 
 use App\Http\Controllers\Admin\JournalController;
 use App\Http\Controllers\Admin\StaffInvitationController;
@@ -14,6 +13,8 @@ use App\Http\Controllers\Admin\EicDashboardController;
 
 use App\Http\Controllers\Author\AuthorWorkflowController;
 use App\Http\Controllers\Author\ManuscriptController;
+
+use App\Http\Controllers\Editor\EditorController;
 
 use App\Http\Controllers\ReviewerController;
 
@@ -27,9 +28,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         $user = Auth::user();
 
         if ($user instanceof User) {
-            // If the user is an EIC, directly call the controller's index method
             if ($user->hasRole('eic')) {
                 return (new EicDashboardController)->index();
+            }
+
+            if ($user->hasRole('editor')) {
+                return (new EditorController)->index(request());
             }
 
             $assignedManuscripts = [];
@@ -93,6 +97,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // REVIEWER ROUTES
     Route::get('/reviewer/manuscripts/{manuscript}', [ReviewerController::class, 'show'])->name('reviewer.manuscripts.show');
     Route::post('/reviewer/manuscripts/{manuscript}/review', [ReviewerController::class, 'storeReview'])->name('reviewer.manuscripts.review');
+    
+    // EDITOR ROUTES
+    Route::prefix('editor')->name('editor.')->group(function () {
+        Route::get('/dashboard', [EditorController::class, 'index'])->name('dashboard');
+        Route::get('/manuscripts', [EditorController::class, 'index'])->name('manuscripts.index');
+        Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [EditorController::class, 'show'])->name('manuscripts.stage');
+        Route::post('/manuscripts/{manuscript}/assign-reviewers', [EditorController::class, 'assignReviewers'])->name('manuscripts.assign-reviewers');
+    });
 
 
     // NOTIFICATION ROUTES (Centralized)
@@ -100,11 +112,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/notifications/markAllAsRead', [NotificationController::class, 'markAllAsRead'])->name('notifications.read-all');
     Route::get('/notifications/{id}/redirect', [NotificationController::class, 'readAndRedirect'])->name('notifications.redirect');
 
+<<<<<<< HEAD
+=======
     // ANNOTATION ROUTES
+    Route::get('/manuscripts/{manuscript}/files/{file}/preview', [ManuscriptAnnotationController::class, 'preview'])->name('manuscripts.preview');
     Route::get('/manuscripts/{manuscript}/annotate/{file}',[ManuscriptAnnotationController::class, 'show'])->name('manuscripts.annotate');
     Route::get('/{manuscript}/annotations',[ManuscriptAnnotationController::class,'index'])->name('annotations.index');
     Route::post('/manuscripts/{manuscript}/files/{file}/annotations',[ManuscriptAnnotationController::class, 'store'])->name('annotations.store');
     Route::delete('/annotations/{annotation}', [ManuscriptAnnotationController::class, 'destroy']);
+>>>>>>> feature/annotation-test
 });
 
 // Routes for the invited staff member to set their password
