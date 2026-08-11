@@ -74,6 +74,35 @@
                         </label>
                         <p class="text-xs text-gray-500 mt-1">If checked, authors will be able to see this journal and submit manuscripts.</p>
                     </div>
+
+                     
+                    <div class="mt-4 p-4 bg-gray-50 rounded border space-y-4">
+                        <h3 class="font-bold text-gray-700">Journal Settings</h3>
+                    
+                        <div>
+                            <label class="block font-medium text-gray-700 mb-1">Editor-in-Chief</label>
+                            <select name="eic_id" class="w-full border p-2 rounded">
+                                <option value="">— Unassigned —</option>
+                                @foreach($eicUsers as $user)
+                                    <option value="{{ $user->id }}" {{ old('eic_id') == $user->id ? 'selected' : '' }}>
+                                        {{ $user->first_name }} {{ $user->last_name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                    
+                        <div>
+                            <label class="block font-medium text-gray-700 mb-1">TWG Coordinator</label>
+                            <select name="twg_coordinator_id" class="w-full border p-2 rounded">
+                                <option value="">— Unassigned —</option>
+                                @foreach($twgUsers as $user)
+                                    <option value="{{ $user->id }}" {{ old('twg_coordinator_id') == $user->id ? 'selected' : '' }}>
+                                        {{ $user->first_name }} {{ $user->last_name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="col-span-3 space-y-4 mt-4">
