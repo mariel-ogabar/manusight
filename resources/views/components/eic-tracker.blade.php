@@ -27,23 +27,24 @@
         'initial_assessment' => 0, 
         'agreement_confirmation' => 1,
         'editor_assignment' => 2,
-        'peer_review' => 2,
+        'peer_review' => 3,
+        'final_editorial_decision' => 3,
         'revision' => 3,
         'production' => 3,
         'publication' => 4,
     ];
 
     $maxAllowedIndex = $dbStageToMaxIndex[$effectiveDbStage] ?? 0;
-    
+
     $trueCurrentStage = 'initial_assessment';
     if ($currentDbStage === 'initial_assessment') {
         $trueCurrentStage = $isApproved ? 'agreement_confirmation' : 'initial_assessment';
     } elseif ($currentDbStage === 'peer_review') {
-        $trueCurrentStage = 'editor_assignment';
+        $trueCurrentStage = $manuscript->assigned_editor_id ? 'final_editorial_decision' : 'editor_assignment';
     } else {
         $trueCurrentStage = $currentDbStage;
     }
-
+    
     $activeCurrentStage = $trueCurrentStage;
     $stageVal = is_object($manuscript->stage) ? ($manuscript->stage->value ?? 'initial_assessment') : ($manuscript->stage ?? 'initial_assessment');
 @endphp
@@ -70,7 +71,12 @@
         @foreach($stages as $key => $label)
             @php
                 $index = array_search($key, $stagesKeys);
+                
                 $isPassedOrCurrent = $index <= $maxAllowedIndex;
+                if ($key === 'final_editorial_decision' && !$manuscript->assigned_editor_id) {
+                    $isPassedOrCurrent = false;
+                }
+
                 $isCurrent = ($key === $activeCurrentStage);
             @endphp
 

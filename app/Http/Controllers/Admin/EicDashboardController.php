@@ -32,7 +32,7 @@ class EicDashboardController extends Controller
             if ($dbStage === 'initial_assessment') {
                 $targetStage = $isApproved ? 'agreement_confirmation' : 'initial_assessment';
             } elseif ($dbStage === 'peer_review') {
-                $targetStage = 'editor_assignment'; // Kapag peer_review na sa DB, didiretso sa Editor Assignment view
+                $targetStage = 'editor_assignment';
             } else {
                 $targetStage = $dbStage;
             }
@@ -47,6 +47,7 @@ class EicDashboardController extends Controller
             'agreement_confirmation' => 2, 
             'editor_assignment' => 3,
             'peer_review' => 3,
+            'final_editorial_decision' => 3,
             'revision' => 4,
             'production' => 5,
             'publication' => 6,
@@ -116,12 +117,18 @@ class EicDashboardController extends Controller
             'deadline' => $request->deadline,
         ]);
 
-        // 2. I-update ang stage ng manuscript
+        // 2. Kung aprubado, i-save/i-sync ang mga napiling files ng EIC para sa susunod na stage
+        if ($request->decision === 'approve' && $request->has('selected_files')) {
+            $manuscript->files()->update(['is_selected' => false]);
+            $manuscript->files()->whereIn('id', $request->input('selected_files'))->update(['is_selected' => true]);
+        }
+
+        // 3. I-update ang stage ng manuscript
         $manuscript->update([
             'stage' => $nextStage,
         ]);
 
-        // 3. Magpadala ng notification sa author
+        // 4. Magpadala ng notification sa author
        if ($manuscript->user_id) {
             $author = User::find($manuscript->user_id);
 
@@ -161,7 +168,7 @@ class EicDashboardController extends Controller
         // 2. I-update ang manuscript
         $manuscript->update([
             'assigned_editor_id' => $request->editor_id,
-            'stage' => 'editor_assignment',
+            'stage' => 'peer_review',
         ]);
 
         // 3. Kunin ang impormasyon ng napiling Editor
@@ -170,17 +177,10 @@ class EicDashboardController extends Controller
         // 4. Magpadala ng Notification sa Editor
         $editor->notify(new ManuscriptNotification(
             "You have been assigned as the Section Editor for manuscript: {$manuscript->reference_no} ({$manuscript->title}).",
-            route('eic.manuscripts.stage', [$manuscript, $manuscript->stage])
+            route('editor.manuscripts.stage', [$manuscript->id, 'reviewer-assignment'])
         ));
 
-        // Magpadala rin ng notification sa Author para alam nilang gumagalaw na ang proseso
-        if ($manuscript->author) {
-            $manuscript->author->notify(new ManuscriptNotification(
-                "An Editor has been assigned to your manuscript ({$manuscript->reference_no}). It is now proceeding to the review phase.",
-                route('author.manuscripts.stage', [$manuscript, $manuscript->stage])
-            ));
-        }
-
-        return redirect()->back()->with('success', 'Editor successfully assigned and notified.');
+        return redirect()->route('eic.manuscripts.stage', [$manuscript, 'final_editorial_decision'])
+                         ->with('success', 'Editor successfully assigned and notified.');
     }
 }
