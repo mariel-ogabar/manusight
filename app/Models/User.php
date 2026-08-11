@@ -102,4 +102,10 @@ class User extends Authenticatable
     {
         return $this->hasMany(Manuscript::class, 'assigned_editor_id');
     }
+
+    public function reviewedManuscripts()
+    {
+        return $this->belongsToMany(Manuscript::class, 'manuscript_reviewer', 'user_id', 'manuscript_id')
+                    ->withPivot('status', 'responded_at');
+    }
 }

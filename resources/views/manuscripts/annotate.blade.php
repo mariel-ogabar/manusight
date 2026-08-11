@@ -1,7 +1,7 @@
 <x-app-layout>
     @php
         $previewPath = $mainFile ? ($mainFile->pdf_preview_path ?? $mainFile->file_path) : '';
-        $previewPdfUrl = $previewPath ? Storage::url($previewPath) : '';
+        $previewPdfUrl = $mainFile ? route('files.stream', ['file' => $mainFile->id, 'filename' => $fileNameForUrl]) : '';;
         $fileName = $mainFile ? ($mainFile->original_name ?? basename($mainFile->file_path)) : 'Document Preview';
         $backUrl = route('eic.manuscripts.stage', [$manuscript->id, $manuscript->stage]);
         

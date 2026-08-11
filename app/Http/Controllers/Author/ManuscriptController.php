@@ -114,7 +114,6 @@ class ManuscriptController extends Controller
                     );
 
                     if (file_exists($sofficePath)) {
-                        // @ symbol to suppress errors, allowing code to proceed even if conversion hits a snag
                         @exec("$sofficePath --headless --convert-to pdf " . escapeshellarg($inputFullPath) . " --outdir " . escapeshellarg($outputDir));
 
                         if (Storage::disk('public')->exists('manuscripts/previews/' . $pdfFileName)) {

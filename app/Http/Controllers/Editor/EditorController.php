@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Editor;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use App\Models\Manuscript;
 use App\Models\User;
@@ -45,7 +46,6 @@ class EditorController extends Controller
             'acceptedCount'
         ));
     }
-
     public function show(Manuscript $manuscript, $stage = null)
     {
         /** @var User $user */
@@ -66,22 +66,63 @@ class EditorController extends Controller
             'reviewers'
         ]);
 
-        $stage = $stage ?? 'reviewer-assignment';
+        $recommendedReviewers = $this->getReviewerRecommendations($manuscript);
 
+        $assignedReviewerIds = $manuscript->reviewers->pluck('id')->toArray();
+
+        $stage = $stage ?? 'reviewer-assignment';
         $viewName = "editor.workflow.{$stage}";
 
         if (!view()->exists($viewName)) {
             $viewName = "editor.workflow.reviewer-assignment";
         }
 
-        return view($viewName, compact('manuscript', 'stage'));
+        return view($viewName, compact('manuscript', 'stage', 'recommendedReviewers', 'assignedReviewerIds'));
     }
 
+    private function getReviewerRecommendations(Manuscript $manuscript)
+    {
+        $manuscriptKeywords = $manuscript->keywords->pluck('keyword')->toArray();
+
+        return User::whereHas('role', function($q) {
+            $q->where('role_name', 'reviewer');
+        })
+        ->with(['reviewerExpertises'])
+        ->get()
+        ->map(function($reviewer) use ($manuscriptKeywords) {
+            $activeWorkload = DB::table('manuscript_reviewer')
+                ->where('reviewer_id', $reviewer->id)
+                ->whereIn('status', ['invited', 'in_progress'])
+                ->count();
+
+            $expertiseList = $reviewer->reviewerExpertises->pluck('expertise')->toArray();
+            
+            // Algorithm: I-intersect ang keywords ng manuscript at expertise ng reviewer
+            $matchedKeywords = array_intersect(
+                array_map('strtolower', $manuscriptKeywords), 
+                array_map('strtolower', $expertiseList)
+            );
+            
+            $matchScore = count($matchedKeywords);
+            
+            // Business Logic: RECOMMENDED kung tugma ang keywords at mababa ang active workload
+            $reviewer->is_recommended = ($matchScore > 0 && $activeWorkload < 3);
+            $reviewer->match_score = $matchScore;
+            $reviewer->active_workload = $activeWorkload;
+
+            return $reviewer;
+        })
+        ->sortByDesc('match_score');
+    }
+    
     public function assignReviewers(Request $request, Manuscript $manuscript)
     {
         $request->validate([
-            'reviewer_ids' => 'required|array|min:1',
+            'reviewers_limit' => 'required|integer|min:1',
+            'reviewer_ids' => ['required', 'array', 'min:1', 'max:' . $request->reviewers_limit],
             'reviewer_ids.*' => 'exists:users,id',
+        ], [
+            'reviewer_ids.max' => 'The number of selected reviewers cannot exceed the reviewers limit (:max).',
         ]);
 
         $manuscript->reviewers()->sync($request->reviewer_ids);

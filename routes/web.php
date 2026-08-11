@@ -18,6 +18,7 @@ use App\Http\Controllers\Author\ManuscriptController;
 use App\Http\Controllers\Editor\EditorController;
 
 use App\Http\Controllers\ReviewerController;
+use Illuminate\Support\Facades\Storage;
 
 
 Route::get('/', function () {
@@ -119,6 +120,23 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/{manuscript}/annotations',[ManuscriptAnnotationController::class,'index'])->name('annotations.index');
     Route::post('/manuscripts/{manuscript}/files/{file}/annotations',[ManuscriptAnnotationController::class, 'store'])->name('annotations.store');
     Route::delete('/annotations/{annotation}', [ManuscriptAnnotationController::class, 'destroy']);
+
+
+    Route::get('/manuscripts/files/{file}/stream/{filename?}', function ($fileId) {
+        $file = \App\Models\ManuscriptFile::findOrFail($fileId);
+        $path = $file->pdf_preview_path ?? $file->file_path;
+        
+        if (!Storage::disk('public')->exists($path)) {
+            abort(404);
+        }
+        
+        $fullPath = Storage::disk('public')->path($path);
+        $filename = $file->original_name ?: basename($path);
+
+        return response()->file($fullPath, [
+            'Content-Disposition' => 'inline; filename="' . $filename . '"'
+        ]);
+    })->name('files.stream');
 });
 
 // Routes for the invited staff member to set their password

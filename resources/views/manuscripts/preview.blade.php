@@ -1,10 +1,10 @@
 <x-app-layout>
     @php
         $previewPath = $mainFile ? ($mainFile->pdf_preview_path ?? $mainFile->file_path) : '';
-        $previewPdfUrl = $previewPath ? Storage::url($previewPath) : '';
+        $fileNameForUrl = $mainFile ? ($mainFile->original_name ?? basename($mainFile->file_path)) : 'document.pdf';
+        $previewPdfUrl = $mainFile ? route('files.stream', ['file' => $mainFile->id, 'filename' => $fileNameForUrl]) : '';;
         $fileName = $mainFile ? ($mainFile->original_name ?? basename($mainFile->file_path)) : 'Document Preview';
         
-        // Balik route depende kung sino ang naka-login (Author o EIC)
         $backUrl = auth()->user()->hasRole('author') 
             ? route('author.manuscripts.stage', [$manuscript->id, $manuscript->stage])
             : route('eic.manuscripts.stage', [$manuscript->id, $manuscript->stage]);
