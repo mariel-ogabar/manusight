@@ -102,4 +102,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(Manuscript::class, 'assigned_editor_id');
     }
+
+    public function twgAssignedManuscripts()
+    {
+        return $this->hasMany(Manuscript::class, 'assigned_twg_id');
+    }
 }

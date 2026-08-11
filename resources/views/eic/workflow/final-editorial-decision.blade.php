@@ -50,7 +50,7 @@
                 </div>
 
                 <!-- Final Decision Form -->
-                <form action="{{ route('eic.manuscripts.assess', $manuscript) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
+                <form action="{{ route('eic.manuscripts.final-decision', $manuscript) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
                     @csrf
 
                     <div>
