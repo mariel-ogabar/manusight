@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Editor;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use App\Models\Manuscript;
 use App\Models\User;
 
@@ -66,15 +67,59 @@ class EditorController extends Controller
             'reviewers'
         ]);
 
-        $stage = $stage ?? 'reviewer-assignment';
+        // Kunin ang recommended reviewers gamit ang hiwalay na function sa ibaba
+        $recommendedReviewers = $this->getReviewerRecommendations($manuscript);
 
+
+        $assignedReviewerIds = $manuscript->reviewers->pluck('id')->toArray();
+
+        $stage = $stage ?? 'reviewer-assignment';
         $viewName = "editor.workflow.{$stage}";
 
         if (!view()->exists($viewName)) {
             $viewName = "editor.workflow.reviewer-assignment";
         }
 
-        return view($viewName, compact('manuscript', 'stage'));
+        return view($viewName, compact('manuscript', 'stage', 'recommendedReviewers', 'assignedReviewerIds'));
+    }
+
+    /**
+     * Hiwalay na function para sa Reviewer Recommendation Algorithm
+     */
+    private function getReviewerRecommendations(Manuscript $manuscript)
+    {
+        $manuscriptKeywords = $manuscript->keywords->pluck('keyword')->toArray();
+
+        return User::whereHas('role', function($q) {
+            $q->where('role_name', 'reviewer');
+        })
+        ->with(['reviewerExpertises'])
+        ->get()
+        ->map(function($reviewer) use ($manuscriptKeywords) {
+            // Bilangin ang active workload nang direkta gamit ang DB query
+            $activeWorkload = DB::table('manuscript_reviewer')
+                ->where('reviewer_id', $reviewer->id)
+                ->whereIn('status', ['invited', 'in_progress'])
+                ->count();
+
+            $expertiseList = $reviewer->reviewerExpertises->pluck('expertise')->toArray();
+            
+            // Algorithm: I-intersect ang keywords ng manuscript at expertise ng reviewer
+            $matchedKeywords = array_intersect(
+                array_map('strtolower', $manuscriptKeywords), 
+                array_map('strtolower', $expertiseList)
+            );
+            
+            $matchScore = count($matchedKeywords);
+            
+            // Business Logic: RECOMMENDED kung tugma ang keywords at mababa ang active workload
+            $reviewer->is_recommended = ($matchScore > 0 && $activeWorkload < 3);
+            $reviewer->match_score = $matchScore;
+            $reviewer->active_workload = $activeWorkload;
+
+            return $reviewer;
+        })
+        ->sortByDesc('match_score');
     }
 
     public function assignReviewers(Request $request, Manuscript $manuscript)

@@ -88,6 +88,11 @@ class User extends Authenticatable
         return $this->hasMany(Manuscript::class);
     }
 
+     public function editorAssignedManuscripts()
+    {
+        return $this->hasMany(Manuscript::class, 'assigned_editor_id');
+    }
+
     public function reviewerProfile(): HasOne
     {
         return $this->hasOne(ReviewerProfile::class);
@@ -98,8 +103,9 @@ class User extends Authenticatable
         return $this->hasMany(ReviewerExpertise::class);
     }
 
-    public function editorAssignedManuscripts()
+    public function reviewedManuscripts()
     {
-        return $this->hasMany(Manuscript::class, 'assigned_editor_id');
+        return $this->belongsToMany(Manuscript::class, 'manuscript_reviewer', 'reviewer_id', 'manuscript_id')
+                    ->withPivot('status', 'responded_at');
     }
 }
