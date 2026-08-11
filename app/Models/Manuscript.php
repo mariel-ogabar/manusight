@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use App\Enums\ManuscriptStatus;
+use App\Models\ManuscriptAnnotation;
 
 class Manuscript extends Model
 {
@@ -17,7 +17,8 @@ class Manuscript extends Model
         'subtitle',
         'abstract',
         'page_count',
-        'stage'
+        'stage',
+        'assigned_editor_id'
     ];
 
     public function journal()
@@ -49,13 +50,28 @@ class Manuscript extends Model
         return $this->files()->where('file_type', $type)->latest('version')->first();
     }
 
+    public function selectedFiles()
+    {
+        return $this->belongsToMany(ManuscriptFile::class, 'manuscript_selected_files', 'manuscript_id', 'file_id');
+    }
+
     public function feedbacks()
     {
         return $this->hasMany(EditorialFeedback::class);
     }
 
+    public function annotations()
+    {
+        return $this->hasMany(ManuscriptAnnotation::class);
+    }
+
     public function assignedEditor()
     {
         return $this->belongsTo(User::class, 'assigned_editor_id');
+    }
+
+    public function reviewers()
+    {
+        return $this->belongsToMany(User::class, 'manuscript_reviewer', 'manuscript_id', 'reviewer_id');
     }
 }

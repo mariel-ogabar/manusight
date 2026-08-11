@@ -80,6 +80,7 @@
                             <a href="{{ route('eic.dashboard') }}" class="px-5 py-2.5 bg-gray-200 text-gray-700 rounded-xl text-sm font-bold hover:bg-gray-300 transition">
                                 ← Back to Dashboard
                             </a>
+                            
                             <button type="submit" class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold shadow-md transition">
                                 Assign Editor & Proceed
                             </button>
