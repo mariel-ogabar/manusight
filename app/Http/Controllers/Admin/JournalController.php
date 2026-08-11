@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Journal;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -24,6 +25,8 @@ class JournalController extends Controller
             'ref_year' => 'required|string',
             'ref_digits' => 'required|integer',
             'is_active' => 'boolean',
+            'eic_id' => 'nullable|exists:users,id',
+            'twg_coordinator_id' => 'nullable|exists:users,id',
         ]);
 
         // 2. Handle File Upload
@@ -41,7 +44,11 @@ class JournalController extends Controller
 
     public function create()
     {
-        return view('eic.journals.create');
+        $eicUsers = User::whereHas('role', fn ($q) => $q->where('role_name', 'eic'))->get();
+
+        $twgUsers = User::whereHas('role', fn ($q) => $q->where('role_name', 'twg'))->get();
+
+        return view('eic.journals.create', compact('eicUsers', 'twgUsers'));
     }
 
     public function index()
@@ -57,7 +64,11 @@ class JournalController extends Controller
 
     public function edit(Journal $journal)
     {
-        return view('eic.journals.edit', compact('journal'));
+        $eicUsers = User::whereHas('role', fn ($q) => $q->where('role_name', 'eic'))->get();
+
+        $twgUsers = User::whereHas('role', fn ($q) => $q->where('role_name', 'twg'))->get();
+
+        return view('eic.journals.edit', compact('journal', 'eicUsers', 'twgUsers'));
     }
 
     public function update(Request $request, Journal $journal)
@@ -74,6 +85,8 @@ class JournalController extends Controller
             'ref_year' => 'required|string',
             'ref_digits' => 'required|integer',
             'is_active' => 'boolean',
+            'eic_id' => 'nullable|exists:users,id',
+            'twg_coordinator_id' => 'nullable|exists:users,id',
         ]);
 
         // Ensure it defaults to false if the checkbox is unchecked

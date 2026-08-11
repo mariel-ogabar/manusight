@@ -107,4 +107,17 @@ class User extends Authenticatable
     {
         return $this->hasMany(Manuscript::class, 'assigned_twg_id');
     }
+
+    //Assignment of EIC and TWG Coordinator to Journals
+    public function journalsAsEic()
+    {
+        return $this->hasMany(Journal::class, 'eic_id');
+    }
+    
+    public function journalsAsTwgCoordinator()
+    {
+        return $this->hasMany(Journal::class, 'twg_coordinator_id');
+    }
+    //
+
 }
