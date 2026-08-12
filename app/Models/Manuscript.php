@@ -18,7 +18,10 @@ class Manuscript extends Model
         'abstract',
         'page_count',
         'stage',
-        'assigned_editor_id'
+        'assigned_editor_id',
+        'production_stage',
+        'assigned_copyeditor_id',
+        'assigned_typesetter_id',
     ];
 
     public function journal()
@@ -70,8 +73,23 @@ class Manuscript extends Model
         return $this->belongsTo(User::class, 'assigned_editor_id');
     }
 
+    public function assignedCopyeditor()  
+    { 
+        return $this->belongsTo(User::class, 'assigned_copyeditor_id'); 
+    }
+    
+    public function assignedTypesetter()  
+    { 
+        return $this->belongsTo(User::class, 'assigned_typesetter_id'); 
+    }
+
     public function reviewers()
     {
         return $this->belongsToMany(User::class, 'manuscript_reviewer', 'manuscript_id', 'reviewer_id');
+    }
+
+    public function issues(): HasMany
+    {
+        return $this->hasMany(ManuscriptIssue::class);
     }
 }

@@ -7,66 +7,364 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use App\Models\Manuscript;
 use App\Models\User;
+use App\Notifications\ManuscriptNotification;
 
 class TwgController extends Controller
 {
-    // Defines the 7-step production pipeline in order.
-    // Keeping this as one source of truth avoids the stage list
-    // drifting out of sync between the controller and the view.
     public const STAGES = [
-        'production_endorsement'    => 'Stage 1: Production Endorsement',
-        'copyediting'                => 'Stage 2: Copyediting',
-        'cover_design'               => 'Stage 3: Cover Design',
-        'typesetting_layout'         => 'Stage 4: Typesetting & Layout',
-        'publication_proof'          => 'Stage 5: Publication Proof Generation',
-        'final_production_revision'  => 'Stage 6: Final Production Revision',
-        'publication'                => 'Stage 7: Publication',
+        'twg_role_assignment'       => 'TWG Role Assignment',
+        'copyediting_review'        => 'Copyediting Review',
+        'typesetting_layout_review' => 'Typesetting & Layout Review',
+        'final_proof_generation'    => 'Final Proof Generation',
+        'ready_for_publication'     => 'Ready for Publication',
     ];
 
+
+    /**
+     * TWG Coordinator Dashboard
+     */
     public function index(Request $request)
     {
         /** @var User $user */
         $user = Auth::user();
 
-        // TWG Coordinator is assigned per JOURNAL (journals.twg_coordinator_id),
-        // not per manuscript. A manuscript belongs to this TWG Coordinator's
-        // queue if its journal is assigned to them AND it has actually reached
-        // the production stage — earlier-stage manuscripts under the same
-        // journal (submission, peer_review, etc.) are not yet TWG's concern.
+        // Manuscripts whose journal is assigned to this TWG Coordinator
+        // and have reached the production stage.
         $baseQuery = Manuscript::whereHas('journal', function ($q) use ($user) {
-            $q->where('twg_coordinator_id', $user->id);
-        })->where('stage', 'production');
+                $q->where('twg_coordinator_id', $user->id);
+            })
+            ->where('stage', 'production');
 
-        $query = (clone $baseQuery)->with(['journal', 'user'])->latest();
+        $query = (clone $baseQuery)
+            ->with([
+                'journal',
+                'user',
+                'assignedCopyeditor',
+                'assignedTypesetter',
+            ])
+            ->latest();
 
+        // Search
         if ($request->filled('search')) {
             $search = $request->input('search');
+
             $query->where(function ($q) use ($search) {
                 $q->where('title', 'like', "%{$search}%")
-                  ->orWhere('reference_no', 'like', "%{$search}%");
+                    ->orWhere('reference_no', 'like', "%{$search}%");
             });
         }
 
+        // Filter by production stage
         if ($request->filled('production_stage')) {
-            $query->where('production_stage', $request->input('production_stage'));
+            $query->where(
+                'production_stage',
+                $request->input('production_stage')
+            );
         }
 
         $list = $query->get();
 
-        $totalCount    = (clone $baseQuery)->count();
-        $completedCount = (clone $baseQuery)->where('production_stage', 'publication')->count();
+        $totalCount = (clone $baseQuery)->count();
+
+        $completedCount = (clone $baseQuery)
+            ->where(
+                'production_stage',
+                'ready_for_publication'
+            )
+            ->count();
+
         $inProgressCount = $totalCount - $completedCount;
-        $activeStagesCount = (clone $baseQuery)
-            ->whereNotNull('production_stage')
-            ->distinct('production_stage')
-            ->count('production_stage');
+
+        $openIssuesCount = \App\Models\ManuscriptIssue::whereIn(
+                'manuscript_id',
+                (clone $baseQuery)->pluck('id')
+            )
+            ->where('status', '!=', 'resolved')
+            ->count();
 
         return view('twg.dashboard', compact(
             'list',
             'totalCount',
             'inProgressCount',
             'completedCount',
-            'activeStagesCount'
+            'openIssuesCount'
         ));
+    }
+
+
+    /**
+     * Show a manuscript workflow stage.
+     */
+    public function show(Manuscript $manuscript, $stage = null)
+    {
+        /** @var User $user */
+        $user = Auth::user();
+
+        $isCoordinatorForJournal =
+            $manuscript->journal &&
+            $manuscript->journal->twg_coordinator_id === $user->id;
+
+        if (!$isCoordinatorForJournal && !$user->hasRole('admin')) {
+            abort(
+                403,
+                'Unauthorized access to this manuscript workflow.'
+            );
+        }
+
+        $manuscript->load([
+            'journal',
+            'user',
+            'files',
+            'feedbacks',
+            'assignedCopyeditor',
+            'assignedTypesetter',
+            'issues',
+        ]);
+
+        $stage = $stage ?? 'twg_role_assignment';
+
+        $viewName = 'twg.workflow.' .
+            str_replace('_', '-', $stage);
+
+        // Fallback to role assignment page if the requested
+        // workflow view does not exist.
+        if (!view()->exists($viewName)) {
+            $viewName = 'twg.workflow.twg-role-assignment';
+            $stage = 'twg_role_assignment';
+        }
+
+        // TWG members available for Copyeditor/Typesetter assignment
+        $twgMembers = User::whereHas('role', function ($q) {
+            $q->where('role_name', 'twg');
+        })->get();
+
+        return view(
+            $viewName,
+            compact(
+                'manuscript',
+                'stage',
+                'twgMembers'
+            )
+        );
+    }
+
+
+    /**
+     * Assign Copyeditor and Typesetter.
+     */
+    public function assignRoles(
+        Request $request,
+        Manuscript $manuscript
+    ) {
+        $request->validate([
+            'assigned_copyeditor_id' => 'required|exists:users,id',
+            'assigned_typesetter_id' => 'required|exists:users,id',
+        ]);
+
+        $manuscript->update([
+            'assigned_copyeditor_id' => $request->assigned_copyeditor_id,
+            'assigned_typesetter_id' => $request->assigned_typesetter_id,
+            'production_stage'       => 'copyediting_review',
+        ]);
+
+        /*
+         * Notify Copyeditor
+         */
+        $copyeditor = User::find(
+            $request->assigned_copyeditor_id
+        );
+
+        if ($copyeditor) {
+            $copyeditor->notify(
+                new ManuscriptNotification(
+                    "You've been assigned as Copyeditor to manuscript {$manuscript->reference_no} ({$manuscript->title}).",
+                    route(
+                        'twg.manuscripts.stage',
+                        [$manuscript, 'copyediting_review']
+                    )
+                )
+            );
+        }
+
+        /*
+         * Notify Typesetter
+         */
+        $typesetter = User::find(
+            $request->assigned_typesetter_id
+        );
+
+        if ($typesetter) {
+            $typesetter->notify(
+                new ManuscriptNotification(
+                    "You've been assigned as Typesetter to manuscript {$manuscript->reference_no} ({$manuscript->title}).",
+                    route(
+                        'twg.manuscripts.stage',
+                        [$manuscript, 'typesetting_layout_review']
+                    )
+                )
+            );
+        }
+
+        return redirect()
+            ->route(
+                'twg.manuscripts.stage',
+                [$manuscript, 'copyediting_review']
+            )
+            ->with(
+                'success',
+                'TWG roles assigned. Moved to Copyediting Review.'
+            );
+    }
+
+
+    /**
+     * Submit Copyediting Review.
+     */
+    public function submitCopyeditingReview(
+        Request $request,
+        Manuscript $manuscript
+    ) {
+        $request->validate([
+            'recommendation' => 'required|in:approve,revision',
+            'remarks'        => 'nullable|string',
+        ]);
+
+        $manuscript->feedbacks()->create([
+            'user_id'        => Auth::id(),
+            'role_type'      => 'twg',
+            'remarks'        => $request->remarks,
+            'recommendation' => $request->recommendation,
+        ]);
+
+        if ($request->recommendation === 'approve') {
+
+            $manuscript->update([
+                'production_stage' =>
+                    'typesetting_layout_review',
+            ]);
+
+            /*
+             * Notify Typesetter
+             */
+            if ($manuscript->assignedTypesetter) {
+                $manuscript->assignedTypesetter->notify(
+                    new ManuscriptNotification(
+                        "Manuscript {$manuscript->reference_no} has passed copyediting review and is ready for typesetting and layout review.",
+                        route(
+                            'twg.manuscripts.stage',
+                            [
+                                $manuscript,
+                                'typesetting_layout_review'
+                            ]
+                        )
+                    )
+                );
+            }
+
+        }
+
+        return redirect()
+            ->route(
+                'twg.manuscripts.stage',
+                [
+                    $manuscript,
+                    $manuscript->production_stage
+                ]
+            )
+            ->with(
+                'success',
+                'Copyediting review saved.'
+            );
+    }
+
+
+    /**
+     * Submit Typesetting & Layout Review.
+     */
+    public function submitTypesettingReview(
+        Request $request,
+        Manuscript $manuscript
+    ) {
+        $request->validate([
+            'recommendation' => 'required|in:approve,revision',
+            'remarks'        => 'nullable|string',
+        ]);
+
+        $manuscript->feedbacks()->create([
+            'user_id'        => Auth::id(),
+            'role_type'      => 'twg',
+            'remarks'        => $request->remarks,
+            'recommendation' => $request->recommendation,
+        ]);
+
+        if ($request->recommendation === 'approve') {
+
+            $manuscript->update([
+                'production_stage' =>
+                    'final_proof_generation',
+            ]);
+
+            /*
+             * Notify TWG Coordinator / responsible user
+             * that the manuscript is ready for final proof.
+             */
+        }
+
+        return redirect()
+            ->route(
+                'twg.manuscripts.stage',
+                [
+                    $manuscript,
+                    $manuscript->production_stage
+                ]
+            )
+            ->with(
+                'success',
+                'Typesetting & layout review saved.'
+            );
+    }
+
+
+    /**
+     * Upload / Generate Final Proof.
+     */
+    public function generateFinalProof(
+        Request $request,
+        Manuscript $manuscript
+    ) {
+        $request->validate([
+            'proof_file' =>
+                'required|file|mimes:pdf|max:20480',
+        ]);
+
+        $path = $request->file('proof_file')
+            ->store(
+                'manuscripts/proofs',
+                'public'
+            );
+
+        $manuscript->files()->create([
+            'file_type' => 'final_proof',
+            'file_path' => $path,
+            'version'   => 1,
+        ]);
+
+        $manuscript->update([
+            'production_stage' =>
+                'ready_for_publication',
+        ]);
+
+        return redirect()
+            ->route(
+                'twg.manuscripts.stage',
+                [
+                    $manuscript,
+                    'ready_for_publication'
+                ]
+            )
+            ->with(
+                'success',
+                'Final proof generated. Manuscript is ready for publication.'
+            );
     }
 }

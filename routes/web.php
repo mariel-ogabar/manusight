@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\JournalController;
 use App\Http\Controllers\Admin\StaffInvitationController;
 use App\Http\Controllers\Admin\EicDashboardController;
 use App\Http\Controllers\Twg\TwgController;
+use App\Http\Controllers\Twg\IssueController; 
 
 use App\Http\Controllers\Author\AuthorWorkflowController;
 use App\Http\Controllers\Author\ManuscriptController;
@@ -119,7 +120,24 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::prefix('twg')->name('twg.')->group(function () {
         Route::get('/dashboard', [TwgController::class, 'index'])->name('dashboard');
         Route::get('/manuscripts', [TwgController::class, 'index'])->name('manuscripts.index');
+        Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [TwgController::class, 'show'])
+            ->name('manuscripts.stage');
+    
+        Route::post('/manuscripts/{manuscript}/assign-roles', [TwgController::class, 'assignRoles'])
+            ->name('manuscripts.assign-roles');
+        Route::post('/manuscripts/{manuscript}/copyediting-review', [TwgController::class, 'submitCopyeditingReview'])
+            ->name('manuscripts.copyediting-review');
+        Route::post('/manuscripts/{manuscript}/typesetting-review', [TwgController::class, 'submitTypesettingReview'])
+            ->name('manuscripts.typesetting-review');
+        Route::post('/manuscripts/{manuscript}/final-proof', [TwgController::class, 'generateFinalProof'])
+            ->name('manuscripts.final-proof');
+    
+        // Issue Management
+        Route::get('/issues', [IssueController::class, 'index'])->name('issues.index');
+        Route::post('/manuscripts/{manuscript}/issues', [IssueController::class, 'store'])->name('issues.store');
+        Route::patch('/issues/{issue}/status', [IssueController::class, 'updateStatus'])->name('issues.update-status');
     });
+
 
 
 
