@@ -12,7 +12,6 @@ return new class extends Migration
     public function up(): void
     {
        Schema::table('manuscript_reviewer', function (Blueprint $table) {
-            // Siguraduhing sakop ang tamang reviewer foreign key kung kinakailangan
             if (!Schema::hasColumn('manuscript_reviewer', 'response_due_date')) {
                 $table->date('response_due_date')->nullable();
             }
