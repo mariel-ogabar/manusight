@@ -28,7 +28,16 @@ class TwgController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
-        $query = $user->twgAssignedManuscripts()->with(['journal', 'user'])->latest();
+        // TWG Coordinator is assigned per JOURNAL (journals.twg_coordinator_id),
+        // not per manuscript. A manuscript belongs to this TWG Coordinator's
+        // queue if its journal is assigned to them AND it has actually reached
+        // the production stage — earlier-stage manuscripts under the same
+        // journal (submission, peer_review, etc.) are not yet TWG's concern.
+        $baseQuery = Manuscript::whereHas('journal', function ($q) use ($user) {
+            $q->where('twg_coordinator_id', $user->id);
+        })->where('stage', 'production');
+
+        $query = (clone $baseQuery)->with(['journal', 'user'])->latest();
 
         if ($request->filled('search')) {
             $search = $request->input('search');
@@ -44,12 +53,10 @@ class TwgController extends Controller
 
         $list = $query->get();
 
-        $allAssigned = $user->twgAssignedManuscripts();
-
-        $totalCount    = $allAssigned->count();
-        $completedCount = (clone $allAssigned)->where('production_stage', 'publication')->count();
+        $totalCount    = (clone $baseQuery)->count();
+        $completedCount = (clone $baseQuery)->where('production_stage', 'publication')->count();
         $inProgressCount = $totalCount - $completedCount;
-        $activeStagesCount = (clone $allAssigned)
+        $activeStagesCount = (clone $baseQuery)
             ->whereNotNull('production_stage')
             ->distinct('production_stage')
             ->count('production_stage');
