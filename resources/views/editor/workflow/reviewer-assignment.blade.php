@@ -79,47 +79,59 @@
             </div>
 
             <!-- 2. REVIEWERS TABLE SECTION -->
-            <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
-                <div class="flex justify-between items-center border-b pb-3">
-                    <h3 class="text-lg font-bold text-gray-900">Reviewers</h3>
-                    <button @click="openInviteModal = true" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold transition shadow-sm">
-                        Invite Reviewers
-                    </button>
-                </div>
-
-                <div class="overflow-x-auto border border-gray-200 rounded-xl">
-                    <table class="min-w-full divide-y divide-gray-200 text-sm">
-                        <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
+            <div class="overflow-x-auto border border-gray-200 rounded-xl">
+                <table class="min-w-full divide-y divide-gray-200 text-sm">
+                    <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
+                        <tr>
+                            <th class="px-6 py-3 text-left">Reviewer</th>
+                            <th class="px-6 py-3 text-left">Reviewer Status</th>
+                            <th class="px-6 py-3 text-left">Review Due</th>
+                            <th class="px-6 py-3 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200">
+                        @forelse($manuscript->reviewers as $rev)
+                            @php
+                                $revStatus = $rev->pivot->status ?? 'invited';
+                                $badgeColor = match($revStatus) {
+                                    'in_progress' => 'bg-purple-50 text-purple-700 border-purple-200',
+                                    'completed', 'review_submitted' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                                    'declined' => 'bg-red-50 text-red-700 border-red-200',
+                                    default => 'bg-yellow-50 text-yellow-700 border-yellow-200'
+                                };
+                                $badgeText = match($revStatus) {
+                                    'in_progress' => 'In Progress',
+                                    'completed', 'review_submitted' => 'Review Submitted',
+                                    'declined' => 'Request Declined',
+                                    default => 'Invited'
+                                };
+                            @endphp
                             <tr>
-                                <th class="px-6 py-3 text-left">Reviewer</th>
-                                <th class="px-6 py-3 text-left">Reviewer Status</th>
-                                <th class="px-6 py-3 text-right">Actions</th>
+                                <td class="px-6 py-4 font-medium text-gray-900">
+                                    {{ $rev->name ?? ($rev->first_name . ' ' . $rev->last_name) }}
+                                    <span class="block text-xs text-gray-500">{{ $rev->email }}</span>
+                                </td>
+                                <td class="px-6 py-4">
+                                    <span class="px-2.5 py-1 text-xs font-semibold rounded-md border {{ $badgeColor }}">
+                                        {{ $badgeText }}
+                                    </span>
+                                </td>
+                                <td class="px-6 py-4 text-xs text-gray-600 font-medium">
+                                    {{ $rev->pivot->review_due_date ? \Carbon\Carbon::parse($rev->pivot->review_due_date)->format('M j, Y') : 'N/A' }}
+                                </td>
+                                <td class="px-6 py-4 text-right">
+                                    <span class="text-xs text-gray-400">No actions</span>
+                                </td>
                             </tr>
-                        </thead>
-                        <tbody class="bg-white divide-y divide-gray-200">
-                            @forelse($manuscript->reviewers as $rev)
-                                <tr>
-                                    <td class="px-6 py-4 font-medium text-gray-900">
-                                        {{ $rev->name ?? ($rev->first_name . ' ' . $rev->last_name) }}
-                                        <span class="block text-xs text-gray-500">{{ $rev->email }}</span>
-                                    </td>
-                                    <td class="px-6 py-4">
-                                        <span class="px-2.5 py-1 text-xs font-semibold bg-blue-50 text-blue-700 rounded-full">Invited</span>
-                                    </td>
-                                    <td class="px-6 py-4 text-right">
-                                        <span class="text-xs text-gray-400">No actions</span>
-                                    </td>
-                                </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="3" class="px-6 py-12 text-center text-sm text-gray-500">
-                                        No reviewers assigned yet
-                                    </td>
-                                </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
+                        @empty
+                            <tr>
+                                <td colspan="4" class="px-6 py-12 text-center text-sm text-gray-500">
+                                    No reviewers assigned yet
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
             </div>
 
             <!-- ================= REVIEW REQUEST MODAL ================= -->
@@ -190,6 +202,23 @@
                             </div>
                         </div>
 
+                        <!-- Review Type Selection -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Review Type *</label>
+                                <select name="review_type" required class="w-full rounded-xl border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
+                                    <option value="">Select Review Type</option>
+                                    <option value="Single Blind Review">Single Blind Review</option>
+                                    <option value="Double Blind Review">Double Blind Review</option>
+                                    <option value="Open">Open</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Reviewers Limit *</label>
+                                <input type="number" name="reviewers_limit" value="2" min="1" class="w-full rounded-xl border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
+                            </div>
+                        </div>
+
                         <!-- Dates -->
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
@@ -202,26 +231,10 @@
                             </div>
                         </div>
 
-                        <!-- Select Review Files -->
-                        <div>
-                            <label class="block text-sm font-bold text-gray-800 mb-2">Select the Review Files *</label>
-                            <div class="space-y-2 border border-gray-200 rounded-xl p-3 bg-gray-50">
-                                @foreach($manuscript->files as $file)
-                                    <label class="flex items-center space-x-3 p-2 bg-white rounded-lg border border-gray-200 cursor-pointer">
-                                        <input type="checkbox" name="selected_files[]" value="{{ $file->id }}" checked class="rounded border-gray-300 text-indigo-600 shadow-sm">
-                                        <span class="text-sm font-medium text-gray-800 flex-1">
-                                            {{ $file->original_name ?: basename($file->file_path) }} 
-                                            <span class="text-xs text-gray-400 uppercase">({{ str_replace('_', ' ', $file->file_type) }})</span>
-                                        </span>
-                                    </label>
-                                @endforeach
-                            </div>
-                        </div>
-
                         <!-- Message -->
                         <div>
                             <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Message *</label>
-                            <textarea name="message" rows="3" class="w-full rounded-xl border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm" placeholder="Enter your message to the reviewer...">Dear Reviewer, you have been invited to evaluate this manuscript.</textarea>
+                            <textarea name="message" rows="3" class="w-full rounded-xl border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm" placeholder="Enter your message to the reviewer..."></textarea>
                         </div>
                     </form>
 

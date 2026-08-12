@@ -54,7 +54,6 @@ class EditorController extends Controller
             abort(403, 'Unauthorized access to this manuscript workflow.');
         }
 
-        // I-load ang journal, files (na pinili ng EIC gamit ang is_selected), feedbacks, at reviewers
         $manuscript->load([
             'journal', 
             'files' => function($query) {
@@ -121,11 +120,26 @@ class EditorController extends Controller
             'reviewers_limit' => 'required|integer|min:1',
             'reviewer_ids' => ['required', 'array', 'min:1', 'max:' . $request->reviewers_limit],
             'reviewer_ids.*' => 'exists:users,id',
+            'review_type' => 'required|string|in:Single Blind Review,Double Blind Review,Open',
+            'response_due_date' => 'required|date',
+            'review_due_date' => 'required|date|after_or_equal:response_due_date',
+            'message' => 'required|string',
         ], [
             'reviewer_ids.max' => 'The number of selected reviewers cannot exceed the reviewers limit (:max).',
         ]);
 
-        $manuscript->reviewers()->sync($request->reviewer_ids);
+        $syncData = [];
+        foreach ($request->reviewer_ids as $reviewerId) {
+            $syncData[$reviewerId] = [
+                'status' => 'invited',
+                'review_type' => $request->review_type,
+                'date_invited' => now(),
+                'response_due_date' => $request->response_due_date,
+                'review_due_date' => $request->review_due_date,
+            ];
+        }
+
+        $manuscript->reviewers()->sync($syncData);
 
         foreach ($request->reviewer_ids as $reviewerId) {
             $reviewer = User::find($reviewerId);

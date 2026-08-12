@@ -72,6 +72,7 @@ class Manuscript extends Model
 
     public function reviewers()
     {
-        return $this->belongsToMany(User::class, 'manuscript_reviewer', 'manuscript_id', 'reviewer_id');
+        return $this->belongsToMany(User::class, 'manuscript_reviewer', 'manuscript_id', 'reviewer_id')
+                    ->withPivot('status', 'review_type', 'date_invited', 'response_due_date', 'review_due_date', 'response_date');
     }
 }

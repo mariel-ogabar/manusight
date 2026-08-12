@@ -1,0 +1,157 @@
+<x-app-layout>
+    <x-slot name="header">
+        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
+            {{ __('Review Invitation: ') }} {{ $manuscript->reference_no }}
+        </h2>
+    </x-slot>
+
+    <div class="py-6 px-4 sm:px-6 max-w-7xl mx-auto w-full">
+        
+        <a href="{{ route('reviewer.dashboard') }}" class="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#11244E] transition-colors mb-4">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+            </svg>
+            Back to Dashboard
+        </a>
+
+        <div class="space-y-6">
+
+            <!-- ================= REVIEWER TRACKER ================= -->
+            <x-reviewer-tracker :manuscript="$manuscript" :viewingStage="$stage ?? 'invitation'" />
+            <!-- ================= END TRACKER ================= -->
+
+            <!-- Success/Error Message -->
+            @if(session('success'))
+                <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-xl text-sm">
+                    {{ session('success') }}
+                </div>
+            @endif
+
+            <!-- Main Form Wrapper para sa Accept/Decline action -->
+            <form action="{{ route('reviewer.response', $manuscript) }}" method="POST" class="space-y-6">
+                @csrf
+
+                <!-- Main Grid Layout (Left: Details & Files, Right: Decision & Actions) -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    
+                    <!-- LEFT COLUMN: Details & Files (Span 2) -->
+                    <div class="lg:col-span-2 space-y-6">
+                        
+                        <!-- 1. MANUSCRIPT DETAILS & SCHEDULE -->
+                        <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
+                            <div>
+                                <span class="text-xs font-bold text-gray-400 uppercase tracking-wider">Journal</span>
+                                <h4 class="text-base font-bold text-gray-900 mt-0.5">{{ $manuscript->journal->title ?? 'N/A' }}</h4>
+                            </div>
+                            <div>
+                                <span class="text-xs font-bold text-gray-400 uppercase tracking-wider">Article Title</span>
+                                <h3 class="text-xl font-bold text-gray-900 mt-0.5">{{ $manuscript->title }}</h3>
+                            </div>
+                            <div>
+                                <span class="text-xs font-bold text-gray-400 uppercase tracking-wider">Abstract</span>
+                                <p class="text-sm text-gray-700 mt-1 leading-relaxed text-justify">
+                                    {{ $manuscript->abstract ?? 'No abstract provided for this manuscript.' }}
+                                </p>
+                            </div>
+
+                                <div>
+                                    <span class="text-[11px] font-bold text-gray-400 uppercase tracking-wider block mb-0.5">Review Type</span>
+                                    <span class="text-xs font-semibold text-gray-800">
+                                        {{ $pivotData->review_type ?? 'Single Blind Review' }}
+                                    </span>
+                                </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                                <div>
+                                    <span class="text-[11px] font-bold text-gray-400 uppercase tracking-wider block mb-0.5">Date Invited</span>
+                                    <span class="text-xs font-semibold text-gray-800">
+                                        {{ isset($pivotData->date_invited) ? \Carbon\Carbon::parse($pivotData->date_invited)->format('M j, Y') : (isset($pivotData->created_at) ? \Carbon\Carbon::parse($pivotData->created_at)->format('M j, Y') : $manuscript->created_at->format('M j, Y')) }}
+                                    </span>
+                                </div>
+                                <div>
+                                    <span class="text-[11px] font-bold text-gray-400 uppercase tracking-wider block mb-0.5">Response Due Date</span>
+                                    <span class="text-xs font-semibold text-gray-800">
+                                        {{ isset($pivotData->response_due_date) ? \Carbon\Carbon::parse($pivotData->response_due_date)->format('M j, Y') : 'N/A' }}
+                                    </span>
+                                </div>
+                                <div>
+                                    <span class="text-[11px] font-bold text-gray-400 uppercase tracking-wider block mb-0.5">Review Due Date</span>
+                                    <span class="text-xs font-semibold text-gray-800">
+                                        {{ isset($pivotData->review_due_date) ? \Carbon\Carbon::parse($pivotData->review_due_date)->format('M j, Y') : 'N/A' }}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 2. REVIEW FILES SECTION -->
+                        <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
+                            <div class="border-b pb-3">
+                                <h3 class="text-lg font-bold text-gray-900">Review Files</h3>
+                                <p class="text-xs text-gray-500">Files selected and approved by the Editor-in-Chief for peer review</p>
+                            </div>
+
+                            <div class="space-y-3">
+                                @forelse($manuscript->files as $file)
+                                    <div class="p-4 border border-gray-200 rounded-lg flex items-center justify-between bg-gray-50/50">
+                                        <div class="flex items-center space-x-3">
+                                            <div class="text-blue-600">
+                                                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                                                        d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                                            </div>
+                                            <div class="min-w-0">
+                                                <div class="flex items-center space-x-2">
+                                                    <span class="font-semibold text-gray-900 text-sm break-all">
+                                                        {{ $file->original_name ?: basename($file->file_path) }}
+                                                    </span>
+                                                    <span class="px-2 py-0.5 text-[10px] font-bold bg-gray-200 text-gray-700 rounded uppercase">
+                                                        {{ str_replace('_', ' ', $file->file_type) }}
+                                                    </span>
+                                                </div>
+                                                <p class="text-xs text-gray-500 mt-0.5">
+                                                    <span>📅 Uploaded: {{ $file->created_at->format('n/j/Y') }}</span>
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <div class="flex items-center space-x-3">
+                                            <a href="{{ Storage::url($file->file_path) }}" target="_blank" class="text-gray-400 hover:text-gray-600" title="Download File">
+                                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                            </a>
+                                        </div>
+                                    </div>
+                                @empty
+                                    <div class="p-6 text-center text-sm text-gray-500 bg-gray-50 rounded-lg border border-dashed">
+                                        No review files available.
+                                    </div>
+                                @endforelse
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- RIGHT COLUMN: Decision & Actions Buttons -->
+                    <div class="space-y-4">
+                        <div class="bg-white p-6 shadow sm:rounded-lg space-y-4 sticky top-6">
+                            <h3 class="text-lg font-bold text-gray-900 border-b pb-3">Decision & Actions</h3>
+                            
+                            <!-- Accept Button -->
+                            <button type="submit" name="decision" value="accept" class="w-full flex items-center justify-center space-x-2 py-3 px-4 border border-emerald-600 text-emerald-700 bg-white hover:bg-emerald-50 rounded-xl font-bold text-sm shadow-sm transition">
+                                <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                <span>Accept Review</span>
+                            </button>
+
+                            <!-- Decline Button -->
+                            <button type="submit" name="decision" value="decline" class="w-full flex items-center justify-center space-x-2 py-3 px-4 bg-red-400 hover:bg-red-500 text-white rounded-xl font-bold text-sm shadow-sm transition">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                <span>Decline Request</span>
+                            </button>
+                        </div>
+                    </div>
+
+                </div>
+
+            </form>
+
+        </div>
+    </div>
+</x-app-layout>

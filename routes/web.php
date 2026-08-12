@@ -38,13 +38,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 return (new EditorController)->index(request());
             }
 
-            $assignedManuscripts = [];
-
             if ($user->hasRole('reviewer')) {
-                $assignedManuscripts = $user->manuscripts()->get();
+                return (new ReviewerController)->index(request());
             }
 
-            return view($user->getDashboardRoute(), compact('assignedManuscripts'));
+            return view($user->getDashboardRoute());
         }
 
         return redirect('/');
@@ -97,8 +95,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
 
     // REVIEWER ROUTES
-    Route::get('/reviewer/manuscripts/{manuscript}', [ReviewerController::class, 'show'])->name('reviewer.manuscripts.show');
-    Route::post('/reviewer/manuscripts/{manuscript}/review', [ReviewerController::class, 'storeReview'])->name('reviewer.manuscripts.review');
+    Route::prefix('reviewer')->name('reviewer.')->group(function () {
+        Route::get('/dashboard', [ReviewerController::class, 'index'])->name('dashboard');
+        Route::get('/manuscripts/{manuscript}/{stage?}', [ReviewerController::class, 'show'])->name('manuscripts.show');
+        Route::post('/manuscripts/{manuscript}/response', [ReviewerController::class, 'storeResponse'])->name('response');
+        Route::post('/manuscripts/{manuscript}/review', [ReviewerController::class, 'storeReview'])->name('review');
+    });
     
     // EDITOR ROUTES
     Route::prefix('editor')->name('editor.')->group(function () {

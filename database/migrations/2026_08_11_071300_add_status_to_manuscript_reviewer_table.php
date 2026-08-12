@@ -9,14 +9,18 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('manuscript_reviewer', function (Blueprint $table) {
-            $table->string('status')->default('invited')->after('reviewer_id');
+            if (!Schema::hasColumn('manuscript_reviewer', 'status')) {
+                $table->string('status')->default('invited')->after('reviewer_id');
+            }
         });
     }
 
     public function down(): void
     {
         Schema::table('manuscript_reviewer', function (Blueprint $table) {
-            $table->dropColumn('status');
+            if (Schema::hasColumn('manuscript_reviewer', 'status')) {
+                $table->dropColumn('status');
+            }
         });
     }
 };
