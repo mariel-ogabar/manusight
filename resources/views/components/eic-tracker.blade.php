@@ -8,6 +8,7 @@
         'agreement_confirmation' => 'Agreement & Confirmation',
         'editor_assignment' => 'Editor Assignment',
         'final_editorial_decision' => 'Final Editorial Decision',
+        'twg_endorsement' => 'TWG Endorsement',
         'publication' => 'Publication',
     ];
 
@@ -24,14 +25,15 @@
     }
 
     $dbStageToMaxIndex = [
-        'initial_assessment' => 0, 
+        'initial_assessment' => 0,
         'agreement_confirmation' => 1,
         'editor_assignment' => 2,
         'peer_review' => 3,
         'final_editorial_decision' => 3,
+        'twg_endorsement' => 4,
         'revision' => 3,
-        'production' => 3,
-        'publication' => 4,
+        'production' => 4,
+        'publication' => 5,
     ];
 
     $maxAllowedIndex = $dbStageToMaxIndex[$effectiveDbStage] ?? 0;

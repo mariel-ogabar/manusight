@@ -109,4 +109,22 @@ class User extends Authenticatable
         return $this->belongsToMany(Manuscript::class, 'manuscript_reviewer', 'reviewer_id', 'manuscript_id')
                     ->withPivot('status', 'response_date', 'response_due_date', 'review_due_date', 'completed_at');
     }
+
+    public function twgAssignedManuscripts()
+    {
+        return $this->hasMany(Manuscript::class, 'assigned_twg_id');
+    }
+
+    //Assignment of EIC and TWG Coordinator to Journals
+    public function journalsAsEic()
+    {
+        return $this->hasMany(Journal::class, 'eic_id');
+    }
+    
+    public function journalsAsTwgCoordinator()
+    {
+        return $this->hasMany(Journal::class, 'twg_coordinator_id');
+    }
+    //
+
 }

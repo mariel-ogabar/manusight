@@ -11,6 +11,8 @@ use App\Http\Controllers\ManuscriptAnnotationController;
 use App\Http\Controllers\Admin\JournalController;
 use App\Http\Controllers\Admin\StaffInvitationController;
 use App\Http\Controllers\Admin\EicDashboardController;
+use App\Http\Controllers\Twg\TwgController;
+use App\Http\Controllers\Twg\IssueController; 
 
 use App\Http\Controllers\Author\AuthorWorkflowController;
 use App\Http\Controllers\Author\ManuscriptController;
@@ -36,6 +38,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
             if ($user->hasRole('editor')) {
                 return (new EditorController)->index(request());
+            }
+
+            if ($user->hasRole('twg')) {
+                return (new TwgController)->index(request());
             }
 
             if ($user->hasRole('reviewer')) {
@@ -91,6 +97,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [EicDashboardController::class, 'show'])->name('manuscripts.stage');
         Route::post('/manuscripts/{manuscript}/assess', [EicDashboardController::class, 'assessInitial'])->name('manuscripts.assess');
         Route::post('/manuscripts/{manuscript}/assign-editor', [EicDashboardController::class, 'assignEditor'])->name('manuscripts.assign-editor');
+        Route::post('/manuscripts/{manuscript}/final-decision', [EicDashboardController::class, 'submitFinalDecision'])->name('manuscripts.final-decision');
+        Route::post('/manuscripts/{manuscript}/endorse', [EicDashboardController::class, 'submitEndorsement'])->name('manuscripts.endorse');
     });
 
 
@@ -109,6 +117,30 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [EditorController::class, 'show'])->name('manuscripts.stage');
         Route::post('/manuscripts/{manuscript}/assign-reviewers', [EditorController::class, 'assignReviewers'])->name('manuscripts.assign-reviewers');
     });
+
+    // TWG ROUTES
+    Route::prefix('twg')->name('twg.')->group(function () {
+        Route::get('/dashboard', [TwgController::class, 'index'])->name('dashboard');
+        Route::get('/manuscripts', [TwgController::class, 'index'])->name('manuscripts.index');
+        Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [TwgController::class, 'show'])
+            ->name('manuscripts.stage');
+    
+        Route::post('/manuscripts/{manuscript}/assign-roles', [TwgController::class, 'assignRoles'])
+            ->name('manuscripts.assign-roles');
+        Route::post('/manuscripts/{manuscript}/copyediting-review', [TwgController::class, 'submitCopyeditingReview'])
+            ->name('manuscripts.copyediting-review');
+        Route::post('/manuscripts/{manuscript}/typesetting-review', [TwgController::class, 'submitTypesettingReview'])
+            ->name('manuscripts.typesetting-review');
+        Route::post('/manuscripts/{manuscript}/final-proof', [TwgController::class, 'generateFinalProof'])
+            ->name('manuscripts.final-proof');
+    
+        // Issue Management
+        Route::get('/issues', [IssueController::class, 'index'])->name('issues.index');
+        Route::post('/manuscripts/{manuscript}/issues', [IssueController::class, 'store'])->name('issues.store');
+        Route::patch('/issues/{issue}/status', [IssueController::class, 'updateStatus'])->name('issues.update-status');
+    });
+
+
 
 
     // NOTIFICATION ROUTES (Centralized)

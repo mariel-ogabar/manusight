@@ -48,6 +48,7 @@ class EicDashboardController extends Controller
             'editor_assignment' => 3,
             'peer_review' => 3,
             'final_editorial_decision' => 3,
+            'twg_endorsement' => 4,
             'revision' => 4,
             'production' => 5,
             'publication' => 6,
@@ -72,6 +73,8 @@ class EicDashboardController extends Controller
             $viewName = "eic.workflow.editor-assignment";
         } elseif ($stage === 'final_editorial_decision') {
             $viewName = "eic.workflow.final-editorial-decision";
+        } elseif ($stage === 'twg_endorsement') {
+            $viewName = "eic.workflow.twg-endorsement";
         } elseif ($stage === 'publication') {
             $viewName = "eic.workflow.publication";
         } else {
@@ -182,5 +185,67 @@ class EicDashboardController extends Controller
 
         return redirect()->route('eic.manuscripts.stage', [$manuscript, 'final_editorial_decision'])
                          ->with('success', 'Editor successfully assigned and notified.');
+    }
+
+    public function submitFinalDecision(Request $request, Manuscript $manuscript)
+    {
+        $request->validate([
+            'decision' => 'required|in:approve,revision,reject',
+            'remarks' => 'required|string|max:1000',
+            'deadline' => 'nullable|date',
+            'eic_feedback_file' => 'nullable|file|mimes:pdf,docx|max:10240',
+        ]);
+
+        $filePath = null;
+        if ($request->hasFile('eic_feedback_file')) {
+            $filePath = $request->file('eic_feedback_file')->store("manuscripts/{$manuscript->id}/feedback", 'public');
+        }
+
+        EditorialFeedback::create([
+            'manuscript_id' => $manuscript->id,
+            'user_id' => Auth::id(),
+            'role_type' => 'eic',
+            'remarks' => $request->remarks,
+            'file_path' => $filePath,
+            'recommendation' => $request->decision,
+            'deadline' => $request->deadline,
+        ]);
+
+        $nextStage = match ($request->decision) {
+            'approve'  => 'twg_endorsement',   // goes to the new TWG Endorsement stage, not straight to production
+            'revision' => 'revision',
+            'reject'   => 'final_editorial_decision',
+            default    => 'final_editorial_decision',
+        };
+
+        $manuscript->update(['stage' => $nextStage]);
+
+        if ($request->decision === 'reject') {
+            return redirect()->route('eic.dashboard')->with('success', 'Manuscript has been rejected.');
+        }
+
+        return redirect()->route('eic.manuscripts.stage', [$manuscript, $nextStage])
+            ->with('success', 'Final decision submitted successfully.');
+    }
+
+    public function submitEndorsement(Request $request, Manuscript $manuscript)
+    {
+        $request->validate([
+            'decision'      => 'required|in:endorse,endorse_with_comments,not_endorse',
+            'justification' => 'nullable|string|max:2000',
+        ]);
+
+        EditorialFeedback::create([
+            'manuscript_id'  => $manuscript->id,
+            'user_id'        => Auth::id(),
+            'role_type'      => 'twg',
+            'remarks'        => $request->justification,
+            'recommendation' => $request->decision,
+        ]);
+
+        $manuscript->update(['stage' => 'production']);
+
+        return redirect()->route('eic.dashboard')
+            ->with('success', 'TWG endorsement submitted successfully.');
     }
 }

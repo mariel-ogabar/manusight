@@ -27,6 +27,10 @@
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Title</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Acronym</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ISSN (Online)</th>
+                            {{-- ADDED: Editor-in-Chief column --}}
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Editor-in-Chief</th>
+                            {{-- ADDED: TWG Coordinator column --}}
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">TWG Coordinator</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                         </tr>
                     </thead>
@@ -36,6 +40,16 @@
                                 <td class="px-6 py-4 whitespace-nowrap">{{ $journal->title }}</td>
                                 <td class="px-6 py-4 whitespace-nowrap">{{ $journal->acronym }}</td>
                                 <td class="px-6 py-4 whitespace-nowrap">{{ $journal->online_issn }}</td>
+                                {{-- ADDED: Display assigned Editor-in-Chief --}}
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                    {{ $journal->eic->first_name ?? 'Unassigned' }}
+                                    {{ $journal->eic->last_name ?? '' }}
+                                </td>
+                                {{-- ADDED: Display assigned TWG Coordinator --}}
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                    {{ $journal->twgCoordinator->first_name ?? 'Unassigned' }}
+                                    {{ $journal->twgCoordinator->last_name ?? '' }}
+                                </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                                     <a href="{{ route('journals.show', $journal) }}" class="text-blue-600 hover:text-blue-900 mr-3">View</a>
                                     <a href="{{ route('journals.edit', $journal) }}" class="text-indigo-600 hover:text-indigo-900">Edit</a>
@@ -43,7 +57,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="4" class="px-6 py-4 text-center text-gray-500">No journals configured yet.</td>
+                                <td colspan="6" class="px-6 py-4 text-center text-gray-500">No journals configured yet.</td>
                             </tr>
                         @endforelse
                     </tbody>
