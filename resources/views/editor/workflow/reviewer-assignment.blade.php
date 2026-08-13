@@ -79,59 +79,73 @@
             </div>
 
             <!-- 2. REVIEWERS TABLE SECTION -->
-            <div class="overflow-x-auto border border-gray-200 rounded-xl">
-                <table class="min-w-full divide-y divide-gray-200 text-sm">
-                    <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
-                        <tr>
-                            <th class="px-6 py-3 text-left">Reviewer</th>
-                            <th class="px-6 py-3 text-left">Reviewer Status</th>
-                            <th class="px-6 py-3 text-left">Review Due</th>
-                            <th class="px-6 py-3 text-right">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody class="bg-white divide-y divide-gray-200">
-                        @forelse($manuscript->reviewers as $rev)
-                            @php
-                                $revStatus = $rev->pivot->status ?? 'invited';
-                                $badgeColor = match($revStatus) {
-                                    'in_progress' => 'bg-purple-50 text-purple-700 border-purple-200',
-                                    'completed', 'review_submitted' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
-                                    'declined' => 'bg-red-50 text-red-700 border-red-200',
-                                    default => 'bg-yellow-50 text-yellow-700 border-yellow-200'
-                                };
-                                $badgeText = match($revStatus) {
-                                    'in_progress' => 'In Progress',
-                                    'completed', 'review_submitted' => 'Review Submitted',
-                                    'declined' => 'Request Declined',
-                                    default => 'Invited'
-                                };
-                            @endphp
+            <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
+                <div class="flex items-center justify-between border-b pb-3">
+                    <div>
+                        <h3 class="text-lg font-bold text-gray-900">Assigned Reviewers</h3>
+                        <p class="text-xs text-gray-500">List of reviewers invited or assigned to review this manuscript</p>
+                    </div>
+                    <!-- DITO ILALAGAY ANG BUTTON NA MAGBUBUKAS NG MODAL -->
+                    <button @click="openInviteModal = true" type="button" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md transition flex items-center space-x-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                        <span>Assign Reviewer</span>
+                    </button>
+                </div>
+
+                <div class="overflow-x-auto border border-gray-200 rounded-xl">
+                    <table class="min-w-full divide-y divide-gray-200 text-sm">
+                        <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
                             <tr>
-                                <td class="px-6 py-4 font-medium text-gray-900">
-                                    {{ $rev->name ?? ($rev->first_name . ' ' . $rev->last_name) }}
-                                    <span class="block text-xs text-gray-500">{{ $rev->email }}</span>
-                                </td>
-                                <td class="px-6 py-4">
-                                    <span class="px-2.5 py-1 text-xs font-semibold rounded-md border {{ $badgeColor }}">
-                                        {{ $badgeText }}
-                                    </span>
-                                </td>
-                                <td class="px-6 py-4 text-xs text-gray-600 font-medium">
-                                    {{ $rev->pivot->review_due_date ? \Carbon\Carbon::parse($rev->pivot->review_due_date)->format('M j, Y') : 'N/A' }}
-                                </td>
-                                <td class="px-6 py-4 text-right">
-                                    <span class="text-xs text-gray-400">No actions</span>
-                                </td>
+                                <th class="px-6 py-3 text-left">Reviewer</th>
+                                <th class="px-6 py-3 text-left">Reviewer Status</th>
+                                <th class="px-6 py-3 text-left">Review Due</th>
+                                <th class="px-6 py-3 text-right">Actions</th>
                             </tr>
-                        @empty
-                            <tr>
-                                <td colspan="4" class="px-6 py-12 text-center text-sm text-gray-500">
-                                    No reviewers assigned yet
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200">
+                            @forelse($manuscript->reviewers as $rev)
+                                @php
+                                    $revStatus = $rev->pivot->status ?? 'invited';
+                                    $badgeColor = match($revStatus) {
+                                        'in_progress' => 'bg-purple-50 text-purple-700 border-purple-200',
+                                        'completed', 'review_submitted' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                                        'declined' => 'bg-red-50 text-red-700 border-red-200',
+                                        default => 'bg-yellow-50 text-yellow-700 border-yellow-200'
+                                    };
+                                    $badgeText = match($revStatus) {
+                                        'in_progress' => 'In Progress',
+                                        'completed', 'review_submitted' => 'Review Submitted',
+                                        'declined' => 'Request Declined',
+                                        default => 'Invited'
+                                    };
+                                @endphp
+                                <tr>
+                                    <td class="px-6 py-4 font-medium text-gray-900">
+                                        {{ $rev->name ?? ($rev->first_name . ' ' . $rev->last_name) }}
+                                        <span class="block text-xs text-gray-500">{{ $rev->email }}</span>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <span class="px-2.5 py-1 text-xs font-semibold rounded-md border {{ $badgeColor }}">
+                                            {{ $badgeText }}
+                                        </span>
+                                    </td>
+                                    <td class="px-6 py-4 text-xs text-gray-600 font-medium">
+                                        {{ $rev->pivot->review_due_date ? \Carbon\Carbon::parse($rev->pivot->review_due_date)->format('M j, Y') : 'N/A' }}
+                                    </td>
+                                    <td class="px-6 py-4 text-right">
+                                        <span class="text-xs text-gray-400">No actions</span>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="4" class="px-6 py-12 text-center text-sm text-gray-500">
+                                        No reviewers assigned yet
+                                    </td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
             </div>
 
             <!-- ================= REVIEW REQUEST MODAL ================= -->
@@ -150,14 +164,6 @@
                     <!-- Modal Body (Dito lang mag-a-scroll) -->
                     <form id="inviteReviewerForm" action="{{ route('editor.manuscripts.assign-reviewers', $manuscript) }}" method="POST" class="p-6 overflow-y-auto space-y-6 flex-1">
                         @csrf
-
-                        <!-- Reviewers Limit -->
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Reviewers Limit *</label>
-                                <input type="number" name="reviewers_limit" value="2" min="1" class="w-full rounded-xl border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
-                            </div>
-                        </div>
 
                         <!-- Select Reviewers -->
                         <div>

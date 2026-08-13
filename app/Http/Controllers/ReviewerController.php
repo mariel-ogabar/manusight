@@ -6,9 +6,13 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use App\Models\Manuscript;
+use App\Models\Review;
+use App\Traits\ConvertsDocumentsToPdf;
+use App\Models\ReviewAttachment;
 
 class ReviewerController extends Controller
 {
+    use ConvertsDocumentsToPdf;
     public function index(Request $request)
     {
         $user = Auth::user();
@@ -82,7 +86,7 @@ class ReviewerController extends Controller
 
         if (!$stage) {
             if ($reviewStatus === 'in_progress') {
-                $stage = 'guidelines';
+                $stage = 'review'; 
             } else {
                 $stage = 'invitation';
             }
@@ -96,13 +100,17 @@ class ReviewerController extends Controller
             'user'
         ]);
 
+        $review = Review::where('manuscript_id', $manuscript->id)
+                                    ->where('reviewer_id', $user->id)
+                                    ->first();
+
         $viewName = "reviewer.workflow.{$stage}";
 
         if (!view()->exists($viewName)) {
             $viewName = "reviewer.workflow.invitation";
         }
 
-        return view($viewName, compact('manuscript', 'pivotData', 'stage'));
+        return view($viewName, compact('manuscript', 'pivotData', 'stage', 'review'));
     }
 
     public function storeResponse(Request $request, Manuscript $manuscript)
@@ -127,5 +135,105 @@ class ReviewerController extends Controller
 
         return redirect()->route('reviewer.dashboard')
                          ->with('success', 'Review invitation declined successfully.');
+    }
+
+    public function storeReview(Request $request, Manuscript $manuscript)
+    {
+        $request->validate([
+            'comments_to_editor' => 'nullable|string',
+            'comments_to_author_and_editor' => 'nullable|string',
+            'recommendation' => 'required_if:action,submit|nullable|in:accept,minor_revision,major_revision,decline',
+            'action' => 'required|in:draft,submit',
+        ]);
+
+        $user = Auth::user();
+        $isSubmitting = $request->action === 'submit';
+
+        $review = Review::updateOrCreate(
+            [
+                'manuscript_id' => $manuscript->id,
+                'reviewer_id' => $user->id,
+            ],
+            [
+                'comments_to_editor' => $request->comments_to_editor,
+                'comments_to_author_and_editor' => $request->comments_to_author_and_editor,
+                'recommendation' => $request->recommendation,
+                'is_submitted' => $isSubmitting,
+            ]
+        );
+
+        if ($isSubmitting) {
+            DB::table('manuscript_reviewer')
+                ->where('reviewer_id', $user->id)
+                ->where('manuscript_id', $manuscript->id)
+                ->update([
+                    'status' => 'review_submitted',
+                    'completed_at' => now(),
+                ]);
+            
+            return redirect()->route('reviewer.dashboard')
+                            ->with('success', 'Review successfully submitted to the editor.');
+        }
+
+        return redirect()->back()->with('success', 'Review draft saved successfully.');
+    }
+
+    public function storeAttachment(Request $request, Manuscript $manuscript)
+    {
+        $request->validate([
+            'reviewer_files.*' => 'required|file|max:10240',
+        ]);
+
+        $user = Auth::user();
+
+        $review = Review::firstOrCreate(
+            [
+                'manuscript_id' => $manuscript->id,
+                'reviewer_id' => $user->id,
+            ],
+            [
+                'is_submitted' => false,
+            ]
+        );
+
+       if ($request->hasFile('reviewer_files')) {
+            foreach ($request->file('reviewer_files') as $file) {
+                $originalName = $file->getClientOriginalName();
+                $originalPath = $file->store('reviewer-attachments', 'public');
+                
+                $pdfPath = $this->convertToPdf($originalPath, 'reviewer-attachments/previews');
+
+                $review->attachments()->create([
+                    'file_path' => $originalPath,
+                    'pdf_preview_path' => $pdfPath,
+                    'original_name' => $originalName,
+                ]);
+            }
+        }
+
+        return response()->json(['success' => true, 'message' => 'Files uploaded successfully.']);
+    }
+
+    public function previewAttachment(ReviewAttachment $attachment)
+    {
+        $manuscript = $attachment->review->manuscript;
+        $mainFile = $attachment;
+        $isReviewerAttachment = true;
+
+        return view('manuscripts.preview', compact('attachment', 'manuscript', 'mainFile', 'isReviewerAttachment'));
+    }
+
+    public function destroyAttachment(ReviewAttachment $attachment)
+    {
+
+    if (\Illuminate\Support\Facades\Storage::disk('public')->exists($attachment->file_path)) {
+        \Illuminate\Support\Facades\Storage::disk('public')->delete($attachment->file_path);
+    }
+
+    if ($attachment->pdf_preview_path && \Illuminate\Support\Facades\Storage::disk('public')->exists($attachment->pdf_preview_path)) {
+        \Illuminate\Support\Facades\Storage::disk('public')->delete($attachment->pdf_preview_path);
+    }
+        $attachment->delete();
+        return back()->with('success', 'Attachment removed successfully.');
     }
 }

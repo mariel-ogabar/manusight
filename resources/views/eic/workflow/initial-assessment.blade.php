@@ -218,8 +218,8 @@
             </div>
         </div>
 
-        <!-- ================= MODAL POP-UP FOR REQUEST REVISION ================= -->
-        <div x-show="openRevisionModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 flex items-center justify-center p-4">
+       <!-- ================= MODAL POP-UP FOR REQUEST REVISION ================= -->
+        <div x-show="openRevisionModal" x-data="{ uploadedFiles: [] }" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 flex items-center justify-center p-4">
             <div @click.away="openRevisionModal = false" class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-6">
                 
                 <div class="flex justify-between items-center border-b pb-4">
@@ -232,12 +232,36 @@
                     <input type="hidden" name="decision" value="revision">
 
                     <div>
-                        <div class="flex justify-between items-center mb-1">
-                            <label class="block text-sm font-bold text-gray-900">Notes to Author*</label>
-                            <label for="eic_file_upload" class="text-xs font-semibold text-indigo-600 hover:underline cursor-pointer">Upload File</label>
-                            <input type="file" id="eic_file_upload" name="eic_feedback_file" class="hidden">
-                        </div>
-                        <textarea name="remarks" rows="5" required class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500" placeholder="Revise the manuscript content arrangement based on the guidelines..."></textarea>
+                        <label class="block text-sm font-bold text-gray-900 mb-1">Notes to Author*</label>
+                        <textarea name="remarks" rows="4" required class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500" placeholder="Revise the manuscript content arrangement based on the guidelines..."></textarea>
+                    </div>
+
+                    <div class="overflow-x-auto border border-gray-200 rounded-xl">
+                        <table class="min-w-full divide-y divide-gray-200 text-sm">
+                            <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
+                                <tr>
+                                    <th class="px-4 py-3 text-left">#</th>
+                                    <th class="px-4 py-3 text-left">File Name</th>
+                                    <th class="px-4 py-3 text-left">File Format</th>
+                                    <th class="px-4 py-3 text-center">Action(s)</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-200 bg-white">
+                                <template x-for="(item, index) in filesList" :key="index">
+                                    <tr>
+                                        <td class="px-4 py-3 text-gray-500" x-text="index + 1"></td>
+                                        <td class="px-4 py-3 font-medium text-gray-900" x-text="item.file.name"></td>
+                                        <td class="px-4 py-3 text-gray-500 uppercase text-xs" x-text="item.extension"></td>
+                                        <td class="px-4 py-3 text-center">
+                                            <button type="button" @click="removeFile(index)" class="text-red-500 hover:text-red-700" title="Delete">
+                                                <svg class="w-5 h-5 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                            </button>
+                                            <input type="hidden" :name="`files[${index}][file_type]`" :value="item.file_type">
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
                     </div>
 
                     <div>

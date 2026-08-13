@@ -28,7 +28,7 @@
                 </div>
 
                 <div class="pt-4 flex justify-end">
-                    <a href="{{ route('reviewer.manuscripts.show', [$manuscript, 'review']) }}" class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md transition">
+                    <a href="{{ route('reviewer.manuscripts.show', [$manuscript->id, 'review']) }}" class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md transition">
                         Proceed to Review Form &rarr;
                     </a>
                 </div>

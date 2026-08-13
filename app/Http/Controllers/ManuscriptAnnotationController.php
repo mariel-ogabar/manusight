@@ -15,10 +15,8 @@ class ManuscriptAnnotationController extends Controller
     /**
      * Show the annotation page for one specific file.
      */
-    public function show(
-        int $manuscriptId,
-        int $fileId
-    ): View {
+    public function show(int $manuscriptId,int $fileId): View 
+    {
         $manuscript = Manuscript::with([
             'files',
             'user',
@@ -29,6 +27,8 @@ class ManuscriptAnnotationController extends Controller
             $manuscript->id
         )->findOrFail($fileId);
 
+        $fileNameForUrl = $mainFile->original_name ?: basename($mainFile->file_path);
+
         $annotations = ManuscriptAnnotation::with('user')
             ->where('manuscript_id', $manuscript->id)
             ->where('manuscript_file_id', $mainFile->id)
@@ -38,7 +38,8 @@ class ManuscriptAnnotationController extends Controller
         return view('manuscripts.annotate', compact(
             'manuscript',
             'mainFile',
-            'annotations'
+            'annotations',
+            'fileNameForUrl'
         ));
     }
 

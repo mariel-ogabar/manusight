@@ -2,12 +2,36 @@
     @php
         $previewPath = $mainFile ? ($mainFile->pdf_preview_path ?? $mainFile->file_path) : '';
         $fileNameForUrl = $mainFile ? ($mainFile->original_name ?? basename($mainFile->file_path)) : 'document.pdf';
-        $previewPdfUrl = $mainFile ? route('files.stream', ['file' => $mainFile->id, 'filename' => $fileNameForUrl]) : '';;
+
+        if (isset($isReviewerAttachment) && $isReviewerAttachment) {
+            $previewPdfUrl = $mainFile ? route('reviewer.attachment.stream', ['attachment' => $mainFile->id, 'filename' => $fileNameForUrl]) : '';
+        } else {
+            $previewPdfUrl = $mainFile ? route('files.stream', ['file' => $mainFile->id, 'filename' => $fileNameForUrl]) : '';
+        }
+
         $fileName = $mainFile ? ($mainFile->original_name ?? basename($mainFile->file_path)) : 'Document Preview';
         
-        $backUrl = auth()->user()->hasRole('author') 
-            ? route('author.manuscripts.stage', [$manuscript->id, $manuscript->stage])
-            : route('eic.manuscripts.stage', [$manuscript->id, $manuscript->stage]);
+        $user = auth()->user();
+        $isReviewerInvited = false;
+
+        if ($user->hasRole('author')) {
+            $backUrl = route('author.manuscripts.stage', [$manuscript->id, $manuscript->stage]);
+        } elseif ($user->hasRole('reviewer')) {
+            $backUrl = route('reviewer.manuscripts.show', $manuscript->id);
+            
+            $pivot = DB::table('manuscript_reviewer')
+                ->where('reviewer_id', $user->id)
+                ->where('manuscript_id', $manuscript->id)
+                ->first();
+                
+            if ($pivot && $pivot->status === 'invited') {
+                $isReviewerInvited = true;
+            }
+        } elseif ($user->hasRole('editor')) {
+            $backUrl = route('editor.manuscripts.stage', [$manuscript->id, $manuscript->stage ?? 'reviewer-assignment']);
+        } else {
+            $backUrl = route('eic.manuscripts.stage', [$manuscript->id, $manuscript->stage]);
+        }
     @endphp
 
     <div class="py-4 px-4 sm:px-6 max-w-5xl mx-auto w-full">
@@ -25,14 +49,11 @@
             
             <!-- ACTIONS: Ipakita ang Annotate button kung hindi author (o kung Editor/EIC) -->
             <div class="flex items-center gap-2">
-                @if(!auth()->user()->hasRole('author'))
+                @if(!$user->hasRole('author') && !$isReviewerInvited && (!isset($isReviewerAttachment) || !$isReviewerAttachment))
                     <a href="{{ route('manuscripts.annotate', [$manuscript->id, $mainFile->id]) }}" class="px-4 py-1.5 bg-[#11244E] hover:bg-indigo-900 text-white rounded-lg text-xs font-bold transition shadow-sm flex items-center gap-1.5">
                         ✏️ Open Annotate Mode
                     </a>
                 @endif
-                <a href="{{ Storage::url($mainFile->file_path) }}" target="_blank" class="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-bold transition">
-                    Download File
-                </a>
             </div>
         </div>
 

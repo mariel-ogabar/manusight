@@ -1,26 +1,25 @@
 @props(['manuscript', 'viewingStage' => null])
 
 @php
-    $steps = [
+    $stages = [
         'invitation' => 'Invitation',
         'guidelines' => 'Guidelines',
         'review' => 'Review',
     ];
 
-    $stepsKeys = array_keys($steps);
-    $currentRouteStage = request()->route('stage') ?? $viewingStage;
-    $activeCurrentStage = $currentRouteStage ?? 'invitation';
+    $stagesKeys = array_keys($stages);
 
-    // Kunin ang status nang ligtas mula sa relasyon ng manuscript o sa pivot ng kasalukuyang user
-    $user = Auth::user();
-    $pivotData = $user ? $manuscript->reviewers()->where('reviewer_id', $user->id)->first()?->pivot : null;
-    
-    $reviewStatus = $pivotData->status ?? 'in_progress'; // Default sa in_progress kung nag-a-access na ng workflow
+    $activeCurrentStage = $viewingStage ?? 'invitation';
+
+    $pivotData = DB::table('manuscript_reviewer')
+        ->where('reviewer_id', auth()->id())
+        ->where('manuscript_id', $manuscript->id)
+        ->first();
+
+    $reviewStatus = $pivotData->status ?? 'invited';
 
     $maxAllowedIndex = 0;
-    if ($reviewStatus === 'in_progress') {
-        $maxAllowedIndex = ($currentRouteStage === 'review') ? 2 : 1; 
-    } elseif (in_array($reviewStatus, ['completed', 'review_submitted'])) {
+    if ($reviewStatus === 'in_progress' || $reviewStatus === 'review_submitted' || $reviewStatus === 'completed') {
         $maxAllowedIndex = 2;
     }
 @endphp
@@ -45,9 +44,9 @@
 <!-- Tracker Bar -->
 <div class="bg-white p-6 shadow sm:rounded-lg overflow-x-auto mb-6">
     <div class="flex items-center justify-center max-w-xl mx-auto px-4 w-full">
-        @foreach($steps as $key => $label)
+        @foreach($stages as $key => $label)
             @php
-                $index = array_search($key, $stepsKeys);
+                $index = array_search($key, $stagesKeys);
                 $isPassedOrCurrent = $index <= $maxAllowedIndex;
                 $isCurrent = ($key === $activeCurrentStage);
             @endphp

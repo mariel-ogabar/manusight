@@ -62,10 +62,14 @@ class EditorController extends Controller
             'feedbacks', 
             'user', 
             'assignedEditor', 
-            'reviewers'
+            'reviewers',
+            'keywords'
         ]);
 
-        $recommendedReviewers = $this->getReviewerRecommendations($manuscript);
+        $recommendedReviewers = $this->getReviewerRecommendations($manuscript)
+            ->filter(function($reviewer) {
+                return !is_null($reviewer->password);
+            });
 
         $assignedReviewerIds = $manuscript->reviewers->pluck('id')->toArray();
 
@@ -146,7 +150,7 @@ class EditorController extends Controller
             if ($reviewer) {
                 $reviewer->notify(new \App\Notifications\ManuscriptNotification(
                     "You have been invited to review manuscript: {$manuscript->reference_no} ({$manuscript->title}).",
-                    route('reviewer.manuscripts.show', $manuscript->id)
+                    route('reviewer.manuscripts.show', ['manuscript' => $manuscript->id, 'stage' => 'invitation'])
                 ));
             }
         }

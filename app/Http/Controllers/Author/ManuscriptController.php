@@ -12,9 +12,11 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use App\Notifications\ManuscriptNotification;
 use App\Models\ManuscriptFile;
+use App\Traits\ConvertsDocumentsToPdf;
 
 class ManuscriptController extends Controller
 {
+    use ConvertsDocumentsToPdf;
     public function store(Request $request)
     {
         // 1. Validate all step inputs with strict MIME types support
@@ -90,37 +92,9 @@ class ManuscriptController extends Controller
 
             // Helper function to handle upload, storage, and LibreOffice DOCX-to-PDF conversion
             $processFile = function($uploadedFile, $folder) {
-                $extension = strtolower($uploadedFile->getClientOriginalExtension());
-
                 $originalName = $uploadedFile->getClientOriginalName();
-                
                 $originalPath = $uploadedFile->store($folder, 'public');
-                $pdfPreviewPath = $extension === 'pdf'
-                    ? $originalPath
-                    : null;
-
-                if (in_array($extension, ['docx', 'doc'])) {
-                    $pdfFileName = pathinfo($originalPath, PATHINFO_FILENAME) . '.pdf';
-                    $outputDir = Storage::disk('public')->path('manuscripts/previews');
-                    
-                    if (!file_exists($outputDir)) {
-                        mkdir($outputDir, 0777, true);
-                    }
-
-                    $inputFullPath = Storage::disk('public')->path($originalPath);
-                    $sofficePath = env(
-                        'LIBREOFFICE_PATH',
-                        '/usr/bin/soffice'
-                    );
-
-                    if (file_exists($sofficePath)) {
-                        @exec("$sofficePath --headless --convert-to pdf " . escapeshellarg($inputFullPath) . " --outdir " . escapeshellarg($outputDir));
-
-                        if (Storage::disk('public')->exists('manuscripts/previews/' . $pdfFileName)) {
-                            $pdfPreviewPath = 'manuscripts/previews/' . $pdfFileName;
-                        }
-                    }
-                }
+                $pdfPreviewPath = $this->convertToPdf($originalPath, 'manuscripts/previews');
 
                 return [
                     'file_path' => $originalPath,
