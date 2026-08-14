@@ -13,7 +13,7 @@
         $twgCoordinator = $manuscript->journal?->twgCoordinator;
     @endphp
 
-    <div class="py-6 px-4 sm:px-6 max-w-7xl mx-auto w-full" x-data="{ openEndorseModal: false, openCommentsModal: false, openNotEndorseModal: false }">
+    <div class="py-6 px-4 sm:px-6 max-w-7xl mx-auto w-full" x-data="{ openEndorseModal: false, openNotEndorseModal: false }">
 
         <a href="{{ route('eic.dashboard') }}" class="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#11244E] transition-colors mb-4">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -157,23 +157,18 @@
                                 This manuscript has already been endorsed and forwarded to production.
                             </div>
                         @else
-                            <!-- Endorse for Production -->
+                            <!-- Forward to TWG Coordinator -->
                             <button type="button" @click="openEndorseModal = true" class="w-full flex items-center justify-center space-x-2 py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm shadow-sm transition">
-                                <span>Endorse for Production</span>
+                                <span>Forward to TWG Coordinator</span>
                             </button>
 
-                            <!-- Endorse with Comments -->
-                            <button type="button" @click="openCommentsModal = true" class="w-full flex items-center justify-center space-x-2 py-3 px-4 border border-indigo-600 text-indigo-700 bg-white hover:bg-indigo-50 rounded-xl font-bold text-sm shadow-sm transition">
-                                <span>Endorse with Comments</span>
-                            </button>
-
-                            <!-- Do Not Endorse -->
+                            <!-- Send Back -->
                             <button type="button" @click="openNotEndorseModal = true" class="w-full flex items-center justify-center space-x-2 py-3 px-4 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold text-sm shadow-sm transition">
-                                <span>Do Not Endorse</span>
+                                <span>Send Back</span>
                             </button>
 
                             <p class="text-[11px] text-gray-400 leading-snug pt-1">
-                                "Do Not Endorse" sends the manuscript back to Final Editorial Decision — it will not reach production.
+                                "Send Back" sends the manuscript back to Final Editorial Decision — it will not reach production.
                             </p>
                         @endif
                     </div>
@@ -182,7 +177,7 @@
             </div>
         </div>
 
-        <!-- ================= ENDORSE MODAL ================= -->
+        <!-- ================= FORWARD MODAL ================= -->
         <div x-show="openEndorseModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 flex items-center justify-center p-4">
             <div @click.away="openEndorseModal = false" class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
                 <div class="flex justify-between items-center border-b pb-3">
@@ -195,7 +190,7 @@
                     <input type="hidden" name="decision" value="endorse">
 
                     <p class="text-sm text-gray-600">
-                        This forwards the selected files above to the TWG Coordinator and moves the manuscript into production. This action cannot be undone.
+                        This forwards the selected files above to the TWG Coordinator and moves the manuscript into production.
                     </p>
 
                     <div>
@@ -205,42 +200,13 @@
 
                     <div class="flex justify-end space-x-2 pt-2 border-t">
                         <button type="button" @click="openEndorseModal = false" class="px-4 py-2 bg-gray-200 rounded-xl text-xs font-bold">Cancel</button>
-                        <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md">Confirm Endorsement</button>
+                        <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md">Confirm & Forward</button>
                     </div>
                 </form>
             </div>
         </div>
 
-        <!-- ================= ENDORSE WITH COMMENTS MODAL ================= -->
-        <div x-show="openCommentsModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 flex items-center justify-center p-4">
-            <div @click.away="openCommentsModal = false" class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
-                <div class="flex justify-between items-center border-b pb-3">
-                    <h3 class="text-lg font-bold text-indigo-700">Endorse with Comments</h3>
-                    <button @click="openCommentsModal = false" class="text-gray-400 hover:text-gray-600">✕</button>
-                </div>
-
-                <form action="{{ route('eic.manuscripts.endorse', $manuscript) }}" method="POST" class="space-y-4">
-                    @csrf
-                    <input type="hidden" name="decision" value="endorse_with_comments">
-
-                    <p class="text-sm text-gray-600">
-                        The manuscript still moves to production, but your comments are sent to the TWG Coordinator for attention during copyediting/typesetting.
-                    </p>
-
-                    <div>
-                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Comments for TWG <span class="text-red-500">*</span></label>
-                        <textarea name="justification" rows="4" required class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500" placeholder="Describe what the TWG team should watch for..."></textarea>
-                    </div>
-
-                    <div class="flex justify-end space-x-2 pt-2 border-t">
-                        <button type="button" @click="openCommentsModal = false" class="px-4 py-2 bg-gray-200 rounded-xl text-xs font-bold">Cancel</button>
-                        <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md">Confirm Endorsement</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-
-        <!-- ================= DO NOT ENDORSE MODAL ================= -->
+        <!-- ================= SEND BACK MODAL ================= -->
         <div x-show="openNotEndorseModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 flex items-center justify-center p-4">
             <div @click.away="openNotEndorseModal = false" class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
                 <div class="flex justify-between items-center border-b pb-3">
@@ -257,7 +223,7 @@
                     </p>
 
                     <div>
-                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Reason for Not Endorsing <span class="text-red-500">*</span></label>
+                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Reason for Sending Back <span class="text-red-500">*</span></label>
                         <textarea name="justification" rows="4" required class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-red-500 focus:border-red-500" placeholder="State the reason this manuscript cannot proceed to production..."></textarea>
                     </div>
 
