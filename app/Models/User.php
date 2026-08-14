@@ -9,6 +9,7 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class User extends Authenticatable
 {
@@ -101,6 +102,12 @@ class User extends Authenticatable
     public function editorAssignedManuscripts()
     {
         return $this->hasMany(Manuscript::class, 'assigned_editor_id');
+    }
+
+    public function reviewedManuscripts(): BelongsToMany
+    {
+        return $this->belongsToMany(Manuscript::class, 'manuscript_reviewer', 'reviewer_id', 'manuscript_id')
+                    ->withPivot('status', 'response_date', 'response_due_date', 'review_due_date', 'completed_at');
     }
 
     public function twgAssignedManuscripts()

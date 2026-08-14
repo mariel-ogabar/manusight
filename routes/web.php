@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\JournalController;
 use App\Http\Controllers\Admin\StaffInvitationController;
 use App\Http\Controllers\Admin\EicDashboardController;
 use App\Http\Controllers\Twg\TwgController;
+use App\Http\Controllers\Twg\IssueController; 
 
 use App\Http\Controllers\Author\AuthorWorkflowController;
 use App\Http\Controllers\Author\ManuscriptController;
@@ -19,6 +20,7 @@ use App\Http\Controllers\Author\ManuscriptController;
 use App\Http\Controllers\Editor\EditorController;
 
 use App\Http\Controllers\ReviewerController;
+use Illuminate\Support\Facades\Storage;
 
 
 Route::get('/', function () {
@@ -42,13 +44,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 return (new TwgController)->index(request());
             }
 
-            $assignedManuscripts = [];
-
             if ($user->hasRole('reviewer')) {
-                $assignedManuscripts = $user->manuscripts()->get();
+                return (new ReviewerController)->index(request());
             }
 
-            return view($user->getDashboardRoute(), compact('assignedManuscripts'));
+            return view($user->getDashboardRoute());
         }
 
         return redirect('/');
@@ -63,37 +63,37 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::post('/manuscripts', [ManuscriptController::class, 'store'])->name('manuscripts.store');
 
-   // Multi-stage workflow tracking at dynamic stage routing para sa author
-    Route::prefix('author')->name('author.')->group(function () {
+   // Multi-stage workflow tracking and dynamic stage routing for author
+    Route::middleware(['role:author'])->prefix('author')->name('author.')->group(function () {
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [AuthorWorkflowController::class, 'show'])->name('manuscripts.stage');
         Route::post('/manuscripts/{manuscript}/agreement', [AuthorWorkflowController::class, 'storeAgreement'])->name('manuscripts.agreement.store');
         Route::post('/manuscripts/{manuscript}/revision', [ManuscriptController::class, 'storeRevision'])->name('manuscripts.upload-revision');
     });
 
 
-    // ADMIN ROUTES
+    // EIC ROUTES 
+    Route::middleware(['role:eic'])->prefix('eic')->name('eic.')->group(function ()  {
 
-    // EIC Dashboard
-    Route::get('/eic/dashboard', [EicDashboardController::class, 'index'])->name('eic.dashboard');
-    // EIC REPORTS
-    Route::get('/eic/reports', function () {return view('eic.reports');})->name('eic.reports');
+        // EIC Dashboard
+        Route::get('/dashboard', [EicDashboardController::class, 'index'])->name('dashboard');
+        // EIC REPORTS
+        Route::get('/reports', function () {return view('eic.reports');})->name('reports');
 
-    // Journal Management Routes
-    Route::get('/eic/journals', [JournalController::class, 'index'])->name('journals.index');
-    Route::get('/eic/journals/create', [JournalController::class, 'create'])->name('journals.create');
-    Route::post('/eic/journals', [JournalController::class, 'store'])->name('journals.store');
-    Route::get('/eic/journals/{journal}', [JournalController::class, 'show'])->name('journals.show');
-    Route::get('/eic/journals/{journal}/edit', [JournalController::class, 'edit'])->name('journals.edit');
-    Route::put('/eic/journals/{journal}', [JournalController::class, 'update'])->name('journals.update');
+        // Journal Management Routes
+        Route::get('/journals', [JournalController::class, 'index'])->name('journals.index');
+        Route::get('/journals/create', [JournalController::class, 'create'])->name('journals.create');
+        Route::post('/journals', [JournalController::class, 'store'])->name('journals.store');
+        Route::get('/journals/{journal}', [JournalController::class, 'show'])->name('journals.show');
+        Route::get('/journals/{journal}/edit', [JournalController::class, 'edit'])->name('journals.edit');
+        Route::put('/journals/{journal}', [JournalController::class, 'update'])->name('journals.update');
 
-    // Staff Management Routes
-    Route::get('/eic/staff', [StaffInvitationController::class, 'index'])->name('staff.index');
-    Route::get('/eic/staff/create', [StaffInvitationController::class, 'create'])->name('staff.create');
-    Route::post('/eic/invite-staff', [StaffInvitationController::class, 'store'])->name('eic.invite');
-    Route::delete('/eic/staff/{user}', [StaffInvitationController::class, 'destroy'])->name('staff.destroy');
+        // Staff Management Routes
+        Route::get('/staff', [StaffInvitationController::class, 'index'])->name('staff.index');
+        Route::get('/staff/create', [StaffInvitationController::class, 'create'])->name('staff.create');
+        Route::post('/invite-staff', [StaffInvitationController::class, 'store'])->name('eic.invite');
+        Route::delete('/staff/{user}', [StaffInvitationController::class, 'destroy'])->name('staff.destroy');
 
-    // EDITORIAL WORKFLOW
-    Route::prefix('eic')->name('eic.')->group(function () {
+        // EDITORIAL WORKFLOW
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [EicDashboardController::class, 'show'])->name('manuscripts.stage');
         Route::post('/manuscripts/{manuscript}/assess', [EicDashboardController::class, 'assessInitial'])->name('manuscripts.assess');
         Route::post('/manuscripts/{manuscript}/assign-editor', [EicDashboardController::class, 'assignEditor'])->name('manuscripts.assign-editor');
@@ -103,24 +103,47 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
 
     // REVIEWER ROUTES
-    Route::get('/reviewer/manuscripts/{manuscript}', [ReviewerController::class, 'show'])->name('reviewer.manuscripts.show');
-    Route::post('/reviewer/manuscripts/{manuscript}/review', [ReviewerController::class, 'storeReview'])->name('reviewer.manuscripts.review');
+    Route::middleware(['role:reviewer'])->prefix('reviewer')->name('reviewer.')->group(function () {
+        Route::get('/dashboard', [ReviewerController::class, 'index'])->name('dashboard');
+        Route::get('/manuscripts/{manuscript}/{stage?}', [ReviewerController::class, 'show'])->name('manuscripts.show');
+        Route::post('/manuscripts/{manuscript}/response', [ReviewerController::class, 'storeResponse'])->name('response');
+        Route::post('/manuscripts/{manuscript}/review', [ReviewerController::class, 'storeReview'])->name('review');
+        Route::post('/manuscripts/{manuscript}/attachments', [ReviewerController::class, 'storeAttachment'])->name('attachment.store');
+        Route::get('/attachments/{attachment}/preview', [ReviewerController::class, 'previewAttachment'])->name('attachment.preview');
+        Route::delete('/attachments/{attachment}', [ReviewerController::class, 'destroyAttachment'])->name('attachment.destroy');
+    });
     
     // EDITOR ROUTES
-    Route::prefix('editor')->name('editor.')->group(function () {
+    Route::middleware(['role:editor'])->prefix('editor')->name('editor.')->group(function () {
         Route::get('/dashboard', [EditorController::class, 'index'])->name('dashboard');
         Route::get('/manuscripts', [EditorController::class, 'index'])->name('manuscripts.index');
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [EditorController::class, 'show'])->name('manuscripts.stage');
         Route::post('/manuscripts/{manuscript}/assign-reviewers', [EditorController::class, 'assignReviewers'])->name('manuscripts.assign-reviewers');
+        Route::get('/manuscripts/{manuscript}/evaluation', [EditorController::class, 'showEvaluation'])->name('manuscripts.evaluation');
+        Route::post('/manuscripts/{manuscript}/recommendation', [EditorController::class, 'storeRecommendation'])->name('manuscripts.recommendation');
     });
 
     // TWG ROUTES
-    Route::prefix('twg')->name('twg.')->group(function () {
+    Route::middleware(['role:twg'])->prefix('twg')->name('twg.')->group(function () {
         Route::get('/dashboard', [TwgController::class, 'index'])->name('dashboard');
         Route::get('/manuscripts', [TwgController::class, 'index'])->name('manuscripts.index');
+        Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [TwgController::class, 'show'])
+            ->name('manuscripts.stage');
+    
+        Route::post('/manuscripts/{manuscript}/assign-roles', [TwgController::class, 'assignRoles'])
+            ->name('manuscripts.assign-roles');
+        Route::post('/manuscripts/{manuscript}/copyediting-review', [TwgController::class, 'submitCopyeditingReview'])
+            ->name('manuscripts.copyediting-review');
+        Route::post('/manuscripts/{manuscript}/typesetting-review', [TwgController::class, 'submitTypesettingReview'])
+            ->name('manuscripts.typesetting-review');
+        Route::post('/manuscripts/{manuscript}/final-proof', [TwgController::class, 'generateFinalProof'])
+            ->name('manuscripts.final-proof');
+    
+        // Issue Management
+        Route::get('/issues', [IssueController::class, 'index'])->name('issues.index');
+        Route::post('/manuscripts/{manuscript}/issues', [IssueController::class, 'store'])->name('issues.store');
+        Route::patch('/issues/{issue}/status', [IssueController::class, 'updateStatus'])->name('issues.update-status');
     });
-
-
 
     // NOTIFICATION ROUTES (Centralized)
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
@@ -133,6 +156,39 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/{manuscript}/annotations',[ManuscriptAnnotationController::class,'index'])->name('annotations.index');
     Route::post('/manuscripts/{manuscript}/files/{file}/annotations',[ManuscriptAnnotationController::class, 'store'])->name('annotations.store');
     Route::delete('/annotations/{annotation}', [ManuscriptAnnotationController::class, 'destroy']);
+
+
+    Route::get('/manuscripts/files/{file}/stream/{filename?}', function ($fileId) {
+        $file = \App\Models\ManuscriptFile::findOrFail($fileId);
+        $path = $file->pdf_preview_path ?? $file->file_path;
+        
+        if (!Storage::disk('public')->exists($path)) {
+            abort(404);
+        }
+        
+        $fullPath = Storage::disk('public')->path($path);
+        $filename = $file->original_name ?: basename($path);
+
+        return response()->file($fullPath, [
+            'Content-Disposition' => 'inline; filename="' . $filename . '"'
+        ]);
+    })->name('files.stream');
+
+    Route::get('/reviewer/attachments/{attachment}/stream/{filename?}', function ($attachmentId) {
+        $attachment = \App\Models\ReviewAttachment::findOrFail($attachmentId);
+        
+        $path = $attachment->pdf_preview_path ?? $attachment->file_path;
+        
+        if (!Storage::disk('public')->exists($path)) {
+            abort(404);
+        }
+        
+        $filename = $attachment->original_name ?: basename($path);
+
+        return response()->file(Storage::disk('public')->path($path), [
+            'Content-Disposition' => 'inline; filename="' . $filename . '"'
+        ]);
+    })->name('reviewer.attachment.stream');
 });
 
 // Routes for the invited staff member to set their password

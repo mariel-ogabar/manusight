@@ -89,17 +89,16 @@ class JournalController extends Controller
             'twg_coordinator_id' => 'nullable|exists:users,id',
         ]);
 
-        // Ensure it defaults to false if the checkbox is unchecked
         $validated['is_active'] = $request->has('is_active');
 
-        // 1. Delete the old image if it exists
-        if ($journal->cover_image_path) {
-            Storage::disk('public')->delete($journal->cover_image_path);
-        }
+        if ($request->hasFile('cover_image')) {
+            if ($journal->cover_image_path) {
+                Storage::disk('public')->delete($journal->cover_image_path);
+            }
 
-        // 2. Store the new one
-        $path = $request->file('cover_image')->store('journal_covers', 'public');
-        $validated['cover_image_path'] = $path;
+            $path = $request->file('cover_image')->store('journal_covers', 'public');
+            $validated['cover_image_path'] = $path;
+        }
 
         $journal->update($validated);
         return redirect()->route('journals.index')->with('success', 'Journal updated successfully!');

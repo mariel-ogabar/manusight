@@ -4,51 +4,53 @@
     $currentDbStage = is_object($manuscript->stage) ? ($manuscript->stage->value ?? 'initial_assessment') : ($manuscript->stage ?? 'initial_assessment');
 
     $stages = [
-        'initial_assessment' => 'Initial Assessment',
-        'agreement_confirmation' => 'Agreement & Confirmation',
-        'editor_assignment' => 'Editor Assignment',
+        'initial_assessment'       => 'Initial Assessment',
+        'agreement_confirmation'   => 'Agreement & Confirmation',
+        'editor_assignment'        => 'Editor Assignment',
         'final_editorial_decision' => 'Final Editorial Decision',
-        'twg_endorsement' => 'TWG Endorsement',
-        'publication' => 'Publication',
+        'twg_endorsement'          => 'TWG Endorsement',
+        'publication'              => 'Publication',
     ];
 
     $stagesKeys = array_keys($stages);
 
-    // ALAMIN KUNG APRUBADO NA BA NG EIC
+    // Check Initial Assessment approval
     $latestEicFeedback = $manuscript->feedbacks->where('role_type', 'eic')->sortByDesc('created_at')->first();
     $isApproved = $latestEicFeedback && $latestEicFeedback->recommendation === 'approve';
 
-    // Kung aprubado na sa initial assessment, itaas ang effective stage para maging unlocked ang Agreement (Index 1)
+    $hasTwgFeedback = $manuscript->feedbacks->where('role_type', 'twg')->isNotEmpty();
+
+    // Map database stage sa max index ng UI tracker
+    $dbStageToMaxIndex = [
+        'initial_assessment'       => 0,
+        'agreement_confirmation'   => 1,
+        'editor_assignment'        => 2,
+        'peer_review'              => 3,
+        'final_editorial_decision' => 3,
+        'twg_endorsement'          => 4,
+        'production'               => 4,
+        'revision'                 => 3,
+        'publication'              => 5,
+    ];
+
     $effectiveDbStage = $currentDbStage;
     if ($effectiveDbStage === 'initial_assessment' && $isApproved) {
         $effectiveDbStage = 'agreement_confirmation';
     }
 
-    $dbStageToMaxIndex = [
-        'initial_assessment' => 0,
-        'agreement_confirmation' => 1,
-        'editor_assignment' => 2,
-        'peer_review' => 3,
-        'final_editorial_decision' => 3,
-        'twg_endorsement' => 4,
-        'revision' => 3,
-        'production' => 4,
-        'publication' => 5,
-    ];
-
     $maxAllowedIndex = $dbStageToMaxIndex[$effectiveDbStage] ?? 0;
 
-    $trueCurrentStage = 'initial_assessment';
+    $trueCurrentStage = $currentDbStage;
     if ($currentDbStage === 'initial_assessment') {
         $trueCurrentStage = $isApproved ? 'agreement_confirmation' : 'initial_assessment';
     } elseif ($currentDbStage === 'peer_review') {
         $trueCurrentStage = $manuscript->assigned_editor_id ? 'final_editorial_decision' : 'editor_assignment';
-    } else {
-        $trueCurrentStage = $currentDbStage;
+    } elseif ($currentDbStage === 'production' && !$hasTwgFeedback) {
+        $trueCurrentStage = 'twg_endorsement'; 
     }
-    
-    $activeCurrentStage = $trueCurrentStage;
-    $stageVal = is_object($manuscript->stage) ? ($manuscript->stage->value ?? 'initial_assessment') : ($manuscript->stage ?? 'initial_assessment');
+
+    $activeCurrentStage = $viewingStage ?? $trueCurrentStage;
+    $stageVal = $currentDbStage;
 @endphp
 
 <!-- Top Header & Metadata Info -->

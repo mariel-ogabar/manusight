@@ -80,10 +80,15 @@
 
             <!-- 2. REVIEWERS TABLE SECTION -->
             <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
-                <div class="flex justify-between items-center border-b pb-3">
-                    <h3 class="text-lg font-bold text-gray-900">Reviewers</h3>
-                    <button @click="openInviteModal = true" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold transition shadow-sm">
-                        Invite Reviewers
+                <div class="flex items-center justify-between border-b pb-3">
+                    <div>
+                        <h3 class="text-lg font-bold text-gray-900">Assigned Reviewers</h3>
+                        <p class="text-xs text-gray-500">List of reviewers invited or assigned to review this manuscript</p>
+                    </div>
+                    <!-- DITO ILALAGAY ANG BUTTON NA MAGBUBUKAS NG MODAL -->
+                    <button @click="openInviteModal = true" type="button" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md transition flex items-center space-x-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                        <span>Assign Reviewer</span>
                     </button>
                 </div>
 
@@ -93,18 +98,39 @@
                             <tr>
                                 <th class="px-6 py-3 text-left">Reviewer</th>
                                 <th class="px-6 py-3 text-left">Reviewer Status</th>
+                                <th class="px-6 py-3 text-left">Review Due</th>
                                 <th class="px-6 py-3 text-right">Actions</th>
                             </tr>
                         </thead>
                         <tbody class="bg-white divide-y divide-gray-200">
                             @forelse($manuscript->reviewers as $rev)
+                                @php
+                                    $revStatus = $rev->pivot->status ?? 'invited';
+                                    $badgeColor = match($revStatus) {
+                                        'in_progress' => 'bg-purple-50 text-purple-700 border-purple-200',
+                                        'completed', 'review_submitted' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                                        'declined' => 'bg-red-50 text-red-700 border-red-200',
+                                        default => 'bg-yellow-50 text-yellow-700 border-yellow-200'
+                                    };
+                                    $badgeText = match($revStatus) {
+                                        'in_progress' => 'In Progress',
+                                        'completed', 'review_submitted' => 'Review Submitted',
+                                        'declined' => 'Request Declined',
+                                        default => 'Invited'
+                                    };
+                                @endphp
                                 <tr>
                                     <td class="px-6 py-4 font-medium text-gray-900">
                                         {{ $rev->name ?? ($rev->first_name . ' ' . $rev->last_name) }}
                                         <span class="block text-xs text-gray-500">{{ $rev->email }}</span>
                                     </td>
                                     <td class="px-6 py-4">
-                                        <span class="px-2.5 py-1 text-xs font-semibold bg-blue-50 text-blue-700 rounded-full">Invited</span>
+                                        <span class="px-2.5 py-1 text-xs font-semibold rounded-md border {{ $badgeColor }}">
+                                            {{ $badgeText }}
+                                        </span>
+                                    </td>
+                                    <td class="px-6 py-4 text-xs text-gray-600 font-medium">
+                                        {{ $rev->pivot->review_due_date ? \Carbon\Carbon::parse($rev->pivot->review_due_date)->format('M j, Y') : 'N/A' }}
                                     </td>
                                     <td class="px-6 py-4 text-right">
                                         <span class="text-xs text-gray-400">No actions</span>
@@ -112,7 +138,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="3" class="px-6 py-12 text-center text-sm text-gray-500">
+                                    <td colspan="4" class="px-6 py-12 text-center text-sm text-gray-500">
                                         No reviewers assigned yet
                                     </td>
                                 </tr>
@@ -123,29 +149,21 @@
             </div>
 
             <!-- ================= REVIEW REQUEST MODAL ================= -->
-            <div x-show="openInviteModal" class="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 flex items-center justify-center p-4" style="display: none;">
-                <div @click.away="openInviteModal = false" class="bg-white rounded-2xl max-w-4xl w-full p-6 shadow-2xl space-y-6 relative max-h-[90vh] overflow-y-auto">
+            <div x-show="openInviteModal" class="fixed inset-0 z-50 bg-gray-900 bg-opacity-50 flex items-center justify-center p-4 pt-12 overflow-y-auto" style="display: none;">
+                <div @click.away="openInviteModal = false" class="bg-white rounded-2xl max-w-4xl w-full shadow-2xl relative max-h-[85vh] flex flex-col my-auto overflow-hidden">
                     
-                    <!-- Close Button -->
-                    <button @click="openInviteModal = false" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                    </button>
-
-                    <div class="border-b pb-3">
+                    <!-- Modal Header (Nakapirmi sa itaas) -->
+                    <div class="p-6 pb-4 border-b border-gray-100 shrink-0 relative">
+                        <button @click="openInviteModal = false" class="absolute top-6 right-6 text-gray-400 hover:text-gray-600">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
                         <h3 class="text-lg font-bold text-gray-900">Review Request</h3>
                         <p class="text-xs text-gray-500">Send and manage review requests</p>
                     </div>
 
-                    <form action="{{ route('editor.manuscripts.assign-reviewers', $manuscript) }}" method="POST" class="space-y-6">
+                    <!-- Modal Body (Dito lang mag-a-scroll) -->
+                    <form id="inviteReviewerForm" action="{{ route('editor.manuscripts.assign-reviewers', $manuscript) }}" method="POST" class="p-6 overflow-y-auto space-y-6 flex-1">
                         @csrf
-
-                        <!-- Reviewers Limit -->
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Reviewers Limit *</label>
-                                <input type="number" name="reviewers_limit" value="2" min="1" class="w-full rounded-xl border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
-                            </div>
-                        </div>
 
                         <!-- Select Reviewers -->
                         <div>
@@ -154,31 +172,56 @@
                                 <a href="#" onclick="alert('Explore All Reviewers directory view')" class="text-xs text-indigo-600 hover:underline font-semibold">Explore All Reviewers</a>
                             </div>
                             <div class="max-h-60 overflow-y-auto border border-gray-200 rounded-xl p-3 space-y-2 bg-gray-50">
-                                @php
-                                    $allReviewers = \App\Models\User::whereHas('role', function($q) {
-                                        $q->where('role_name', 'reviewer');
-                                    })->get();
-                                @endphp
-
-                                @foreach($allReviewers as $reviewer)
+                                @forelse($recommendedReviewers ?? [] as $reviewer)
                                     <div class="p-3 bg-white rounded-xl border border-gray-200 flex items-center justify-between hover:bg-gray-50">
                                         <div class="flex items-center space-x-3">
-                                            <input type="checkbox" name="reviewer_ids[]" value="{{ $reviewer->id }}" 
-                                                {{ in_array($reviewer->id, $manuscript->reviewers->pluck('id')->toArray()) ? 'checked' : '' }}
+                                            <input type="checkbox" name="reviewer_ids[]" value="{{ $reviewer->id }}" id="reviewer_{{ $reviewer->id }}"
+                                                {{ in_array($reviewer->id, $assignedReviewerIds) ? 'checked' : '' }}
                                                 class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500">
                                             <div>
-                                                <span class="text-sm font-bold text-gray-900">
-                                                    {{ $reviewer->name ?? ($reviewer->first_name . ' ' . $reviewer->last_name) }}
+                                                <div class="flex items-center space-x-2">
+                                                    <label for="reviewer_{{ $reviewer->id }}" class="text-sm font-bold text-gray-900 cursor-pointer">
+                                                        {{ $reviewer->name ?? (($reviewer->first_name ?? '') . ' ' . ($reviewer->last_name ?? '')) }}
+                                                    </label>
+                                                    @if(isset($reviewer->is_recommended) && $reviewer->is_recommended)
+                                                        <span class="px-2 py-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-800 rounded-md">
+                                                            RECOMMENDED
+                                                        </span>
+                                                    @endif
+                                                </div>
+                                                <span class="block text-xs text-gray-500">{{ $reviewer->email ?? '' }}</span>
+                                                <span class="block text-[11px] text-gray-500 mt-0.5">
+                                                    Active Workload: <span class="font-medium text-gray-700">{{ $reviewer->active_workload ?? 0 }} active</span> 
+                                                    &bull; Match Score: <span class="font-medium text-gray-700">{{ $reviewer->match_score ?? 0 }} keyword(s)</span>
                                                 </span>
-                                                <span class="block text-xs text-gray-500">{{ $reviewer->email }}</span>
-                                                <span class="block text-[11px] text-indigo-600 font-medium mt-0.5">Keywords: General, Information Technology</span>
                                             </div>
                                         </div>
                                         <span class="text-xs px-2.5 py-1 bg-emerald-50 text-emerald-700 font-semibold rounded-md border border-emerald-200">
                                             Available
                                         </span>
                                     </div>
-                                @endforeach
+                                @empty
+                                    <div class="p-6 text-center text-sm text-gray-500">
+                                        No recommended reviewers available for this manuscript.
+                                    </div>
+                                @endforelse
+                            </div>
+                        </div>
+
+                        <!-- Review Type Selection -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Review Type *</label>
+                                <select name="review_type" required class="w-full rounded-xl border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
+                                    <option value="">Select Review Type</option>
+                                    <option value="Single Blind Review">Single Blind Review</option>
+                                    <option value="Double Blind Review">Double Blind Review</option>
+                                    <option value="Open">Open</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Reviewers Limit *</label>
+                                <input type="number" name="reviewers_limit" value="2" min="1" class="w-full rounded-xl border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
                             </div>
                         </div>
 
@@ -194,38 +237,23 @@
                             </div>
                         </div>
 
-                        <!-- Select Review Files -->
-                        <div>
-                            <label class="block text-sm font-bold text-gray-800 mb-2">Select the Review Files *</label>
-                            <div class="space-y-2 border border-gray-200 rounded-xl p-3 bg-gray-50">
-                                @foreach($manuscript->files as $file)
-                                    <label class="flex items-center space-x-3 p-2 bg-white rounded-lg border border-gray-200 cursor-pointer">
-                                        <input type="checkbox" name="selected_files[]" value="{{ $file->id }}" checked class="rounded border-gray-300 text-indigo-600 shadow-sm">
-                                        <span class="text-sm font-medium text-gray-800 flex-1">
-                                            {{ $file->original_name ?: basename($file->file_path) }} 
-                                            <span class="text-xs text-gray-400 uppercase">({{ str_replace('_', ' ', $file->file_type) }})</span>
-                                        </span>
-                                    </label>
-                                @endforeach
-                            </div>
-                        </div>
-
                         <!-- Message -->
                         <div>
                             <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Message *</label>
-                            <textarea name="message" rows="3" class="w-full rounded-xl border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm" placeholder="Enter your message to the reviewer...">Dear Reviewer, you have been invited to evaluate this manuscript.</textarea>
-                        </div>
-
-                        <!-- Modal Actions -->
-                        <div class="flex justify-end space-x-3 pt-4 border-t">
-                            <button @click="openInviteModal = false" type="button" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-xl text-sm font-bold hover:bg-gray-300 transition">
-                                Cancel
-                            </button>
-                            <button type="submit" class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold shadow-md transition">
-                                Assign Reviewer
-                            </button>
+                            <textarea name="message" rows="3" class="w-full rounded-xl border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm" placeholder="Enter your message to the reviewer..."></textarea>
                         </div>
                     </form>
+
+                    <!-- Modal Footer (Nakapirmi sa ibaba, hiwalay sa scroll) -->
+                    <div class="p-4 px-6 border-t border-gray-100 bg-gray-50 flex justify-end space-x-3 shrink-0">
+                        <button @click="openInviteModal = false" type="button" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-xl text-sm font-bold hover:bg-gray-300 transition">
+                            Cancel
+                        </button>
+                        <button type="submit" form="inviteReviewerForm" class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold shadow-md transition">
+                            Assign Reviewer
+                        </button>
+                    </div>
+
                 </div>
             </div>
             <!-- ================= END MODAL ================= -->

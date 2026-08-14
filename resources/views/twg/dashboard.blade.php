@@ -36,8 +36,8 @@
 
             <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 flex items-center justify-between">
                 <div>
-                    <p class="text-gray-500 text-xs font-medium mb-1">Stages Active</p>
-                    <h2 class="text-2xl font-bold text-purple-600">{{ $activeStagesCount }}</h2>
+                    <p class="text-gray-500 text-xs font-medium mb-1">Open Issues</p>
+                    <h2 class="text-2xl font-bold text-red-600">{{ $openIssuesCount }}</h2>
                 </div>
                 <div class="w-11 h-11 rounded-lg bg-purple-50 text-purple-500 flex items-center justify-center">
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 8c-1.657 0-3 1.343-3 3s1.343 3 3 3 3-1.343 3-3-1.343-3-3-3zm0-6a9 9 0 100 18 9 9 0 000-18z"/></svg>
@@ -68,20 +68,17 @@
                     <tbody class="divide-y divide-gray-50 text-sm">
                         @forelse($list as $manuscript)
                             @php
-                                $subStage = $manuscript->production_stage ?? 'production_endorsement';
+                                $subStage = $manuscript->production_stage ?? 'twg_role_assignment';
                                 $stageLabel = \App\Http\Controllers\Twg\TwgController::STAGES[$subStage]
-                                    ?? 'Stage 1: Production Endorsement';
+                                    ?? 'TWG Role Assignment';
                                 $badgeColors = match($subStage) {
-                                    'production_endorsement' => 'bg-blue-100 text-blue-800',
-                                    'copyediting' => 'bg-purple-100 text-purple-800',
-                                    'cover_design' => 'bg-pink-100 text-pink-800',
-                                    'typesetting_layout' => 'bg-indigo-100 text-indigo-800',
-                                    'publication_proof' => 'bg-teal-100 text-teal-800',
-                                    'final_production_revision' => 'bg-orange-100 text-orange-800',
-                                    'publication' => 'bg-emerald-100 text-emerald-800',
+                                    'twg_role_assignment'       => 'bg-blue-100 text-blue-800',
+                                    'copyediting_review'        => 'bg-purple-100 text-purple-800',
+                                    'typesetting_layout_review' => 'bg-indigo-100 text-indigo-800',
+                                    'final_proof_generation'    => 'bg-emerald-100 text-emerald-800',
                                     default => 'bg-gray-100 text-gray-800',
                                 };
-                                $isCompleted = $subStage === 'publication';
+                                $isCompleted = $subStage === 'final_proof_generation';
                             @endphp
                             <tr class="hover:bg-gray-50/50 transition">
                                 <td class="py-4 px-3 font-mono text-xs text-blue-600 font-semibold">
@@ -107,8 +104,8 @@
                                     {{ $manuscript->updated_at ? $manuscript->updated_at->format('Y-m-d') : $manuscript->created_at->format('Y-m-d') }}
                                 </td>
                                 <td class="py-4 px-3 text-right">
-                                    <a href="{{ route('twg.manuscripts.index') }}"
-                                        class="inline-flex items-center gap-1 bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+                                    <a href="{{ route('twg.manuscripts.stage', $manuscript) }}"
+                                    class="inline-flex items-center gap-1 bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition">
                                         View Workflow
                                     </a>
                                 </td>

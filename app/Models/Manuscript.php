@@ -18,7 +18,10 @@ class Manuscript extends Model
         'abstract',
         'page_count',
         'stage',
-        'assigned_editor_id'
+        'assigned_editor_id',
+        'production_stage',
+        'assigned_copyeditor_id',
+        'assigned_typesetter_id',
     ];
 
     public function journal()
@@ -70,8 +73,29 @@ class Manuscript extends Model
         return $this->belongsTo(User::class, 'assigned_editor_id');
     }
 
+    public function assignedCopyeditor()  
+    { 
+        return $this->belongsTo(User::class, 'assigned_copyeditor_id'); 
+    }
+    
+    public function assignedTypesetter()  
+    { 
+        return $this->belongsTo(User::class, 'assigned_typesetter_id'); 
+    }
+
     public function reviewers()
     {
-        return $this->belongsToMany(User::class, 'manuscript_reviewer', 'manuscript_id', 'reviewer_id');
+        return $this->belongsToMany(User::class, 'manuscript_reviewer', 'manuscript_id', 'reviewer_id')
+                    ->withPivot('status', 'review_type', 'date_invited', 'response_due_date', 'review_due_date', 'response_date');
+    }
+
+    public function issues(): HasMany
+    {
+        return $this->hasMany(ManuscriptIssue::class);
+    }
+
+    public function reviews()
+    {
+        return $this->hasMany(\App\Models\Review::class, 'manuscript_id');
     }
 }

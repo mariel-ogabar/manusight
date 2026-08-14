@@ -1,9 +1,19 @@
 <x-app-layout>
     @php
         $previewPath = $mainFile ? ($mainFile->pdf_preview_path ?? $mainFile->file_path) : '';
-        $previewPdfUrl = $previewPath ? Storage::url($previewPath) : '';
+        $previewPdfUrl = $mainFile ? route('files.stream', ['file' => $mainFile->id, 'filename' => $fileNameForUrl]) : '';;
         $fileName = $mainFile ? ($mainFile->original_name ?? basename($mainFile->file_path)) : 'Document Preview';
-        $backUrl = route('eic.manuscripts.stage', [$manuscript->id, $manuscript->stage]);
+        
+        $user = auth()->user();
+        if ($user->hasRole('reviewer')) {
+            $backUrl = route('reviewer.manuscripts.show', $manuscript->id);
+        } elseif ($user->hasRole('editor')) {
+            $backUrl = route('editor.manuscripts.stage', [$manuscript->id, $manuscript->stage ?? 'reviewer-assignment']);
+        } elseif ($user->hasRole('author')) {
+            $backUrl = route('author.manuscripts.stage', [$manuscript->id, $manuscript->stage]);
+        } else {
+            $backUrl = route('eic.manuscripts.stage', [$manuscript->id, $manuscript->stage]);
+        }
         
         $fileAnnotations = $mainFile ? $manuscript->annotations->where('manuscript_file_id', $mainFile->id) : collect();
     @endphp

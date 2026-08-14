@@ -32,6 +32,7 @@ class StaffInvitationController extends Controller
     {
         $request->validate([
             'first_name' => 'required|string|max:100',
+            'middle_initial' => 'nullable|string|max:5',
             'last_name' => 'required|string|max:100',
             'email' => 'required|email|unique:users,email',
             'role_id' => 'required|exists:roles,id',
@@ -39,6 +40,7 @@ class StaffInvitationController extends Controller
 
         $user = User::create([
             'first_name' => $request->first_name,
+            'middle_initial' => $request->middle_initial,
             'last_name' => $request->last_name,
             'email' => $request->email,
             'role_id' => $request->role_id,

@@ -23,6 +23,11 @@
                     </div>
 
                     <div>
+                        <label class="block font-medium text-sm text-gray-700">Middle Initial (Optional)</label>
+                        <input type="text" name="middle_initial" maxlength="5" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500" />
+                    </div>
+
+                    <div>
                         <label class="block font-medium text-sm text-gray-700">Email Address</label>
                         <input type="email" name="email" required class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500" />
                     </div>
