@@ -31,6 +31,7 @@
                 <!-- Review Files Section -->
                 <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
                     <h3 class="text-lg font-bold text-gray-900 border-b pb-3">Review Files</h3>
+                    <p class="text-xs text-gray-500">Examine the manuscript documents and materials provided for your evaluation.</p>
                     
                     <div class="space-y-3">
                         @foreach($manuscript->files as $file)
@@ -66,7 +67,7 @@
                     <div class="flex items-center justify-between border-b pb-3">
                         <div>
                             <h3 class="text-lg font-bold text-gray-900">Reviewer Attachments</h3>
-                            <p class="text-xs text-gray-500">Files upload automatically upon selection.</p>
+                            <p class="text-xs text-gray-500">Attach your review documents to assist the editor's final decision.</p>
                         </div>
                         
                         <div>

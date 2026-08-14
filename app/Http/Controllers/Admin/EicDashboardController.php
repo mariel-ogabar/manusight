@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Manuscript;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use App\Models\EditorialFeedback;
 use Illuminate\Support\Facades\Auth;
 use App\Notifications\ManuscriptNotification;
@@ -27,12 +28,9 @@ class EicDashboardController extends Controller
         $latestEicFeedback = $manuscript->feedbacks->where('role_type', 'eic')->sortByDesc('created_at')->first();
         $isApproved = $latestEicFeedback && $latestEicFeedback->recommendation === 'approve';
 
-        // Kung walang binigay na stage sa URL, alamin ang tamang target stage para sa EIC
         if (!$stage) {
             if ($dbStage === 'initial_assessment') {
                 $targetStage = $isApproved ? 'agreement_confirmation' : 'initial_assessment';
-            } elseif ($dbStage === 'peer_review') {
-                $targetStage = 'editor_assignment';
             } else {
                 $targetStage = $dbStage;
             }
@@ -40,46 +38,28 @@ class EicDashboardController extends Controller
             return redirect()->route('eic.manuscripts.stage', ['manuscript' => $manuscript->id, 'stage' => $targetStage]);
         }
 
-        // Timbang ng mga yugto para sa pag-validate ng request
-        $stagesOrder = [
-            'submission' => 1,
-            'initial_assessment' => 2,
-            'agreement_confirmation' => 2, 
-            'editor_assignment' => 3,
-            'peer_review' => 3,
-            'final_editorial_decision' => 3,
-            'twg_endorsement' => 4,
-            'revision' => 4,
-            'production' => 5,
-            'publication' => 6,
-        ];
+        $manuscript->load(['journal', 'files', 'feedbacks', 'assignedEditor', 'reviews.reviewer']);
 
-        $currentStageWeight = $stagesOrder[$dbStage] ?? 1;
-        $requestedStageWeight = $stagesOrder[$stage] ?? 99;
+        // Kunin ang rekomendasyon ng Section Editor mula sa editorial_feedbacks
+        $editorFeedback = DB::table('editorial_feedbacks')
+            ->where('manuscript_id', $manuscript->id)
+            ->where('role_type', 'editor')
+            ->where('stage', 'editor_recommendation')
+            ->first();
 
-        // Kung lumagpas sa pinapayagang weight ang nirerequest, ibalik sa dbStage
-        if ($requestedStageWeight > $currentStageWeight && !($dbStage === 'initial_assessment' && $stage === 'agreement_confirmation' && $isApproved)) {
-            $fallbackStage = ($dbStage === 'peer_review') ? 'editor_assignment' : $dbStage;
-            return redirect()->route('eic.manuscripts.stage', ['manuscript' => $manuscript->id, 'stage' => $fallbackStage]);
-        }
+        $manuscript->editor_recommendation = $editorFeedback->recommendation ?? null;
+        $manuscript->editor_comments = $editorFeedback->remarks ?? null;
 
-        $manuscript->load(['journal', 'files', 'feedbacks', 'assignedEditor']);
-
-        if ($stage === 'initial_assessment') {
-            $viewName = "eic.workflow.initial-assessment";
-        } elseif ($stage === 'agreement_confirmation') {
-            $viewName = "eic.workflow.agreement";
-        } elseif ($stage === 'editor_assignment') {
-            $viewName = "eic.workflow.editor-assignment";
-        } elseif ($stage === 'final_editorial_decision') {
-            $viewName = "eic.workflow.final-editorial-decision";
-        } elseif ($stage === 'twg_endorsement') {
-            $viewName = "eic.workflow.twg-endorsement";
-        } elseif ($stage === 'publication') {
-            $viewName = "eic.workflow.publication";
-        } else {
-            $viewName = "eic.workflow.{$stage}";
-        }
+        $viewName = match ($stage) {
+            'initial_assessment'       => 'eic.workflow.initial-assessment',
+            'agreement_confirmation'   => 'eic.workflow.agreement',
+            'editor_assignment'        => 'eic.workflow.editor-assignment',
+            'peer_review', 
+            'final_editorial_decision' => 'eic.workflow.final-editorial-decision',
+            'twg_endorsement'          => 'eic.workflow.twg-endorsement',
+            'publication'              => 'eic.workflow.publication',
+            default                    => "eic.workflow.{$stage}",
+        };
 
         if (!view()->exists($viewName)) {
             $viewName = "eic.workflow.initial-assessment";
@@ -190,41 +170,47 @@ class EicDashboardController extends Controller
     public function submitFinalDecision(Request $request, Manuscript $manuscript)
     {
         $request->validate([
-            'decision' => 'required|in:approve,revision,reject',
-            'remarks' => 'required|string|max:1000',
+            'decision' => 'required|in:accept,minor_revision,major_revision,reject',
+            'remarks' => 'nullable|string|max:2000',
+            'selected_file_ids' => 'required_if:decision,accept|array',
             'deadline' => 'nullable|date',
-            'eic_feedback_file' => 'nullable|file|mimes:pdf,docx|max:10240',
         ]);
 
-        $filePath = null;
-        if ($request->hasFile('eic_feedback_file')) {
-            $filePath = $request->file('eic_feedback_file')->store("manuscripts/{$manuscript->id}/feedback", 'public');
-        }
-
+        // 1. I-save sa editorial_feedbacks table
         EditorialFeedback::create([
             'manuscript_id' => $manuscript->id,
             'user_id' => Auth::id(),
             'role_type' => 'eic',
-            'remarks' => $request->remarks,
-            'file_path' => $filePath,
+            'stage' => 'final_editorial_decision',
             'recommendation' => $request->decision,
+            'remarks' => $request->remarks ?? 'Final decision processed.',
             'deadline' => $request->deadline,
+            'created_at' => now(),
+            'updated_at' => now(),
         ]);
 
+        // 2. Tukuyin ang susunod na stage sa database
         $nextStage = match ($request->decision) {
-            'approve'  => 'twg_endorsement',   // goes to the new TWG Endorsement stage, not straight to production
-            'revision' => 'revision',
-            'reject'   => 'final_editorial_decision',
-            default    => 'final_editorial_decision',
+            'accept'           => 'production', 
+            'minor_revision'   => 'revision',
+            'major_revision'   => 'revision',
+            'reject'           => 'final_editorial_decision',
+            default            => 'final_editorial_decision',
         };
 
-        $manuscript->update(['stage' => $nextStage]);
-
-        if ($request->decision === 'reject') {
-            return redirect()->route('eic.dashboard')->with('success', 'Manuscript has been rejected.');
+        // 3. Kung 'accept', i-update ang is_selected ng mga piniling files
+        if ($request->decision === 'accept' && $request->has('selected_file_ids')) {
+            $manuscript->files()->update(['is_selected' => false]);
+            $manuscript->files()->whereIn('id', $request->selected_file_ids)->update(['is_selected' => true]);
         }
 
-        return redirect()->route('eic.manuscripts.stage', [$manuscript, $nextStage])
+        // 4. I-update ang stage ng manuscript sa database
+        $manuscript->update(['stage' => $nextStage]);
+
+        $redirectStage = ($request->decision === 'accept') ? 'twg_endorsement' : $nextStage;
+
+        // 5. I-redirect nang diretso sa tamang workflow stage view sa halip na sa dashboard
+        return redirect()->route('eic.manuscripts.stage', [$manuscript, $redirectStage])
             ->with('success', 'Final decision submitted successfully.');
     }
 

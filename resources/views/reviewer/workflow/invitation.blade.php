@@ -87,7 +87,7 @@
                         <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
                             <div class="border-b pb-3">
                                 <h3 class="text-lg font-bold text-gray-900">Review Files</h3>
-                                <p class="text-xs text-gray-500">Files to review.</p>
+                                <p class="text-xs text-gray-500">Files to be reviewed.</p>
                             </div>
 
                             <div class="space-y-3">

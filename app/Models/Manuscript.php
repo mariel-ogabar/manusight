@@ -93,4 +93,9 @@ class Manuscript extends Model
     {
         return $this->hasMany(ManuscriptIssue::class);
     }
+
+    public function reviews()
+    {
+        return $this->hasMany(\App\Models\Review::class, 'manuscript_id');
+    }
 }

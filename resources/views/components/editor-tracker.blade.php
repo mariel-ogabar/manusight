@@ -13,15 +13,20 @@
     $currentRouteStage = request()->route('stage') ?? $viewingStage;
     $activeCurrentStage = $currentRouteStage ?? 'reviewer_assignment';
 
-    // Kalkulahin kung hanggang saang index ang bukas (berde)
-    // Halimbawa, kung may mga reviewer na, bukas na rin hanggang progress o recommendation
     $hasReviewers = $manuscript->reviewers()->exists();
+    
+    // Ligtas na pag-check kung may isinumiteng review na gamit ang relasyon o kaya ay query builder
+    $hasSubmittedReviews = method_exists($manuscript, 'reviews') 
+        ? $manuscript->reviews()->where('is_submitted', true)->exists() 
+        : DB::table('reviews')->where('manuscript_id', $manuscript->id)->where('is_submitted', true)->exists();
     
     $maxAllowedIndex = 0;
     if ($hasReviewers) {
         $maxAllowedIndex = 1; // Pwede na sa progress
     }
-    // Pwede mo pang taasan ang maxAllowedIndex depende sa status/feedbacks ng reviewers
+    if ($hasSubmittedReviews) {
+        $maxAllowedIndex = 2; // Pwede na sa recommendation (Stage 3)
+    }
 @endphp
 
 <!-- Top Header & Metadata Info -->

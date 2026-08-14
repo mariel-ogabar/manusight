@@ -15,6 +15,7 @@ class EditorialFeedback extends Model
         'manuscript_id',
         'user_id',
         'role_type',
+        'stage',
         'remarks',
         'file_path',
         'recommendation',

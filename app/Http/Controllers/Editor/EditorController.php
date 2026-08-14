@@ -63,7 +63,9 @@ class EditorController extends Controller
             'user', 
             'assignedEditor', 
             'reviewers',
-            'keywords'
+            'keywords',
+            'reviews.reviewer',
+            'reviews.attachments'
         ]);
 
         $recommendedReviewers = $this->getReviewerRecommendations($manuscript)
@@ -74,7 +76,13 @@ class EditorController extends Controller
         $assignedReviewerIds = $manuscript->reviewers->pluck('id')->toArray();
 
         $stage = $stage ?? 'reviewer-assignment';
-        $viewName = "editor.workflow.{$stage}";
+
+        if ($stage === 'editor_recommendation') {
+            $viewName = "editor.workflow.evaluation";
+        } else {
+            $viewName = "editor.workflow.{$stage}";
+        }
+
 
         if (!view()->exists($viewName)) {
             $viewName = "editor.workflow.reviewer-assignment";
@@ -157,5 +165,50 @@ class EditorController extends Controller
 
         return redirect()->route('editor.manuscripts.stage', [$manuscript, 'peer_review_progress'])
                          ->with('success', 'Reviewers successfully assigned and notified.');
+    }
+
+    public function showEvaluation(Manuscript $manuscript)
+    {
+        $manuscript->load([
+            'reviews.reviewer',
+            'reviews.attachments',
+            'files'
+        ]);
+
+        return view('editor.workflow.evaluation', compact('manuscript'));
+    }
+
+    public function storeRecommendation(Request $request, Manuscript $manuscript)
+    {
+        $request->validate([
+            'editor_recommendation' => 'required|in:accept,minor_revision,major_revision,decline',
+            'editor_comments' => 'nullable|string',
+        ]);
+
+        // Suriin kung nakapag-submit na ang editor para hindi na maulit
+        $existingFeedback = DB::table('editorial_feedbacks')
+            ->where('manuscript_id', $manuscript->id)
+            ->where('user_id', Auth::id())
+            ->where('stage', 'editor_recommendation')
+            ->first();
+
+        if ($existingFeedback) {
+            return redirect()->back()->with('error', 'You have already submitted your recommendation. It can no longer be modified.');
+        }
+
+        // I-save sa editorial_feedbacks table gamit ang tamang columns mula sa database mo
+        DB::table('editorial_feedbacks')->insert([
+            'manuscript_id' => $manuscript->id,
+            'user_id' => Auth::id(),
+            'role_type' => 'editor',
+            'stage' => 'editor_recommendation', // Narerekord kung saang stage
+            'recommendation' => $request->editor_recommendation,
+            'remarks' => $request->editor_comments,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return redirect()->route('editor.manuscripts.stage', [$manuscript, 'editor_recommendation'])
+                         ->with('success', 'Editor recommendation successfully submitted to the Editor-in-Chief.');
     }
 }
