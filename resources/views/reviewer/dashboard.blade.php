@@ -126,10 +126,9 @@
                                 </td>
                                 <td class="py-4 px-3">
                                     <div class="font-bold text-gray-900 line-clamp-1">{{ $item->manuscript->title ?? $item->title }}</div>
-                                    <div class="text-[11px] text-gray-400 mt-0.5">Author: {{ $item->manuscript->user->first_name ?? ($item->user->first_name ?? 'N/A') }} {{ $item->manuscript->user->last_name ?? ($item->user->last_name ?? '') }}</div>
                                 </td>
                                 <td class="py-4 px-3 text-gray-600 text-xs">
-                                    {{ $item->manuscript->journal->title ?? ($item->journal->title ?? 'N/A') }}
+                                    {{ $item->manuscript->journal->title ?? ($item->journal_title ?? 'N/A') }}
                                 </td>
                                 <td class="py-4 px-3">
                                     @php
