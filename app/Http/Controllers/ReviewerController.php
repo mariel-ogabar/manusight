@@ -45,7 +45,12 @@ class ReviewerController extends Controller
 
         // Status filter
         if ($request->filled('status')) {
-            $query->where('manuscript_reviewer.status', $request->input('status'));
+            $status = $request->input('status');
+            if ($status === 'completed') {
+                $query->whereIn('manuscript_reviewer.status', ['completed', 'review_submitted']);
+            } else {
+                $query->where('manuscript_reviewer.status', $status);
+            }
         }
 
         $list = $query->get();

@@ -4,7 +4,12 @@
         $isEic = $user && $user->hasRole('eic');
     @endphp
 
-    <div class="py-10 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto w-full">
+    <div class="py-6 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto w-full">
+        
+        <!-- Back to Dashboard Button -->
+        <a href="{{ route('dashboard') }}" class="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#11244E] transition-colors mb-4">
+            ← Back to Dashboard
+        </a>
         
         <!-- Header Section -->
         <div class="mb-8">
