@@ -212,10 +212,11 @@ class EicDashboardController extends Controller
         ]);
 
         $nextStage = match ($request->decision) {
-            'approve'  => 'twg_endorsement',   // goes to the new TWG Endorsement stage, not straight to production
-            'revision' => 'revision',
-            'reject'   => 'final_editorial_decision',
-            default    => 'final_editorial_decision',
+            'accept'           => 'twg_endorsement',
+            'minor_revision'   => 'revision',
+            'major_revision'   => 'revision',
+            'reject'           => 'final_editorial_decision',
+            default            => 'final_editorial_decision',
         };
 
         $manuscript->update(['stage' => $nextStage]);
@@ -232,19 +233,46 @@ class EicDashboardController extends Controller
     {
         $request->validate([
             'decision'      => 'required|in:endorse,endorse_with_comments,not_endorse',
-            'justification' => 'nullable|string|max:2000',
+            'justification' => 'required_if:decision,endorse_with_comments,not_endorse|nullable|string|max:2000',
         ]);
-
+    
         EditorialFeedback::create([
             'manuscript_id'  => $manuscript->id,
             'user_id'        => Auth::id(),
             'role_type'      => 'twg',
+            'stage'          => 'twg_endorsement',
             'remarks'        => $request->justification,
             'recommendation' => $request->decision,
         ]);
-
+    
+        if ($request->decision === 'not_endorse') {
+            $manuscript->update(['stage' => 'final_editorial_decision']);
+    
+            if ($manuscript->assignedEditor) {
+                $manuscript->assignedEditor->notify(new ManuscriptNotification(
+                    "The EIC did not endorse manuscript {$manuscript->reference_no} " .
+                    "({$manuscript->title}) for production. Reason: {$request->justification}",
+                    route('editor.manuscripts.stage', [$manuscript, 'final_editorial_decision'])
+                ));
+            }
+    
+            return redirect()->route('eic.manuscripts.stage', [$manuscript, 'final_editorial_decision'])
+                ->with('success', 'Manuscript was not endorsed and has been sent back 
+                    to the Final Editorial Decision stage.');
+        }
+    
         $manuscript->update(['stage' => 'production']);
-
+    
+        $twgCoordinator = $manuscript->journal?->twgCoordinator;
+    
+        if ($twgCoordinator) {
+            $twgCoordinator->notify(new ManuscriptNotification(
+                "Manuscript {$manuscript->reference_no} ({$manuscript->title}) has been " .
+                "endorsed by the EIC and is ready for TWG production.",
+                route('twg.manuscripts.stage', [$manuscript, 'twg_role_assignment'])
+            ));
+        }
+    
         return redirect()->route('eic.dashboard')
             ->with('success', 'TWG endorsement submitted successfully.');
     }
