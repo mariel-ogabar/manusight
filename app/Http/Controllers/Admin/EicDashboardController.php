@@ -137,7 +137,7 @@ class EicDashboardController extends Controller
 
                 $author->notify(new ManuscriptNotification(
                     $message,
-                    route('author.manuscripts.stage', [$manuscript, $manuscript->stage])
+                    route('author.manuscripts.stage', $manuscript->id)
                 ));
             }
         }
@@ -172,7 +172,7 @@ class EicDashboardController extends Controller
         // 4. Magpadala ng Notification sa Editor
         $editor->notify(new ManuscriptNotification(
             "You have been assigned as the Section Editor for manuscript: {$manuscript->reference_no} ({$manuscript->title}).",
-            route('editor.manuscripts.stage', [$manuscript->id, 'reviewer-assignment'])
+            route('editor.manuscripts.stage', $manuscript->id)
         ));
 
         return redirect()->route('eic.manuscripts.stage', [$manuscript, 'final_editorial_decision'])

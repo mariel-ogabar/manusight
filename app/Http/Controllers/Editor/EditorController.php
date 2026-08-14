@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use App\Models\Manuscript;
 use App\Models\User;
+use App\Notifications\ManuscriptNotification;
 
 class EditorController extends Controller
 {
@@ -156,9 +157,9 @@ class EditorController extends Controller
         foreach ($request->reviewer_ids as $reviewerId) {
             $reviewer = User::find($reviewerId);
             if ($reviewer) {
-                $reviewer->notify(new \App\Notifications\ManuscriptNotification(
+                $reviewer->notify(new ManuscriptNotification(
                     "You have been invited to review manuscript: {$manuscript->reference_no} ({$manuscript->title}).",
-                    route('reviewer.manuscripts.show', ['manuscript' => $manuscript->id, 'stage' => 'invitation'])
+                    route('reviewer.manuscripts.show', $manuscript->id)
                 ));
             }
         }

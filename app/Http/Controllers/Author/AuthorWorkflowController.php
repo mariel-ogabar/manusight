@@ -95,7 +95,7 @@ class AuthorWorkflowController extends Controller
         foreach ($eics as $eic) {
             $eic->notify(new ManuscriptNotification(
                 "Agreement Confirmed: Author agreed to terms for ({$manuscript->reference_no}). Moved to Editor Assignment.",
-                route('eic.manuscripts.stage', [$manuscript, $manuscript->stage])
+                route('eic.manuscripts.stage', $manuscript->id)
             ));
         }
 
