@@ -54,7 +54,7 @@ class AuthorWorkflowController extends Controller
         if ($stage === 'initial_assessment') {
             $viewName = "author.workflow.initial-assessment";
         } elseif ($stage === 'agreement_confirmation') {
-            $viewName = "author.workflow.agreement"; // Dito didiretso ang view file
+            $viewName = "author.workflow.agreement"; 
         } elseif ($stage === 'peer_review') {
             $viewName = "author.workflow.peer-review";
         } else {
