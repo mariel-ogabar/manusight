@@ -1,62 +1,105 @@
 <x-app-layout>
     <div class="py-6 px-4 sm:px-6 max-w-[1200px] mx-auto w-full font-sans text-sm space-y-5">
 
-        <!-- Stat Cards -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <!-- Welcome Banner Section -->
+        <div class="relative bg-[#11244E] rounded-xl p-6 lg:p-8 text-white shadow-sm overflow-hidden">
+            <div class="absolute right-0 top-0 h-full w-1/2 opacity-40 pointer-events-none">
+                <div class="absolute right-10 -top-10 w-48 h-48 bg-[#234079] rounded-full mix-blend-screen filter blur-2xl"></div>
+                <div class="absolute -right-10 top-10 w-60 h-60 bg-[#1E386B] rounded-full mix-blend-screen"></div>
+            </div>
 
-            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 flex items-center justify-between">
-                <div>
-                    <p class="text-gray-500 text-xs font-medium mb-1">Total Manuscripts</p>
-                    <h2 class="text-2xl font-bold text-blue-600">{{ $totalCount }}</h2>
-                </div>
-                <div class="w-11 h-11 rounded-lg bg-blue-50 text-blue-500 flex items-center justify-center">
+            <div class="relative z-10">
+                <p class="text-blue-200/80 text-[10px] font-semibold uppercase tracking-wider mb-1">TWG Coordinator Portal</p>
+                <h1 class="text-2xl font-bold">Welcome back, {{ Auth::user()->first_name ?? 'Coordinator' }} {{ Auth::user()->last_name ?? '' }} 👋</h1>
+                <p class="mt-1 text-blue-100/80 text-xs max-w-xl font-light">
+                    Coordinate copyediting, typesetting, and final proof generation for manuscripts in production.
+                </p>
+            </div>
+        </div>
+
+        <!-- Top Metric Cards Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mt-5">
+
+            <!-- Card 1: Total Manuscripts -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 flex items-center gap-4">
+                <div class="w-11 h-11 rounded-lg bg-blue-50 text-blue-500 flex items-center justify-center flex-shrink-0">
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                 </div>
-            </div>
-
-            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 flex items-center justify-between">
                 <div>
-                    <p class="text-gray-500 text-xs font-medium mb-1">In Progress</p>
-                    <h2 class="text-2xl font-bold text-yellow-600">{{ $inProgressCount }}</h2>
-                </div>
-                <div class="w-11 h-11 rounded-lg bg-yellow-50 text-yellow-500 flex items-center justify-center">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                    <h2 class="text-xl font-bold text-gray-900 leading-none mb-1">{{ $totalCount }}</h2>
+                    <p class="text-gray-500 text-xs font-medium">Total Manuscripts</p>
                 </div>
             </div>
 
-            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 flex items-center justify-between">
-                <div>
-                    <p class="text-gray-500 text-xs font-medium mb-1">Completed</p>
-                    <h2 class="text-2xl font-bold text-emerald-600">{{ $completedCount }}</h2>
+            <!-- Card 2: In Progress -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 flex items-center gap-4">
+                <div class="w-11 h-11 rounded-lg bg-yellow-50 text-yellow-500 flex items-center justify-center flex-shrink-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 </div>
-                <div class="w-11 h-11 rounded-lg bg-emerald-50 text-emerald-500 flex items-center justify-center">
+                <div>
+                    <h2 class="text-xl font-bold text-gray-900 leading-none mb-1">{{ $inProgressCount }}</h2>
+                    <p class="text-gray-500 text-xs font-medium">In Progress</p>
+                </div>
+            </div>
+
+            <!-- Card 3: Completed -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 flex items-center gap-4">
+                <div class="w-11 h-11 rounded-lg bg-green-50 text-green-500 flex items-center justify-center flex-shrink-0">
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 </div>
+                <div>
+                    <h2 class="text-xl font-bold text-gray-900 leading-none mb-1">{{ $completedCount }}</h2>
+                    <p class="text-gray-500 text-xs font-medium">Completed</p>
+                </div>
             </div>
 
-            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 flex items-center justify-between">
-                <div>
-                    <p class="text-gray-500 text-xs font-medium mb-1">Open Issues</p>
-                    <h2 class="text-2xl font-bold text-red-600">{{ $openIssuesCount }}</h2>
-                </div>
-                <div class="w-11 h-11 rounded-lg bg-purple-50 text-purple-500 flex items-center justify-center">
+            <!-- Card 4: Open Issues -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 flex items-center gap-4">
+                <div class="w-11 h-11 rounded-lg bg-red-50 text-red-500 flex items-center justify-center flex-shrink-0">
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 8c-1.657 0-3 1.343-3 3s1.343 3 3 3 3-1.343 3-3-1.343-3-3-3zm0-6a9 9 0 100 18 9 9 0 000-18z"/></svg>
+                </div>
+                <div>
+                    <h2 class="text-xl font-bold text-gray-900 leading-none mb-1">{{ $openIssuesCount }}</h2>
+                    <p class="text-gray-500 text-xs font-medium">Open Issues</p>
                 </div>
             </div>
         </div>
 
-        <!-- Assigned Manuscripts Table -->
-        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-6">
+        <!-- Manuscripts Workflow Table Section -->
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-6 mt-5">
             <div>
                 <h2 class="text-lg font-bold text-gray-900">Assigned Manuscripts</h2>
                 <p class="text-gray-500 text-xs">Manuscripts in various TWG production stages</p>
             </div>
 
-            <div class="overflow-x-auto border border-gray-100 rounded-xl">
+            <!-- Filter Controls Bar -->
+            <form method="GET" action="{{ route('twg.dashboard') }}" class="flex flex-col sm:flex-row items-center gap-3 mb-4">
+                <div class="relative w-full sm:max-w-xs">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-gray-400">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    </span>
+                    <input type="text" name="search" value="{{ request('search') }}" placeholder="Search by title or ID..." class="w-full bg-white border border-gray-200 text-gray-900 text-xs rounded-xl pl-9 pr-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 shadow-sm outline-none transition">
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <span class="text-gray-400">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+                    </span>
+                    <select name="production_stage" onchange="this.form.submit()" class="bg-white border border-gray-200 text-gray-700 text-xs rounded-xl px-3 py-2 pr-7 focus:ring-2 focus:ring-blue-500 focus:outline-none shadow-sm appearance-none min-w-[180px] cursor-pointer">
+                        <option value="">All Stages</option>
+                        @foreach(\App\Http\Controllers\Twg\TwgController::STAGES as $stageKey => $stageName)
+                            <option value="{{ $stageKey }}" @selected(request('production_stage') == $stageKey)>{{ $stageName }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            </form>
+
+            <!-- Data Table -->
+            <div class="max-h-[450px] overflow-y-auto overflow-x-auto relative border border-gray-100 rounded-xl">
                 <table class="w-full text-left border-collapse">
                     <thead>
-                        <tr class="border-b border-gray-100 text-[11px] font-bold text-gray-400 uppercase tracking-wider bg-white">
-                            <th class="pb-3 pt-3 px-3">Manuscript ID</th>
+                        <tr class="border-b border-gray-100 text-[11px] font-bold text-gray-400 uppercase tracking-wider bg-white sticky top-0 z-10 shadow-sm">
+                            <th class="pb-3 pt-3 px-3">Reference No.</th>
                             <th class="pb-3 pt-3 px-3">Title</th>
                             <th class="pb-3 pt-3 px-3">Author</th>
                             <th class="pb-3 pt-3 px-3">Current Stage</th>
@@ -81,11 +124,11 @@
                                 $isCompleted = $subStage === 'final_proof_generation';
                             @endphp
                             <tr class="hover:bg-gray-50/50 transition">
-                                <td class="py-4 px-3 font-mono text-xs text-blue-600 font-semibold">
+                                <td class="py-4 px-3 font-mono text-xs text-gray-500 font-medium">
                                     {{ $manuscript->reference_no }}
                                 </td>
-                                <td class="py-4 px-3 font-bold text-gray-900">
-                                    {{ $manuscript->title }}
+                                <td class="py-4 px-3">
+                                    <div class="font-bold text-gray-900 line-clamp-1">{{ $manuscript->title }}</div>
                                 </td>
                                 <td class="py-4 px-3 text-gray-600 text-xs">
                                     {{ $manuscript->user->first_name ?? '' }} {{ $manuscript->user->last_name ?? '' }}
