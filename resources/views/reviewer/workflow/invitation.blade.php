@@ -134,17 +134,41 @@
                         <div class="bg-white p-6 shadow sm:rounded-lg space-y-4 sticky top-6">
                             <h3 class="text-lg font-bold text-gray-900 border-b pb-3">Decision & Actions</h3>
                             
-                            <!-- Accept Button -->
-                            <button type="submit" name="decision" value="accept" class="w-full flex items-center justify-center space-x-2 py-3 px-4 border border-emerald-600 text-emerald-700 bg-white hover:bg-emerald-50 rounded-xl font-bold text-sm shadow-sm transition">
-                                <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            @php
+                                $isResponded = isset($pivotData) && $pivotData->status !== 'invited';
+                                $isAccepted = $isResponded && $pivotData->status === 'in_progress';
+                            @endphp
+
+                            <!-- 1. Accept Button -->
+                            <button @if($isResponded) disabled @else type="submit" name="decision" value="accept" @endif class="w-full flex items-center justify-center space-x-2 py-3 px-4 border border-emerald-600 {{ $isResponded ? 'bg-emerald-50 text-emerald-400 border-emerald-300 opacity-60 cursor-not-allowed' : 'text-emerald-700 bg-white hover:bg-emerald-50' }} rounded-xl font-bold text-sm shadow-sm transition">
+                                <svg class="w-5 h-5 {{ $isResponded ? 'text-emerald-400' : 'text-emerald-600' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                                 <span>Accept Review</span>
                             </button>
 
-                            <!-- Decline Button -->
-                            <button type="submit" name="decision" value="decline" class="w-full flex items-center justify-center space-x-2 py-3 px-4 bg-red-400 hover:bg-red-500 text-white rounded-xl font-bold text-sm shadow-sm transition">
+                            <!-- 2. Decline Button -->
+                            <button @if($isResponded) disabled @else type="submit" name="decision" value="decline" @endif class="w-full flex items-center justify-center space-x-2 py-3 px-4 {{ $isResponded ? 'bg-red-200 text-white opacity-60 cursor-not-allowed' : 'bg-red-400 hover:bg-red-500 text-white' }} rounded-xl font-bold text-sm shadow-sm transition">
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                                 <span>Decline Request</span>
                             </button>
+
+                            <!-- Response Status Banner -->
+                            @if($isResponded)
+                                @if($isAccepted)
+                                    <div class="bg-emerald-50 border border-emerald-200 p-4 rounded-xl space-y-2 text-center mt-4">
+                                        <span class="px-3 py-1 text-xs font-bold rounded-full bg-emerald-100 text-emerald-800 uppercase">
+                                            Invitation Accepted
+                                        </span>
+                                        <p class="text-xs text-emerald-700 mt-2">You have accepted this review invitation. Please proceed with your evaluation.</p>
+                                    </div>
+                                @else
+                                    <div class="bg-red-50 border border-red-200 p-4 rounded-xl space-y-2 text-center mt-4">
+                                        <span class="px-3 py-1 text-xs font-bold rounded-full bg-red-100 text-red-800 uppercase">
+                                            Invitation Declined
+                                        </span>
+                                        <p class="text-xs text-red-700 mt-2">You have declined this review invitation.</p>
+                                    </div>
+                                @endif
+                            @endif
                         </div>
                     </div>
 

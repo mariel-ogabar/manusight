@@ -9,7 +9,7 @@
 
     $stagesKeys = array_keys($stages);
 
-    $activeCurrentStage = $viewingStage ?? 'invitation';
+    $activeCurrentStage = $stage ?? $viewingStage ?? request()->route('stage') ?? 'invitation';
 
     $pivotData = DB::table('manuscript_reviewer')
         ->where('reviewer_id', auth()->id())
@@ -18,9 +18,14 @@
 
     $reviewStatus = $pivotData->status ?? 'invited';
 
-    $maxAllowedIndex = 0;
+    $maxAllowedIndex = 0; 
     if ($reviewStatus === 'in_progress' || $reviewStatus === 'review_submitted' || $reviewStatus === 'completed') {
         $maxAllowedIndex = 2;
+    }
+
+    $workflowActiveStep = 'invitation';
+    if ($reviewStatus === 'in_progress' || $reviewStatus === 'review_submitted' || $reviewStatus === 'completed') {
+        $workflowActiveStep = 'review';
     }
 @endphp
 
@@ -36,7 +41,7 @@
     </div>
     <div>
         <span class="px-3 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-800 uppercase">
-            Reviewer Portal Stage
+            Reviewer Portal Stage: {{ ucfirst($activeCurrentStage) }}
         </span>
     </div>
 </div>
@@ -48,17 +53,18 @@
             @php
                 $index = array_search($key, $stagesKeys);
                 $isPassedOrCurrent = $index <= $maxAllowedIndex;
-                $isCurrent = ($key === $activeCurrentStage);
+                $isTrueActiveStep = ($key === $workflowActiveStep);
             @endphp
 
             <!-- Step item -->
             <div class="flex flex-col items-center flex-shrink-0">
                 @if($isPassedOrCurrent)
                     <a href="{{ route('reviewer.manuscripts.show', [$manuscript, $key]) }}" class="flex flex-col items-center group">
-                        <div class="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm transition {{ $isCurrent ? 'bg-indigo-900 text-white ring-4 ring-indigo-100' : 'bg-emerald-600 text-white hover:bg-emerald-700' }}">
+                        <div class="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm transition 
+                            {{ $isTrueActiveStep ? 'bg-indigo-900 text-white ring-4 ring-indigo-100' : 'bg-emerald-600 text-white hover:bg-emerald-700' }}">
                             {{ $index + 1 }}
                         </div>
-                        <span class="text-xs mt-1 text-center font-semibold {{ $isCurrent ? 'text-indigo-900 font-bold' : 'text-gray-700' }}">{{ $label }}</span>
+                        <span class="text-xs mt-1 text-center font-semibold {{ $isTrueActiveStep ? 'text-indigo-900 font-bold' : 'text-gray-700' }}">{{ $label }}</span>
                     </a>
                 @else
                     <div class="flex flex-col items-center opacity-50 cursor-not-allowed">

@@ -23,6 +23,10 @@
             </div>
         @endif
 
+        @php
+            $isSubmitted = isset($review) && $review->is_submitted;
+        @endphp
+
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
             <!-- LEFT COLUMN: Files & Comments Form -->
@@ -69,14 +73,16 @@
                             <h3 class="text-lg font-bold text-gray-900">Reviewer Attachments</h3>
                             <p class="text-xs text-gray-500">Attach your review documents to assist the editor's final decision.</p>
                         </div>
-                        
-                        <div>
-                            <input type="file" id="autoUploadInput" multiple class="hidden" onchange="uploadReviewerFiles(this)">
-                            <button type="button" onclick="document.getElementById('autoUploadInput').click();" class="inline-flex items-center px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md cursor-pointer transition space-x-1.5">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-                                <span>Choose Files</span>
-                            </button>
-                        </div>
+
+                        @if(!$isSubmitted)
+                            <div>
+                                <input type="file" id="autoUploadInput" multiple class="hidden" onchange="uploadReviewerFiles(this)">
+                                <button type="button" onclick="document.getElementById('autoUploadInput').click();" class="inline-flex items-center px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md cursor-pointer transition space-x-1.5">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                                    <span>Choose Files</span>
+                                </button>
+                            </div>
+                        @endif
                     </div>
 
                     <!-- Listahan ng mga nai-upload na files (Same design as Review Files) -->
@@ -95,7 +101,6 @@
                                             </div>
                                         </div>
                                     </div>
-                                    <!-- Actions: May kasama nang Preview icon (Eye) at walang annotate button sa destination -->
                                     <div class="flex items-center space-x-4">
                                         <a href="{{ route('reviewer.attachment.preview', $att->id) }}" class="text-gray-400 hover:text-indigo-600 transition" title="Preview">
                                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
@@ -103,13 +108,15 @@
                                         <a href="{{ Storage::url($att->file_path) }}" target="_blank" class="text-gray-400 hover:text-gray-600 transition" title="Download File">
                                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                                         </a>
-                                        <form action="{{ route('reviewer.attachment.destroy', $att->id) }}" method="POST" onsubmit="return confirm('Delete this attachment?');">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="text-gray-400 hover:text-red-600 transition" title="Remove File">
-                                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                                            </button>
-                                        </form>
+                                        @if(!$isSubmitted)
+                                            <form action="{{ route('reviewer.attachment.destroy', $att->id) }}" method="POST" onsubmit="return confirm('Delete this attachment?');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="text-gray-400 hover:text-red-600 transition" title="Remove File">
+                                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                                </button>
+                                            </form>
+                                        @endif
                                     </div>
                                 </div>
                             @endforeach
@@ -124,13 +131,13 @@
                     <!-- Comments to Editor -->
                     <div class="bg-white p-6 shadow sm:rounded-lg space-y-3">
                         <label class="block text-sm font-bold text-gray-900">Comments to Editor (Confidential)</label>
-                        <textarea name="comments_to_editor" rows="4" class="w-full rounded-xl border-gray-300 text-sm" placeholder="Type confidential comments for the editor here...">{{ old('comments_to_editor', $review->comments_to_editor ?? '') }}</textarea>
+                        <textarea name="comments_to_editor" rows="4" {{ $isSubmitted ? 'disabled' : '' }} class="w-full rounded-xl border-gray-300 text-sm {{ $isSubmitted ? 'bg-gray-100 text-gray-500 cursor-not-allowed' : '' }}" placeholder="Type confidential comments for the editor here...">{{ old('comments_to_editor', $review->comments_to_editor ?? '') }}</textarea>
                     </div>
 
                     <!-- Comments to Author and Editor -->
                     <div class="bg-white p-6 shadow sm:rounded-lg space-y-3">
                         <label class="block text-sm font-bold text-gray-900">Comments to Author and Editor</label>
-                        <textarea name="comments_to_author_and_editor" rows="6" class="w-full rounded-xl border-gray-300 text-sm" placeholder="Type constructive feedback for the author here...">{{ old('comments_to_author_and_editor', $review->comments_to_author_and_editor ?? '') }}</textarea>
+                        <textarea name="comments_to_author_and_editor" rows="6" {{ $isSubmitted ? 'disabled' : '' }} class="w-full rounded-xl border-gray-300 text-sm {{ $isSubmitted ? 'bg-gray-100 text-gray-500 cursor-not-allowed' : '' }}" placeholder="Type constructive feedback for the author here...">{{ old('comments_to_author_and_editor', $review->comments_to_author_and_editor ?? '') }}</textarea>
                     </div>
 
             </div>
@@ -142,7 +149,7 @@
                     
                     <div>
                         <label class="block text-xs font-bold text-gray-700 uppercase mb-2">Final Decision *</label>
-                        <select name="recommendation" class="w-full rounded-xl border-gray-300 text-sm">
+                        <select name="recommendation" {{ $isSubmitted ? 'disabled' : '' }} class="w-full rounded-xl border-gray-300 text-sm {{ $isSubmitted ? 'bg-gray-100 text-gray-500 cursor-not-allowed' : '' }}">
                             <option value="">Select Recommendation</option>
                             <option value="accept" {{ (old('recommendation', $review->recommendation ?? '') === 'accept') ? 'selected' : '' }}>Accept</option>
                             <option value="minor_revision" {{ (old('recommendation', $review->recommendation ?? '') === 'minor_revision') ? 'selected' : '' }}>Minor Revision</option>
@@ -152,15 +159,30 @@
                     </div>
 
                     <div class="pt-4 border-t space-y-3">
-                        <!-- Save Draft (Comments lang) -->
-                        <button type="submit" name="action" value="draft" class="w-full py-2.5 px-4 bg-gray-200 hover:bg-gray-300 text-gray-800 rounded-xl font-bold text-sm transition">
+                        <!-- Save Draft Button -->
+                        <button type="submit" name="action" value="draft" 
+                            {{ $isSubmitted ? 'disabled' : '' }} 
+                            class="w-full py-2.5 px-4 rounded-xl font-bold text-sm transition {{ $isSubmitted ? 'bg-gray-100 text-gray-400 border border-gray-200 opacity-60 cursor-not-allowed' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 cursor-pointer' }}">
                             Save Draft
                         </button>
 
-                        <!-- Submit Review -->
-                        <button type="submit" name="action" value="submit" class="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-sm shadow-md transition" onclick="return confirm('Are you sure you want to submit your final review? This cannot be undone.')">
-                            Submit Review
+                        <!-- Submit Review Button -->
+                        <button type="submit" name="action" value="submit" 
+                            {{ $isSubmitted ? 'disabled' : '' }} 
+                            class="w-full py-2.5 px-4 rounded-xl font-bold text-sm shadow-md transition {{ $isSubmitted ? 'bg-indigo-100 text-indigo-400 border border-indigo-200 opacity-60 cursor-not-allowed shadow-none' : 'bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer' }}" 
+                            {{ $isSubmitted ? '' : "onclick=return confirm('Are you sure you want to submit your final review? This cannot be undone.')" }}>
+                            {{ $isSubmitted ? 'Review Submitted' : 'Submit Review' }}
                         </button>
+
+                        <!-- Review Completed Status Banner -->
+                        @if($isSubmitted)
+                            <div class="bg-emerald-50 border border-emerald-200 p-4 rounded-xl space-y-2 text-center mt-4">
+                                <span class="px-3 py-1 text-xs font-bold rounded-full bg-emerald-100 text-emerald-800 uppercase">
+                                    Review Submitted
+                                </span>
+                                <p class="text-xs text-emerald-700 mt-2">Your review has been successfully finalized and submitted to the editor.</p>
+                            </div>
+                        @endif
                     </div>
                 </div>
             </div>
