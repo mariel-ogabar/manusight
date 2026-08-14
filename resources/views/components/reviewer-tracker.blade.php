@@ -1,15 +1,13 @@
-@props(['manuscript', 'viewingStage' => null])
+@props(['manuscript', 'viewingStage' => null, 'stage' => null])
 
 @php
     $stages = [
         'invitation' => 'Invitation',
         'guidelines' => 'Guidelines',
-        'review' => 'Review',
+        'review'     => 'Review',
     ];
 
     $stagesKeys = array_keys($stages);
-
-    $activeCurrentStage = $stage ?? $viewingStage ?? request()->route('stage') ?? 'invitation';
 
     $pivotData = DB::table('manuscript_reviewer')
         ->where('reviewer_id', auth()->id())
@@ -17,15 +15,35 @@
         ->first();
 
     $reviewStatus = $pivotData->status ?? 'invited';
+    $urlStage = $stage ?? $viewingStage ?? request()->route('stage');
 
-    $maxAllowedIndex = 0; 
-    if ($reviewStatus === 'in_progress' || $reviewStatus === 'review_submitted' || $reviewStatus === 'completed') {
-        $maxAllowedIndex = 2;
+    if ($urlStage === 'review') {
+        session()->put('reached_review_' . $manuscript->id, true);
     }
 
-    $workflowActiveStep = 'invitation';
-    if ($reviewStatus === 'in_progress' || $reviewStatus === 'review_submitted' || $reviewStatus === 'completed') {
-        $workflowActiveStep = 'review';
+    $hasDraft = \App\Models\Review::where('manuscript_id', $manuscript->id)
+                                  ->where('reviewer_id', auth()->id())
+                                  ->exists();
+                                  
+    $hasReachedReview = session('reached_review_' . $manuscript->id, false) || $hasDraft;
+
+    $maxAllowedIndex = 0;
+    if (in_array($reviewStatus, ['review_submitted', 'completed'])) {
+        $maxAllowedIndex = 2;
+    } elseif ($reviewStatus === 'in_progress') {
+        if ($hasReachedReview) {
+            $maxAllowedIndex = 2; 
+        } else {
+            $maxAllowedIndex = 1;
+        }
+    }
+
+    if (in_array($reviewStatus, ['review_submitted', 'completed']) || ($reviewStatus === 'in_progress' && $hasReachedReview)) {
+        $activeCurrentStage = 'review';
+    } elseif ($reviewStatus === 'in_progress' && !$hasReachedReview) {
+        $activeCurrentStage = 'guidelines';
+    } else {
+        $activeCurrentStage = 'invitation';
     }
 @endphp
 
@@ -53,7 +71,9 @@
             @php
                 $index = array_search($key, $stagesKeys);
                 $isPassedOrCurrent = $index <= $maxAllowedIndex;
-                $isTrueActiveStep = ($key === $workflowActiveStep);
+                
+                // Gagamitin natin ang activeCurrentStage para sa permanenteng asul na highlight
+                $isTrueActiveStep = ($key === $activeCurrentStage);
             @endphp
 
             <!-- Step item -->

@@ -90,11 +90,18 @@ class ReviewerController extends Controller
         $reviewStatus = $pivotData->status ?? 'invited';
 
         if (!$stage) {
-            if ($reviewStatus === 'in_progress') {
-                $stage = 'review'; 
+            $hasReachedReview = session('reached_review_' . $manuscript->id, false) || 
+                                Review::where('manuscript_id', $manuscript->id)->where('reviewer_id', $user->id)->exists();
+
+            if (in_array($reviewStatus, ['review_submitted', 'completed']) || ($reviewStatus === 'in_progress' && $hasReachedReview)) {
+                $targetStage = 'review'; 
+            } elseif ($reviewStatus === 'in_progress') {
+                $targetStage = 'guidelines';
             } else {
-                $stage = 'invitation';
+                $targetStage = 'invitation';
             }
+            
+            return redirect()->route('reviewer.manuscripts.show', ['manuscript' => $manuscript->id, 'stage' => $targetStage]);
         }
 
         $manuscript->load([
