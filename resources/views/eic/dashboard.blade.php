@@ -180,9 +180,15 @@
                                             $statusColor = 'bg-orange-50 text-orange-600';
                                             $targetStage = $dbStage;
                                         } elseif ($dbStage === 'peer_review') {
-                                            $statusText = 'Assign Editor';
-                                            $statusColor = 'bg-purple-50 text-purple-600';
-                                            $targetStage = 'editor_assignment';
+                                            if ($manuscript->assigned_editor_id) {
+                                                $statusText = 'Final Decision';
+                                                $statusColor = 'bg-indigo-50 text-indigo-600';
+                                                $targetStage = 'final_editorial_decision';
+                                            } else {
+                                                $statusText = 'Assign Editor';
+                                                $statusColor = 'bg-purple-50 text-purple-600';
+                                                $targetStage = 'editor_assignment';
+                                            }
                                         } else {
                                             $statusText = 'In Progress';
                                             $statusColor = 'bg-gray-100 text-gray-600';

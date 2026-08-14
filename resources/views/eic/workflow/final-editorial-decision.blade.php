@@ -21,7 +21,7 @@
         <div class="space-y-6">
 
             <!-- ================= EIC TRACKER COMPONENT ================= -->
-            <x-eic-tracker :manuscript="$manuscript" :viewingStage="$stage ?? null" />
+            <x-eic-tracker :manuscript="$manuscript" :stage="$stage" />
             <!-- ================= END TRACKER ================= -->
 
             <!-- Success Message Alert -->
