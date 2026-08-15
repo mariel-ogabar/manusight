@@ -90,7 +90,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         // Staff Management Routes
         Route::get('/staff', [StaffInvitationController::class, 'index'])->name('staff.index');
         Route::get('/staff/create', [StaffInvitationController::class, 'create'])->name('staff.create');
-        Route::post('/invite-staff', [StaffInvitationController::class, 'store'])->name('eic.invite');
+        Route::post('/invite-staff', [StaffInvitationController::class, 'store'])->name('invite');
         Route::delete('/staff/{user}', [StaffInvitationController::class, 'destroy'])->name('staff.destroy');
 
         // EDITORIAL WORKFLOW

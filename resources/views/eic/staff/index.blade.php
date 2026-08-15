@@ -17,7 +17,7 @@
             <!-- Header Action: Button to go to the Invite Form -->
             <div class="flex justify-between items-center">
                 <h3 class="text-lg font-medium text-gray-900">Existing Staff Members</h3>
-                <a href="{{ route('staff.create') }}" class="inline-flex items-center px-4 py-2 bg-indigo-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-indigo-500">
+                <a href="{{ route('eic.staff.create') }}" class="inline-flex items-center px-4 py-2 bg-indigo-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-indigo-500">
                     Invite New Staff
                 </a>
             </div>
@@ -48,7 +48,7 @@
                                         @endif
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                        <form action="{{ route('staff.destroy', $staff->id) }}" method="POST" onsubmit="return confirm('Are you sure you want to remove this invite?');">
+                                        <form action="{{ route('eic.staff.destroy', $staff->id) }}" method="POST" onsubmit="return confirm('Are you sure you want to remove this invite?');">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="text-red-600 hover:text-red-900 font-semibold text-xs uppercase">
