@@ -59,7 +59,7 @@ class StaffInvitationController extends Controller
 
         Mail::to($user->email)->send(new StaffInvitationMail($user, $token));
 
-        return redirect()->route('staff.index')->with('success', 'Staff member invited and email sent successfully!');
+        return redirect()->route('eic.staff.index')->with('success', 'Staff member invited and email sent successfully!');
     }
 
     public function create()
@@ -72,7 +72,7 @@ class StaffInvitationController extends Controller
     {
         $user->delete();
 
-        return redirect()->route('staff.index')->with('success', 'Staff member invitation removed successfully.');
+        return redirect()->route('eic.staff.index')->with('success', 'Staff member invitation removed successfully.');
     }
 
     public function showSetupForm(Request $request)
