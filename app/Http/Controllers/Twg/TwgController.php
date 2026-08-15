@@ -104,13 +104,13 @@ class TwgController extends Controller
             $manuscript->journal &&
             $manuscript->journal->twg_coordinator_id === $user->id;
 
-        if (!$isCoordinatorForJournal && !$user->hasRole('admin')) {
+        if (!$isCoordinatorForJournal && !$user->hasRole('eic')) {
             abort(
                 403,
                 'Unauthorized access to this manuscript workflow.'
             );
         }
-
+        
         $manuscript->load([
             'journal',
             'user',

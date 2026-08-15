@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Models\User;
-use App\Models\Role;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Mail;
@@ -11,21 +10,29 @@ use App\Mail\StaffInvitationMail;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
+use Spatie\Permission\Models\Role;
 
 class StaffInvitationController extends Controller
 {
+    private const STAFF_ROLES = [
+        'eic',
+        'editor',
+        'reviewer',
+        'publication_director',
+        'twg_coordinator',
+        'twg_copyeditor',
+        'twg_typesetter',
+    ];
+
     public function index()
     {
-        $roles = Role::whereIn('role_name', ['EIC', 'Editor', 'Reviewer', 'TWG'])->get();
-        
-        $staffMembers = User::with('role')
-            ->whereHas('role', function ($query) {
-                $query->whereIn('role_name', ['EIC', 'Editor', 'Reviewer', 'TWG']);
-            })
-            ->get();
+        $roles = Role::whereIn('name', self::STAFF_ROLES)->get();
 
-        return view('eic.staff.index', compact('roles', 'staffMembers')); 
+        $staffMembers = User::role(self::STAFF_ROLES)->get();
+
+        return view('eic.staff.index', compact('roles', 'staffMembers'));
     }
 
     public function store(Request $request)
@@ -35,7 +42,7 @@ class StaffInvitationController extends Controller
             'middle_initial' => 'nullable|string|max:5',
             'last_name' => 'required|string|max:100',
             'email' => 'required|email|unique:users,email',
-            'role_id' => 'required|exists:roles,id',
+            'role' => ['required', 'string', Rule::in(self::STAFF_ROLES)],
         ]);
 
         $user = User::create([
@@ -43,9 +50,10 @@ class StaffInvitationController extends Controller
             'middle_initial' => $request->middle_initial,
             'last_name' => $request->last_name,
             'email' => $request->email,
-            'role_id' => $request->role_id,
-            'password' => null, 
+            'password' => null,
         ]);
+
+        $user->assignRole($request->role);
 
         $token = Password::getRepository()->create($user);
 
@@ -56,7 +64,7 @@ class StaffInvitationController extends Controller
 
     public function create()
     {
-        $roles = Role::whereIn('role_name', ['Editor', 'Reviewer', 'TWG'])->get();
+        $roles = Role::whereIn('name', ['editor', 'reviewer', 'publication_director', 'twg_coordinator', 'twg_copyeditor', 'twg_typesetter'])->get();
         return view('eic.staff.create', compact('roles'));
     }
 

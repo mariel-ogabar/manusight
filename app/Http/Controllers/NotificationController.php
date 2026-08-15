@@ -47,14 +47,10 @@ class NotificationController extends Controller
                 $dbStage = is_object($manuscript->stage) ? ($manuscript->stage->value ?? 'initial_assessment') : ($manuscript->stage ?? 'initial_assessment');
 
                 // Pagsusuri sa mga Roles
-                $isEic = method_exists($user, 'hasRole') && $user->hasRole('eic') 
-                         || (isset($user->role) && (is_string($user->role) ? $user->role === 'eic' : ($user->role->role_name ?? '') === 'eic'))
-                         || (isset($user->role_id) && $user->role_id == 1);
-
-                $isReviewer = method_exists($user, 'hasRole') && $user->hasRole('reviewer');
-                $isEditor = method_exists($user, 'hasRole') && $user->hasRole('editor');
-                $isTwg = method_exists($user, 'hasRole') && $user->hasRole('twg');
-
+                    $isEic = $user->hasRole('eic');
+                    $isReviewer = $user->hasRole('reviewer');
+                    $isEditor = $user->hasRole('editor');
+                    $isTwg = $user->hasAnyRole(['twg_coordinator', 'twg_copyeditor', 'twg_typesetter']);
                 // A. Redirection para sa EIC
                 if ($isEic) {
                     $latestEicFeedback = $manuscript->feedbacks->where('role_type', 'eic')->sortByDesc('created_at')->first();

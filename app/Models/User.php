@@ -66,14 +66,14 @@ class User extends Authenticatable
         return $this->belongsTo(User::class);
     }
 
-    public function role(): BelongsTo
+    public function legacyRole(): BelongsTo
     {
         return $this->belongsTo(Role::class, 'role_id');
     }
 
     public function legacyHasRole(string $roleName): bool
-    {
-        return $this->role && $this->role->role_name === $roleName;
+    {   
+        return $this->legacyRole && $this->legacyRole->role_name === $roleName;
     }
 
     public function getDashboardRoute(): string

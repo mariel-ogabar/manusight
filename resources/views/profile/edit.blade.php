@@ -50,7 +50,7 @@
                             @if($isEic)
                                 Editor-in-Chief · {{ $user->email }}
                             @else
-                                {{ $user->role->role_name ?? 'Author' }} - {{ $user->email }}
+                                {{ $user->getRoleNames()->first() ?? 'Author' }} - {{ $user->email }}
                             @endif
                         </p>
                     </div>

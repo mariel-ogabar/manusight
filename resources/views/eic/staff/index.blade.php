@@ -39,7 +39,7 @@
                                 <tr>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ $staff->first_name }} {{ $staff->last_name }}</td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{{ $staff->email }}</td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{{ $staff->role->role_name ?? 'None' }}</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{{ $staff->getRoleNames()->first() ?? 'None' }}</td>
                                     <td class="px-6 py-4 whitespace-nowrap">
                                         @if($staff->password)
                                             <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">Active</span>

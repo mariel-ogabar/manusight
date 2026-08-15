@@ -51,7 +51,7 @@ class EditorController extends Controller
     {
         /** @var User $user */
         $user = Auth::user();
-        if ($manuscript->assigned_editor_id !== $user->id && !$user->hasRole('admin')) {
+        if ($manuscript->assigned_editor_id !== $user->id && !$user->hasRole('eic')) {
             abort(403, 'Unauthorized access to this manuscript workflow.');
         }
 

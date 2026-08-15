@@ -36,7 +36,7 @@
         </div>
 
         @php
-            $roleName = strtolower(trim(Auth::user()->role->role_name ?? ''));
+            $roleName = strtolower(trim(Auth::user()->getRoleNames()->first() ?? ''));
         @endphp
 
         @if ($roleName === 'author')

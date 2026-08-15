@@ -34,10 +34,9 @@
 
                     <div>
                         <label class="block font-medium text-sm text-gray-700">Role</label>
-                        <select name="role_id" required class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                            <option value="">Select Role</option>
+                        <select name="role" required class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                             @foreach($roles as $role)
-                                <option value="{{ $role->id }}">{{ $role->role_name }}</option>
+                                <option value="{{ $role->name }}">{{ $role->name }}</option>
                             @endforeach
                         </select>
                     </div>

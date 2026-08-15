@@ -68,7 +68,7 @@
                                 @elseif($user && $user->hasRole('reviewer'))
                                     Reviewer
                                 @else
-                                    {{ $user->role->role_name ?? 'Author' }}
+                                    {{ $user->getRoleNames()->first() ?? 'Author' }}
                                 @endif
                             </p>
                         </div>
