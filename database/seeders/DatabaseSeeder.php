@@ -13,11 +13,9 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
-
         $this->call([
             RoleSeeder::class,
-            AdminUserSeeder::class,
+            // AdminUserSeeder::class, — update in Phase 3, don't run yet
         ]);
     }
 }
