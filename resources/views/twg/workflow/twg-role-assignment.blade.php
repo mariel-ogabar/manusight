@@ -61,42 +61,95 @@
 
                             @csrf
 
-                            @foreach([
-                                'assigned_copyeditor_id' => 'Copyeditor',
-                                'assigned_typesetter_id' => 'Typesetter',
-                                'assigned_proofreader_id' => 'Proofreader'
-                            ] as $key => $label)
+                            <p class="text-xs text-gray-500 -mt-1">
+                                Pick one Copyeditor and one Typesetter below. A member can be
+                                selected for both roles.
+                            </p>
 
-                                <div class="p-4 bg-gray-50 rounded-xl border border-gray-200">
+                            <div class="overflow-x-auto border border-gray-200 rounded-xl">
 
-                                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-2">
-                                        {{ $label }}
-                                    </label>
+                                <table class="min-w-full text-sm">
 
-                                    <select
-                                        name="{{ $key }}"
-                                        required
-                                        class="w-full border-gray-300 rounded-xl shadow-sm text-sm
-                                               focus:ring-indigo-500 focus:border-indigo-500">
+                                    <thead class="bg-gray-50">
+                                        <tr>
+                                            <th class="text-left px-4 py-3 text-xs font-bold text-gray-700 uppercase tracking-wide">
+                                                TWG Member
+                                            </th>
+                                            <th class="text-center px-4 py-3 text-xs font-bold text-gray-700 uppercase tracking-wide">
+                                                Workload
+                                            </th>
+                                            <th class="text-center px-4 py-3 text-xs font-bold text-indigo-900 uppercase tracking-wide">
+                                                Copyeditor
+                                            </th>
+                                            <th class="text-center px-4 py-3 text-xs font-bold text-indigo-900 uppercase tracking-wide">
+                                                Typesetter
+                                            </th>
+                                        </tr>
+                                    </thead>
 
-                                        <option value="">
-                                            Select {{ $label }}
-                                        </option>
+                                    <tbody class="divide-y divide-gray-100">
 
-                                        @foreach($twgMembers as $member)
+                                        @forelse($twgMembers as $member)
 
-                                            <option value="{{ $member->id }}">
-                                                {{ $member->first_name }}
-                                                {{ $member->last_name }}
-                                            </option>
+                                            <tr class="hover:bg-gray-50">
 
-                                        @endforeach
+                                                <td class="px-4 py-3">
+                                                    <p class="font-semibold text-gray-900">
+                                                        {{ $member->first_name }} {{ $member->last_name }}
+                                                    </p>
+                                                    <p class="text-xs text-gray-500">
+                                                        {{ $member->email }}
+                                                    </p>
+                                                </td>
 
-                                    </select>
+                                                <td class="px-4 py-3 text-center">
+                                                    <span @class([
+                                                        'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold',
+                                                        'bg-red-100 text-red-700' => $member->active_workload >= 3,
+                                                        'bg-yellow-100 text-yellow-700' => $member->active_workload === 1 || $member->active_workload === 2,
+                                                        'bg-green-100 text-green-700' => $member->active_workload === 0,
+                                                    ])>
+                                                        {{ $member->active_workload }} active
+                                                    </span>
+                                                </td>
 
-                                </div>
+                                                <td class="px-4 py-3 text-center">
+                                                    <input
+                                                        type="radio"
+                                                        name="assigned_copyeditor_id"
+                                                        value="{{ $member->id }}"
+                                                        required
+                                                        class="h-4 w-4 text-indigo-900 border-gray-300 focus:ring-indigo-500"
+                                                    >
+                                                </td>
 
-                            @endforeach
+                                                <td class="px-4 py-3 text-center">
+                                                    <input
+                                                        type="radio"
+                                                        name="assigned_typesetter_id"
+                                                        value="{{ $member->id }}"
+                                                        required
+                                                        class="h-4 w-4 text-indigo-900 border-gray-300 focus:ring-indigo-500"
+                                                    >
+                                                </td>
+
+                                            </tr>
+
+                                        @empty
+
+                                            <tr>
+                                                <td colspan="4" class="px-4 py-6 text-center text-sm text-gray-500">
+                                                    No TWG members found.
+                                                </td>
+                                            </tr>
+
+                                        @endforelse
+
+                                    </tbody>
+
+                                </table>
+
+                            </div>
 
                             <div class="flex justify-end pt-3 border-t">
 
@@ -196,7 +249,6 @@
                             <ul class="space-y-1">
                                 <li>• Copyeditor</li>
                                 <li>• Typesetter</li>
-                                <li>• Proofreader</li>
                             </ul>
 
                         </div>
