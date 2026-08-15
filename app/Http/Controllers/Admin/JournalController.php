@@ -39,7 +39,7 @@ class JournalController extends Controller
         // 3. Create the Journal
         Journal::create($validated);
 
-        return redirect()->route('journals.index')->with('success', 'Journal configured successfully!');
+        return redirect()->route('eic.journals.index')->with('success', 'Journal configured successfully!');
     }
 
     public function create()
@@ -101,6 +101,6 @@ class JournalController extends Controller
         }
 
         $journal->update($validated);
-        return redirect()->route('journals.index')->with('success', 'Journal updated successfully!');
+        return redirect()->route('eic.journals.index')->with('success', 'Journal updated successfully!');
     }
 }

@@ -47,7 +47,7 @@
             </div>
 
             <div class="mt-8">
-                <a href="{{ route('journals.index') }}"
+                <a href="{{ route('eic.journals.index') }}"
                    class="bg-gray-500 text-white px-4 py-2 rounded">
                     Back
                 </a>

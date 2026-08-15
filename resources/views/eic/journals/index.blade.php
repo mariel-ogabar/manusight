@@ -15,7 +15,7 @@
             @endif
 
             <div class="mb-6">
-                <a href="{{ route('journals.create') }}" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded">
+                <a href="{{ route('eic.journals.create') }}" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded">
                     {{ __('Create New Journal') }}
                 </a>
             </div>
@@ -51,8 +51,8 @@
                                     {{ $journal->twgCoordinator->last_name ?? '' }}
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                                    <a href="{{ route('journals.show', $journal) }}" class="text-blue-600 hover:text-blue-900 mr-3">View</a>
-                                    <a href="{{ route('journals.edit', $journal) }}" class="text-indigo-600 hover:text-indigo-900">Edit</a>
+                                    <a href="{{ route('eic.journals.show', $journal) }}" class="text-blue-600 hover:text-blue-900 mr-3">View</a>
+                                    <a href="{{ route('eic.journals.edit', $journal) }}" class="text-indigo-600 hover:text-indigo-900">Edit</a>
                                 </td>
                             </tr>
                         @empty

@@ -7,7 +7,7 @@
         <div class="max-w-6xl mx-auto bg-white p-8 rounded shadow">
             <h2 class="text-2xl font-bold mb-6">Edit Journal</h2>
             
-            <form action="{{ route('journals.update', $journal) }}" method="POST" enctype="multipart/form-data" class="grid grid-cols-3 gap-8">
+            <form action="{{ route('eic.journals.update', $journal) }}" method="POST" enctype="multipart/form-data" class="grid grid-cols-3 gap-8">
                 @csrf @method('PUT')
                 
                 <div class="col-span-2 space-y-4">
@@ -116,7 +116,7 @@
                 </div>
 
                 <div class="col-span-3 flex justify-end gap-4 mt-6">
-                    <a href="{{ route('journals.index') }}" class="bg-gray-300 px-6 py-2 rounded">Cancel</a>
+                    <a href="{{ route('eic.journals.index') }}" class="bg-gray-300 px-6 py-2 rounded">Cancel</a>
                     <button type="submit" class="bg-blue-600 text-white px-8 py-2 rounded">Update Journal</button>
                 </div>
             </form>
