@@ -10,7 +10,6 @@ class Role extends Model
     protected $fillable = ['role_name'];
     protected $table = 'legacy_roles';
 
-
     /**
      * A role can have many users.
      */

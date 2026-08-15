@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Spatie\Permission\Traits\HasRoles;
+
 
 /**
  * @property \Illuminate\Notifications\DatabaseNotificationCollection|array<\Illuminate\Notifications\DatabaseNotification> $notifications
@@ -20,7 +22,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 class User extends Authenticatable
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasFactory, Notifiable, HasDatabaseNotifications;
+    use HasFactory, Notifiable, HasDatabaseNotifications, HasRoles;
 
     /**
      * The attributes that are mass assignable.
@@ -69,22 +71,24 @@ class User extends Authenticatable
         return $this->belongsTo(Role::class, 'role_id');
     }
 
-    public function hasRole(string $roleName): bool
+    public function legacyHasRole(string $roleName): bool
     {
         return $this->role && $this->role->role_name === $roleName;
     }
 
     public function getDashboardRoute(): string
     {
-        return match ($this->role->role_name) {
-            'eic'      => 'eic.dashboard',
-            'editor'   => 'editor.dashboard',
-            'reviewer' => 'reviewer.dashboard',
-            'twg'      => 'twg.dashboard',
-            default    => 'author.dashboard',
-        };
+         return match ($this->getRoleNames()->first()) {
+             'eic'                  => 'eic.dashboard',
+             'editor'               => 'editor.dashboard',
+             'reviewer'             => 'reviewer.dashboard',
+             'twg_coordinator',
+             'twg_copyeditor',
+             'twg_typesetter'       => 'twg.dashboard',
+             'publication_director' => 'publication-director.dashboard', // pending, see Phase 8
+             default                => 'author.dashboard',
+         };
     }
-
     public function authorProfile(): HasOne
     {
         return $this->hasOne(AuthorProfile::class);
