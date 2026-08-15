@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use App\Models\Role;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -38,18 +37,16 @@ class RegisteredUserController extends Controller
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ]);
 
-        // Get the 'author' role ID
-        $authorRole = Role::where('role_name', 'author')->firstOrFail();
-
         $user = User::create([
             'first_name' => $request->first_name,
             'last_name' => $request->last_name,
             'middle_initial' => $request->middle_initial,
             'email' => $request->email,
             'password' => Hash::make($request->password),
-            'role_id' => $authorRole->id,
             'is_password_reset_required' => false,
         ]);
+
+        $user->assignRole('author');
 
         $user->authorProfile()->create([
             'contact_no' => null,

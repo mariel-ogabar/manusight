@@ -35,7 +35,6 @@ class User extends Authenticatable
         'middle_initial',
         'email',
         'password',
-        'role_id',
     ];
 
     /**
@@ -64,16 +63,6 @@ class User extends Authenticatable
     public function user()
     {
         return $this->belongsTo(User::class);
-    }
-
-    public function legacyRole(): BelongsTo
-    {
-        return $this->belongsTo(Role::class, 'role_id');
-    }
-
-    public function legacyHasRole(string $roleName): bool
-    {   
-        return $this->legacyRole && $this->legacyRole->role_name === $roleName;
     }
 
     public function getDashboardRoute(): string
