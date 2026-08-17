@@ -56,14 +56,19 @@ class DemoUsersSeeder extends Seeder
         $twgCoordinator = $this->makeUser('Trisha', 'Manalo', 'twgcoordinator@manusight.test');
         $twgCoordinator->syncRoles(['twg_coordinator']);
 
+        // Both accounts below hold the same 'twg_member' role - which one
+        // acts as copyeditor vs typesetter on a given manuscript is decided
+        // per-manuscript via assigned_copyeditor_id / assigned_typesetter_id
+        // (see WorkflowDemoSeeder), not by a separate Spatie role.
         $twgCopyeditor = $this->makeUser('Carlo', 'Ramos', 'twgcopyeditor@manusight.test');
-        $twgCopyeditor->syncRoles(['twg_copyeditor']);
+        $twgCopyeditor->syncRoles(['twg_member']);
 
         $twgTypesetter = $this->makeUser('Tina', 'Bautista', 'twgtypesetter@manusight.test');
-        $twgTypesetter->syncRoles(['twg_typesetter']);
+        $twgTypesetter->syncRoles(['twg_member']);
 
-        $publicationDirector = $this->makeUser('Paolo', 'Aquino', 'pubdirector@manusight.test');
-        $publicationDirector->syncRoles(['publication_director']);
+        // No 'publication_director' demo account - that role has no working
+        // dashboard route yet (see RoleSeeder), so a seeded login for it
+        // would just dead-end after signing in.
     }
 
     /**

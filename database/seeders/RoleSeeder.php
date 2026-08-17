@@ -13,15 +13,23 @@ class RoleSeeder extends Seeder
      */
     public function run(): void
     {
+        // NOTE: 'publication_director' was removed - User::getDashboardRoute()
+        // points it at 'publication-director.dashboard', which has no matching
+        // route/view in routes/web.php, so anyone assigned that role would hit
+        // a RouteNotFoundException on login.
+        //
+        // NOTE: 'twg_copyeditor' and 'twg_typesetter' were merged into a single
+        // 'twg_member' role - the app never actually branched behavior on
+        // those two role names (same TwgController dashboard/routes for both);
+        // the copyeditor/typesetter distinction is handled per-manuscript via
+        // the assigned_copyeditor_id / assigned_typesetter_id columns instead.
         $roles = [
             'eic',
             'author',
             'reviewer',
             'editor',
-            'publication_director',
             'twg_coordinator',
-            'twg_copyeditor',
-            'twg_typesetter',
+            'twg_member',
         ];
 
         foreach ($roles as $role) {
