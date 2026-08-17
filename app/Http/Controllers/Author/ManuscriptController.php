@@ -142,9 +142,7 @@ class ManuscriptController extends Controller
 
             // Notify the EIC of the new submission
             if ($manuscript) {
-                $eics = User::whereHas('role', function ($query) {
-                    $query->where('role_name', 'eic');
-                })->get();
+                $eics = User::role('eic')->get();
 
                 foreach ($eics as $eic) {
                     $eic->notify(new ManuscriptNotification(
@@ -254,9 +252,19 @@ class ManuscriptController extends Controller
             'stage' => 'initial_assessment' 
         ]);
 
-        $eics = User::whereHas('role', function ($query) {
-            $query->where('role_name', 'eic');
-        })->get();
+        if ($request->filled('author_message')) {
+            \App\Models\EditorialFeedback::create([
+                'manuscript_id' => $manuscript->id,
+                'user_id' => Auth::id(),
+                'role_type' => 'author',
+                'stage' => 'revision',
+                'remarks' => $request->author_message,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+        
+        $eics = User::role('eic')->get();
 
         foreach ($eics as $eic) {
             $eic->notify(new ManuscriptNotification(

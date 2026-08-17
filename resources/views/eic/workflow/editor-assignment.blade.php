@@ -27,9 +27,7 @@
                 </div>
 
                 @php
-                    $editors = App\Models\User::whereHas('role', function ($query) {
-                        $query->where('role_name', 'editor');
-                    })->get();
+                    $editors = App\Models\User::role('editor')->get();
 
                     $stagesOrder = [
                         'initial_assessment' => 1,

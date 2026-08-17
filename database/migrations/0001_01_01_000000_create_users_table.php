@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('roles', function (Blueprint $table) {
+        Schema::create('legacy_roles', function (Blueprint $table) {
             $table->id();
             $table->string('role_name', 50)->unique();
             $table->timestamps();
@@ -19,7 +19,7 @@ return new class extends Migration
 
         Schema::create('users', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('role_id')->constrained('roles');
+            $table->foreignId('role_id')->constrained('legacy_roles');
             $table->string('first_name', 100);
             $table->string('last_name', 100);
             $table->string('email')->unique();

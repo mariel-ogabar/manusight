@@ -90,19 +90,33 @@
 
                         <div class="space-y-3">
                             @forelse($manuscript->reviews as $review)
-                                <div class="p-4 bg-gray-50 rounded-xl border border-gray-200 space-y-2">
-                                    <div class="flex justify-between items-center font-bold text-sm text-gray-800 border-b pb-2">
+                                <div class="p-4 bg-white rounded-xl border border-gray-200 space-y-3 shadow-sm">
+                                    <div class="flex justify-between items-center font-bold text-sm text-gray-800 border-b border-gray-100 pb-2">
                                         <span>{{ $review->reviewer->name ?? (($review->reviewer->first_name ?? '') . ' ' . ($review->reviewer->last_name ?? '')) }}</span>
                                         <span class="px-2.5 py-1 text-xs rounded-md bg-indigo-100 text-indigo-700 uppercase">
-                                            {{ str_replace('_', ' ', $review->recommendation) }}
+                                            {{ str_replace('_', ' ', $review->recommendation ?? 'Pending') }}
                                         </span>
                                     </div>
-                                    <div class="text-xs text-gray-700 space-y-1">
-                                        <p><strong>Comments to Author/Editor:</strong> {{ $review->comments_to_author_and_editor ?? 'None' }}</p>
+                                    
+                                    <div class="text-xs text-gray-700 space-y-2">
+                                        <!-- Comments to Editor (Confidential) -->
+                                        <div class="bg-amber-50 p-3 rounded-lg border border-amber-100">
+                                            <p class="font-bold text-amber-900 mb-1 flex items-center">
+                                                <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                                                Confidential Comments to Editor
+                                            </p>
+                                            <p class="text-gray-800">{{ $review->comments_to_editor ?: 'No confidential comments provided.' }}</p>
+                                        </div>
+
+                                        <!-- Comments to Author & Editor -->
+                                        <div class="bg-gray-50 p-3 rounded-lg border border-gray-100">
+                                            <p class="font-bold text-gray-900 mb-1">Comments to Author</p>
+                                            <p class="text-gray-800">{{ $review->comments_to_author_and_editor ?: 'No comments provided for the author.' }}</p>
+                                        </div>
                                     </div>
                                 </div>
                             @empty
-                                <div class="p-6 text-center text-sm text-gray-500 bg-gray-50 rounded-lg border border-dashed">
+                                <div class="p-6 text-center text-sm text-gray-500 bg-gray-50 rounded-lg border border-dashed border-gray-300">
                                     No reviewer reports found.
                                 </div>
                             @endforelse
@@ -194,33 +208,91 @@
             </div>
         </div>
 
-        <!-- ================= REVISION MODAL (MINOR / MAJOR) ================= -->
+        <!-- ================= REVISION MODAL (WITH DYNAMIC FILE UPLOAD QUEUE) ================= -->
         <div x-show="openRevisionModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 flex items-center justify-center p-4">
-            <div @click.away="openRevisionModal = false" class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
-                <div class="flex justify-between items-center border-b pb-3">
-                    <h3 class="text-lg font-bold text-gray-900" x-text="revisionType === 'minor_revision' ? 'Request Minor Revision' : 'Request Major Revision'"></h3>
+            <div @click.away="openRevisionModal = false" x-data="eicRevisionUpload()" class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-6 relative">
+                
+                <div class="flex justify-between items-center border-b pb-4">
+                    <h3 class="text-xl font-bold text-gray-900" x-text="revisionType === 'minor_revision' ? 'Request Minor Revision' : 'Request Major Revision'"></h3>
                     <button @click="openRevisionModal = false" class="text-gray-400 hover:text-gray-600">✕</button>
                 </div>
 
-                <form action="{{ route('eic.manuscripts.final-decision', $manuscript) }}" method="POST" class="space-y-4">
+                <form action="{{ route('eic.manuscripts.final-decision', $manuscript) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
                     @csrf
                     <input type="hidden" name="decision" x-model="revisionType">
 
                     <div>
-                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Revision Deadline *</label>
-                        <input type="date" name="deadline" required class="w-full border-gray-300 rounded-xl shadow-sm text-sm">
+                        <label class="block text-sm font-bold text-gray-900 mb-1">Notes to Author*</label>
+                        <textarea name="remarks" rows="4" required class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500" placeholder="Provide revision instructions for the author..."></textarea>
+                    </div>
+
+                    <!-- File Selection Row -->
+                    <div class="p-4 bg-gray-50 rounded-xl border border-gray-200 flex items-end gap-4">
+                        <div class="flex-1">
+                            <label class="block text-xs font-semibold text-gray-700 uppercase mb-1">Attach Files (Optional)</label>
+                            <div class="flex space-x-2">
+                                <input type="file" x-ref="fileInput" class="w-full text-sm text-gray-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-gray-200 file:text-gray-700 hover:file:bg-gray-300 cursor-pointer">
+                                <button type="button" @click="addFile()" class="px-4 py-2 bg-gray-800 text-white rounded-xl text-xs font-bold hover:bg-gray-700 transition">
+                                    Add
+                                </button>
+                            </div>
+                            <p class="text-[10px] text-gray-500 mt-1.5">Upload annotated manuscripts or combined feedback documents.</p>
+                        </div>
+                    </div>
+
+                    <!-- Table List -->
+                    <div class="overflow-x-auto border border-gray-200 rounded-xl">
+                        <table class="min-w-full divide-y divide-gray-200 text-sm">
+                            <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
+                                <tr>
+                                    <th class="px-4 py-3 text-left">#</th>
+                                    <th class="px-4 py-3 text-left">File Name</th>
+                                    <th class="px-4 py-3 text-left">File Format</th>
+                                    <th class="px-4 py-3 text-center">Action(s)</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-200 bg-white">
+                                <template x-for="(item, index) in filesList" :key="index">
+                                    <tr>
+                                        <td class="px-4 py-3 text-gray-500" x-text="index + 1"></td>
+                                        <td class="px-4 py-3 font-medium text-gray-900" x-text="item.file.name"></td>
+                                        <td class="px-4 py-3 text-gray-500 uppercase text-xs" x-text="item.extension"></td>
+                                        <td class="px-4 py-3 text-center">
+                                            <button type="button" @click="removeFile(index)" class="text-red-500 hover:text-red-700" title="Delete">
+                                                <svg class="w-5 h-5 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                </template>
+                                <template x-if="filesList.length === 0">
+                                    <tr>
+                                        <td colspan="4" class="px-4 py-6 text-center text-gray-400 text-xs">
+                                            No files added to the queue yet.
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Editorial Remarks / Feedback *</label>
-                        <textarea name="remarks" rows="4" required placeholder="Provide revision instructions..." class="w-full border-gray-300 rounded-xl shadow-sm text-sm"></textarea>
+                        <label class="block text-sm font-bold text-gray-900 mb-1">Revision Deadline *</label>
+                        <input type="date" name="deadline" required class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500">
                     </div>
 
-                    <div class="flex justify-end space-x-2 pt-2 border-t">
-                        <button type="button" @click="openRevisionModal = false" class="px-4 py-2 bg-gray-200 rounded-xl text-xs font-bold">Cancel</button>
-                        <button type="submit" class="px-5 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold shadow-md">Send Revision Request</button>
+                    <!-- Hidden inputs for form submission -->
+                    <div style="display:none;" x-ref="realInputs"></div>
+
+                    <div class="flex justify-end space-x-3 pt-4 border-t">
+                        <button type="button" @click="openRevisionModal = false" class="px-5 py-2.5 bg-white border border-gray-300 rounded-xl text-gray-700 text-sm font-bold hover:bg-gray-50">
+                            CANCEL
+                        </button>
+                        <button type="submit" class="px-6 py-2.5 bg-indigo-500 hover:bg-indigo-600 text-white rounded-xl text-sm font-bold shadow-md">
+                            Send Revision Request
+                        </button>
                     </div>
                 </form>
+
             </div>
         </div>
 
@@ -238,7 +310,7 @@
 
                     <div>
                         <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Reason for Rejection *</label>
-                        <textarea name="remarks" rows="4" required placeholder="State reason..." class="w-full border-gray-300 rounded-xl shadow-sm text-sm"></textarea>
+                        <textarea name="remarks" rows="4" required placeholder="State reason..." class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-red-500 focus:border-red-500"></textarea>
                     </div>
 
                     <div class="flex justify-end space-x-2 pt-2 border-t">
@@ -250,4 +322,50 @@
         </div>
 
     </div>
+
+    <!-- SCRIPT PARA SA DYNAMIC FILE UPLOAD QUEUE NG EIC -->
+    <script>
+        function eicRevisionUpload() {
+            return {
+                filesList: [],
+                addFile() {
+                    const fileInput = this.$refs.fileInput;
+                    if (fileInput.files.length === 0) {
+                        alert('Please choose a file to upload.');
+                        return;
+                    }
+
+                    const file = fileInput.files[0];
+                    const extension = file.name.split('.').pop();
+
+                    this.filesList.push({
+                        file: file,
+                        extension: extension
+                    });
+
+                    this.syncFilesToForm();
+                    fileInput.value = '';
+                },
+                removeFile(index) {
+                    this.filesList.splice(index, 1);
+                    this.syncFilesToForm();
+                },
+                syncFilesToForm() {
+                    const container = this.$refs.realInputs;
+                    container.innerHTML = '';
+                    
+                    this.filesList.forEach((item, index) => {
+                        const dt = new DataTransfer();
+                        dt.items.add(item.file);
+
+                        const input = document.createElement('input');
+                        input.type = 'file';
+                        input.name = `revision_files[]`;
+                        input.files = dt.files;
+                        container.appendChild(input);
+                    });
+                }
+            }
+        }
+    </script>
 </x-app-layout>

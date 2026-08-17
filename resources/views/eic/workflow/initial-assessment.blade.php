@@ -219,8 +219,8 @@
         </div>
 
        <!-- ================= MODAL POP-UP FOR REQUEST REVISION ================= -->
-        <div x-show="openRevisionModal" x-data="{ uploadedFiles: [] }" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 flex items-center justify-center p-4">
-            <div @click.away="openRevisionModal = false" class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-6">
+        <div x-show="openRevisionModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 flex items-center justify-center p-4">
+            <div @click.away="openRevisionModal = false" x-data="eicRevisionUpload()" class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-6 relative">
                 
                 <div class="flex justify-between items-center border-b pb-4">
                     <h3 class="text-xl font-bold text-gray-900">Request Changes</h3>
@@ -236,6 +236,20 @@
                         <textarea name="remarks" rows="4" required class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500" placeholder="Revise the manuscript content arrangement based on the guidelines..."></textarea>
                     </div>
 
+                    <!-- File Selection Row -->
+                    <div class="p-4 bg-gray-50 rounded-xl border border-gray-200 flex items-end gap-4">
+                        <div class="flex-1">
+                            <label class="block text-xs font-semibold text-gray-700 uppercase mb-1">Attach Files (Optional)</label>
+                            <div class="flex space-x-2">
+                                <input type="file" x-ref="fileInput" class="w-full text-sm text-gray-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-gray-200 file:text-gray-700 hover:file:bg-gray-300 cursor-pointer">
+                                <button type="button" @click="addFile()" class="px-4 py-2 bg-gray-800 text-white rounded-xl text-xs font-bold hover:bg-gray-700 transition">
+                                    Add
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Table List -->
                     <div class="overflow-x-auto border border-gray-200 rounded-xl">
                         <table class="min-w-full divide-y divide-gray-200 text-sm">
                             <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
@@ -256,7 +270,13 @@
                                             <button type="button" @click="removeFile(index)" class="text-red-500 hover:text-red-700" title="Delete">
                                                 <svg class="w-5 h-5 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                                             </button>
-                                            <input type="hidden" :name="`files[${index}][file_type]`" :value="item.file_type">
+                                        </td>
+                                    </tr>
+                                </template>
+                                <template x-if="filesList.length === 0">
+                                    <tr>
+                                        <td colspan="4" class="px-4 py-6 text-center text-gray-400 text-xs">
+                                            No files added to the queue yet.
                                         </td>
                                     </tr>
                                 </template>
@@ -268,6 +288,9 @@
                         <label class="block text-sm font-bold text-gray-900 mb-1">Revision Deadline *</label>
                         <input type="date" name="deadline" required class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500">
                     </div>
+
+                    <!-- Hidden inputs for form submission -->
+                    <div style="display:none;" x-ref="realInputs"></div>
 
                     <div class="flex justify-end space-x-3 pt-4 border-t">
                         <button type="button" @click="openRevisionModal = false" class="px-5 py-2.5 bg-white border border-gray-300 rounded-xl text-gray-700 text-sm font-bold hover:bg-gray-50">
@@ -311,7 +334,6 @@
                                 @endphp
 
                                 <div class="space-y-2">
-                                    <!-- LATEST VERSION (Nasa Itaas at May Checkbox) -->
                                     <div class="flex items-center justify-between p-2 bg-white rounded-lg border border-gray-200 shadow-sm">
                                         <label class="flex items-center space-x-3 cursor-pointer flex-1">
                                             <input type="checkbox" name="selected_files[]" value="{{ $latestFile->id }}" class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500 w-4 h-4">
@@ -396,3 +418,48 @@
 
     </div>
 </x-app-layout>
+
+<script>
+    function eicRevisionUpload() {
+        return {
+            filesList: [],
+            addFile() {
+                const fileInput = this.$refs.fileInput;
+                if (fileInput.files.length === 0) {
+                    alert('Please choose a file to upload.');
+                    return;
+                }
+
+                const file = fileInput.files[0];
+                const extension = file.name.split('.').pop();
+
+                this.filesList.push({
+                    file: file,
+                    extension: extension
+                });
+
+                this.syncFilesToForm();
+                fileInput.value = '';
+            },
+            removeFile(index) {
+                this.filesList.splice(index, 1);
+                this.syncFilesToForm();
+            },
+            syncFilesToForm() {
+                const container = this.$refs.realInputs;
+                container.innerHTML = '';
+                
+                this.filesList.forEach((item, index) => {
+                    const dt = new DataTransfer();
+                    dt.items.add(item.file);
+
+                    const input = document.createElement('input');
+                    input.type = 'file';
+                    input.name = `revision_files[]`;
+                    input.files = dt.files;
+                    container.appendChild(input);
+                });
+            }
+        }
+    }
+</script>

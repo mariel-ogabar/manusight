@@ -96,9 +96,8 @@ class EditorController extends Controller
     {
         $manuscriptKeywords = $manuscript->keywords->pluck('keyword')->toArray();
 
-        return User::whereHas('role', function($q) {
-            $q->where('role_name', 'reviewer');
-        })
+        return User::role('reviewer')
+
         ->with(['reviewerExpertises'])
         ->get()
         ->map(function($reviewer) use ($manuscriptKeywords) {

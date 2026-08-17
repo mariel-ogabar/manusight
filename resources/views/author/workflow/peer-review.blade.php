@@ -44,7 +44,7 @@
                     </div>
 
                     <div class="space-y-3">
-                        @forelse($manuscript->files as $file)
+                        @forelse($manuscript->files->where('is_selected', true) as $file)
                             <div class="p-4 border border-gray-200 rounded-lg flex items-center justify-between bg-gray-50/50">
                                 <div class="flex items-center space-x-3">
                                     <div class="text-blue-600">
@@ -52,7 +52,7 @@
                                     </div>
                                     <div>
                                         <div class="flex items-center space-x-2">
-                                            <span class="font-semibold text-gray-900 text-sm">{{ basename($file->file_path) }}</span>
+                                            <span class="font-semibold text-gray-900 text-sm">{{ $file->original_name ?: basename($file->file_path) }}</span>
                                             <span class="px-2 py-0.5 text-[10px] font-bold bg-gray-200 text-gray-700 rounded uppercase">{{ $file->file_type }}</span>
                                         </div>
                                         <p class="text-xs text-gray-500 mt-0.5">

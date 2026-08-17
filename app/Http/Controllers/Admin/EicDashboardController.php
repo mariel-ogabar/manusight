@@ -186,7 +186,17 @@ class EicDashboardController extends Controller
             'remarks' => 'nullable|string|max:2000',
             'selected_file_ids' => 'required_if:decision,accept|array',
             'deadline' => 'nullable|date',
+            'revision_files.*' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
         ]);
+
+        $filePaths = [];
+        if ($request->hasFile('revision_files')) {
+            foreach ($request->file('revision_files') as $file) {
+                // I-save ang file sa storage
+                $path = $file->store("manuscripts/{$manuscript->id}/revisions", 'public');
+                $filePaths[] = $path;
+            }
+        }
 
         // 1. I-save sa editorial_feedbacks table
         EditorialFeedback::create([
@@ -197,6 +207,7 @@ class EicDashboardController extends Controller
             'recommendation' => $request->decision,
             'remarks' => $request->remarks ?? 'Final decision processed.',
             'deadline' => $request->deadline,
+            'file_path' => !empty($filePaths) ? json_encode($filePaths) : null,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
