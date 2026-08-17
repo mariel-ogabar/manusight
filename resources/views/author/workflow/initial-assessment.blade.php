@@ -239,10 +239,11 @@
                                 <p class="text-xs text-gray-500 mt-1">Select file type, choose files, and add them to the queue before uploading.</p>
                             </div>
 
-                            <form action="{{ route('author.manuscripts.upload-revision', $manuscript) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
+                            <!-- IDINAGDAG: onsubmit confirmation prompt -->
+                            <form action="{{ route('author.manuscripts.upload-revision', $manuscript) }}" method="POST" enctype="multipart/form-data" class="space-y-4" onsubmit="return confirm('Are you sure you want to submit this revision? This action is final and you cannot make further changes once submitted.');">
                                 @csrf
 
-                                <!-- Input Box sa Itaas ng Table (Kawangis ng Screenshot) -->
+                                <!-- Input Box sa Itaas ng Table -->
                                 <div class="p-4 bg-gray-50 rounded-xl border border-gray-200 grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
                                     <div>
                                         <label class="block text-xs font-semibold text-gray-700 uppercase mb-1">Select File Type *</label>
@@ -304,6 +305,12 @@
                                     </table>
                                 </div>
 
+                                <!-- IDINAGDAG: Message Textarea -->
+                                <div>
+                                    <label class="block text-xs font-semibold text-gray-700 uppercase mb-1">Message to Editor (Optional)</label>
+                                    <textarea name="author_message" rows="3" class="w-full rounded-xl border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm" placeholder="Briefly explain the changes you made or address the editor's comments..."></textarea>
+                                </div>
+
                                 <!-- Real file inputs na iu-upload sa server via JS FormData o direct binding -->
                                 <div style="display:none;" x-ref="realInputs"></div>
 
@@ -311,8 +318,9 @@
                                     <button @click="openUploadModal = false" type="button" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-xl text-sm font-bold hover:bg-gray-300 transition">
                                         Cancel
                                     </button>
+                                    <!-- IDINAGDAG: Pinalitan ang Text -->
                                     <button type="submit" :disabled="filesList.length === 0" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-xl text-sm font-bold shadow-md transition">
-                                        Upload File(s)
+                                        Submit Revision
                                     </button>
                                 </div>
                             </form>

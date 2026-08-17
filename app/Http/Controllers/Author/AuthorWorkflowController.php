@@ -88,9 +88,7 @@ class AuthorWorkflowController extends Controller
             'stage' => 'peer_review',
         ]);
 
-        $eics = User::whereHas('role', function ($query) {
-            $query->where('role_name', 'eic');
-        })->get();
+        $eics = User::role('eic')->get();
 
         foreach ($eics as $eic) {
             $eic->notify(new ManuscriptNotification(

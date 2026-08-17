@@ -44,9 +44,9 @@ class JournalController extends Controller
 
     public function create()
     {
-        $eicUsers = User::whereHas('role', fn ($q) => $q->where('role_name', 'eic'))->get();
+        $eicUsers = User::role('eic')->get();
 
-        $twgUsers = User::whereHas('role', fn ($q) => $q->where('role_name', 'twg'))->get();
+        $twgUsers = User::role('twg_coordinator')->get();
 
         return view('eic.journals.create', compact('eicUsers', 'twgUsers'));
     }
@@ -64,9 +64,9 @@ class JournalController extends Controller
 
     public function edit(Journal $journal)
     {
-        $eicUsers = User::whereHas('role', fn ($q) => $q->where('role_name', 'eic'))->get();
+        $eicUsers = User::role('eic')->get();
 
-        $twgUsers = User::whereHas('role', fn ($q) => $q->where('role_name', 'twg'))->get();
+        $twgUsers = User::role('twg_coordinator')->get();
 
         return view('eic.journals.edit', compact('journal', 'eicUsers', 'twgUsers'));
     }
