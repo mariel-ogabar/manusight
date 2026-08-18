@@ -245,12 +245,23 @@ class ManuscriptController extends Controller
                 'pdf_preview_path' => $pdfPreviewPath,
                 'original_name' => $customOriginalName,
                 'version' => $newVersion,
+                'is_selected' => true,
             ]);
         }
 
+        $currentStage = $manuscript->stage;
+        
+        // Kung galing sa initial_assessment, mananatili sa initial_assessment.
+        // Kung galing sa revision (post-peer review), mananatili sa revision.
+        $targetStage = ($currentStage === 'initial_assessment') ? 'initial_assessment' : 'revision';
+
         $manuscript->update([
-            'stage' => 'initial_assessment' 
+            'stage' => $targetStage 
         ]);
+
+        // 🟢 FIX: Tukuyin kung saan ire-redirect si Author pagkatapos mag-upload
+        $redirectRoute = ($targetStage === 'initial_assessment') ? 'initial_assessment' : 'peer_review';
+
 
         if ($request->filled('author_message')) {
             \App\Models\EditorialFeedback::create([
@@ -275,7 +286,7 @@ class ManuscriptController extends Controller
 
         return redirect()->route('author.manuscripts.stage', [
             'manuscript' => $manuscript->id, 
-            'stage' => 'initial_assessment'
+            'stage' => $redirectRoute
         ])->with('success', 'Revision files uploaded successfully.');
     }
 }

@@ -35,8 +35,9 @@ class EicDashboardController extends Controller
             } 
             // KUNG MAY ASSIGNED EDITOR NA, HUWAG NA HUWAG MO NA SIYANG IBABATO SA EDITOR ASSIGNMENT
             elseif ($manuscript->assigned_editor_id) {
-                $targetStage = 'final_editorial_decision';
-            } 
+                // Kung nasa revision, ipakita ang final decision para makita ng EIC ang latest feedback
+                $targetStage = ($dbStage === 'revision') ? 'final_editorial_decision' : 'final_editorial_decision';
+            }
             elseif ($dbStage === 'peer_review') {
                 $targetStage = 'editor_assignment';
             } 
@@ -51,20 +52,23 @@ class EicDashboardController extends Controller
         
         $manuscript->load(['journal', 'files', 'feedbacks', 'assignedEditor', 'reviews.reviewer']);
 
-        $editorFeedback = DB::table('editorial_feedbacks')
+        $editorFeedbacks = DB::table('editorial_feedbacks')
             ->where('manuscript_id', $manuscript->id)
             ->where('role_type', 'editor')
-            ->where('stage', 'editor_recommendation')
-            ->first();
+            ->whereIn('stage', ['editor_recommendation', 'revision_recommendation'])
+            ->orderBy('created_at', 'desc')
+            ->get();
 
-        $manuscript->editor_recommendation = $editorFeedback->recommendation ?? null;
-        $manuscript->editor_comments = $editorFeedback->remarks ?? null;
+        $latestEditorFeedback = $editorFeedbacks->first();
+        $manuscript->editor_recommendation = $latestEditorFeedback->recommendation ?? null;
+        $manuscript->editor_comments = $latestEditorFeedback->remarks ?? null;
 
         $viewName = match ($stage) {
             'initial_assessment'       => 'eic.workflow.initial-assessment',
             'agreement_confirmation'   => 'eic.workflow.agreement',
             'editor_assignment'        => 'eic.workflow.editor-assignment',
             'peer_review', 
+            'revision',
             'final_editorial_decision' => 'eic.workflow.final-editorial-decision',
             'twg_endorsement',
             'production'               => 'eic.workflow.twg-endorsement',
@@ -77,7 +81,7 @@ class EicDashboardController extends Controller
         }
 
         // MAHALAGA: Ipasa ang $stage sa view gamit ang compact
-        return view($viewName, compact('manuscript', 'stage'));
+        return view($viewName, compact('manuscript', 'stage', 'editorFeedbacks'));
     }
 
     public function assessInitial(Request $request, Manuscript $manuscript)
@@ -106,6 +110,7 @@ class EicDashboardController extends Controller
             'manuscript_id' => $manuscript->id,
             'user_id' => Auth::id(),
             'role_type' => 'eic',
+            'stage'    => 'initial_assessment',
             'remarks' => $request->remarks,
             'file_path' => $filePath,
             'recommendation' => $request->decision,
@@ -187,6 +192,8 @@ class EicDashboardController extends Controller
             'selected_file_ids' => 'required_if:decision,accept|array',
             'deadline' => 'nullable|date',
             'revision_files.*' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
+            'include_reviews' => 'nullable|array',
+            'include_reviews.*' => 'exists:reviews,id',
         ]);
 
         $filePaths = [];
@@ -198,6 +205,19 @@ class EicDashboardController extends Controller
             }
         }
 
+        // 1. Kunin ang remarks na isinulat ni EIC
+        $remarks = $request->remarks ?? 'Final decision processed.';
+
+        // 2. KUNG MAY PINILING ISAMANG REVIEWER COMMENTS, ISAMA ITO SA REMARKS
+        if ($request->has('include_reviews')) {
+            $includedReviews = \App\Models\Review::whereIn('id', $request->include_reviews)->get();
+            
+            $remarks .= "\n\n--- Reviewer Feedback Summary ---\n";
+            foreach ($includedReviews as $rev) {
+                $remarks .= "\n• " . ($rev->comments_to_author_and_editor ?? 'No comments provided.') . "\n";
+            }
+        }
+
         // 1. I-save sa editorial_feedbacks table
         EditorialFeedback::create([
             'manuscript_id' => $manuscript->id,
@@ -205,7 +225,7 @@ class EicDashboardController extends Controller
             'role_type' => 'eic',
             'stage' => 'final_editorial_decision',
             'recommendation' => $request->decision,
-            'remarks' => $request->remarks ?? 'Final decision processed.',
+            'remarks' => $remarks,
             'deadline' => $request->deadline,
             'file_path' => !empty($filePaths) ? json_encode($filePaths) : null,
             'created_at' => now(),

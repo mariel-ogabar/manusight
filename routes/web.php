@@ -67,7 +67,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware(['role:author'])->prefix('author')->name('author.')->group(function () {
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [AuthorWorkflowController::class, 'show'])->name('manuscripts.stage');
         Route::post('/manuscripts/{manuscript}/agreement', [AuthorWorkflowController::class, 'storeAgreement'])->name('manuscripts.agreement.store');
-        Route::post('/manuscripts/{manuscript}/revision', [ManuscriptController::class, 'storeRevision'])->name('manuscripts.upload-revision');
+        Route::post('/manuscripts/{manuscript}/upload-revision', [ManuscriptController::class, 'storeRevision'])->name('manuscripts.upload-revision');
     });
 
 
@@ -121,6 +121,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/manuscripts/{manuscript}/assign-reviewers', [EditorController::class, 'assignReviewers'])->name('manuscripts.assign-reviewers');
         Route::get('/manuscripts/{manuscript}/evaluation', [EditorController::class, 'showEvaluation'])->name('manuscripts.evaluation');
         Route::post('/manuscripts/{manuscript}/recommendation', [EditorController::class, 'storeRecommendation'])->name('manuscripts.recommendation');
+        Route::post('/manuscripts/{manuscript}/post-revision', [EditorController::class, 'storePostRevisionAction'])->name('manuscripts.post-revision');
     });
 
     // TWG ROUTES

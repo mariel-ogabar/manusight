@@ -17,45 +17,50 @@ class AuthorWorkflowController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        // Suriin kung aprubado na ba ang initial assessment para sa agreement stage
         $latestEicFeedback = $manuscript->feedbacks->where('role_type', 'eic')->sortByDesc('created_at')->first();
         $isApproved = $latestEicFeedback && $latestEicFeedback->recommendation === 'approve' && $manuscript->stage === 'initial_assessment';
 
-        // Kung walang stage sa URL, alamin kung nasaan ang aktwal na sub-step
         if (!$stage) {
             $defaultStage = $isApproved ? 'agreement_confirmation' : $manuscript->stage;
+            
+            // Kung revision ang nasa database, peer_review ang i-load sa URL para sa iisang blade
+            if ($defaultStage === 'revision') {
+                $defaultStage = 'peer_review';
+            }
+
             return redirect()->route('author.manuscripts.stage', ['manuscript' => $manuscript->id, 'stage' => $defaultStage]);
         }
 
-        // Pahintulutan ang parehong sub-steps sa ilalim ng initial_assessment database stage
         $stagesOrder = [
             'submission' => 1,
             'initial_assessment' => 2,
-            'agreement_confirmation' => 2, // Magkapareho ng timbang sa database stage
+            'agreement_confirmation' => 2,
             'peer_review' => 3,
-            'revision' => 4,
+            'revision' => 3, 
             'production' => 5,
             'publication' => 6,
         ];
 
-        // I-map ang sub-step pabalik sa database weight check
         $checkStage = in_array($stage, ['agreement_confirmation']) ? 'initial_assessment' : $stage;
 
-        $currentStageWeight = $stagesOrder[$manuscript->stage] ?? 1;
+        $dbStageNormalized = in_array($manuscript->stage, ['revision', 'peer_review', 'editor_assignment']) ? 'peer_review' : $manuscript->stage;
+
+        $currentStageWeight = $stagesOrder[$dbStageNormalized] ?? 1;
         $requestedStageWeight = $stagesOrder[$checkStage] ?? 99;
 
         if ($requestedStageWeight > $currentStageWeight) {
-            return redirect()->route('author.manuscripts.stage', ['manuscript' => $manuscript->id, 'stage' => $manuscript->stage]);
+            $fallbackStage = in_array($manuscript->stage, ['revision', 'peer_review', 'editor_assignment']) ? 'peer_review' : $manuscript->stage;
+            return redirect()->route('author.manuscripts.stage', ['manuscript' => $manuscript->id, 'stage' => $fallbackStage]);
         }
 
         $manuscript->load(['journal', 'files', 'feedbacks']);
 
-        // MAPPING NG MGA VIEWS
+        // MAPPING NG MGA VIEWS (Iisang blade para sa pareho)
         if ($stage === 'initial_assessment') {
             $viewName = "author.workflow.initial-assessment";
         } elseif ($stage === 'agreement_confirmation') {
             $viewName = "author.workflow.agreement"; 
-        } elseif ($stage === 'peer_review') {
+        } elseif ($stage === 'peer_review' || $stage === 'revision') {
             $viewName = "author.workflow.peer-review";
         } else {
             $viewName = "author.workflow.{$stage}";
@@ -65,7 +70,6 @@ class AuthorWorkflowController extends Controller
             $viewName = "author.workflow.initial-assessment";
         }
 
-        // IPASA ANG $stage SA VIEW PARA BASAHIN NG TRACKER
         return view($viewName, compact('manuscript', 'stage'));
     }
 

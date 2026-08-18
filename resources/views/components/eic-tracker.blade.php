@@ -28,6 +28,10 @@
         $effectiveStage = $manuscript->assigned_editor_id ? 'final_editorial_decision' : 'editor_assignment';
     }
 
+    if ($effectiveStage === 'revision' || request()->is('*/workflow/final_editorial_decision') || request()->routeIs('*.final-editorial-decision')) {
+        $effectiveStage = 'final_editorial_decision';
+    }
+
     if ($effectiveStage === 'production' || $effectiveStage === 'twg_endorsement') {
         $effectiveStage = 'twg_endorsement';
     }
@@ -37,6 +41,7 @@
         'agreement_confirmation'   => 1,
         'editor_assignment'        => 2,
         'peer_review'              => 3,
+        'revision'                 => 3,
         'final_editorial_decision' => 3,
         'twg_endorsement'          => 4,
         'production'               => 4,

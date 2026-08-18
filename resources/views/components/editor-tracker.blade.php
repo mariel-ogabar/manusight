@@ -2,9 +2,9 @@
 
 @php
     $stages = [
-        'reviewer_assignment' => 'Reviewer Assignment',
-        'peer_review_progress' => 'Peer Review Progress',
+        'reviewer_assignment'   => 'Reviewer Assignment',
         'editor_recommendation' => 'Editor Recommendation',
+        'revision'              => 'Revision',
     ];
 
     $stagesKeys = array_keys($stages);
@@ -13,6 +13,7 @@
     $currentRouteStage = request()->route('stage') ?? $viewingStage;
     $activeCurrentStage = $currentRouteStage ?? 'reviewer_assignment';
 
+    // CHECKS PARA SA UNLOCKING NG STAGES
     $hasReviewers = $manuscript->reviewers()->exists();
     
     // Ligtas na pag-check kung may isinumiteng review na gamit ang relasyon o kaya ay query builder
@@ -20,12 +21,31 @@
         ? $manuscript->reviews()->where('is_submitted', true)->exists() 
         : DB::table('reviews')->where('manuscript_id', $manuscript->id)->where('is_submitted', true)->exists();
     
-    $maxAllowedIndex = 0;
-    if ($hasReviewers) {
-        $maxAllowedIndex = 1; // Pwede na sa progress
+    // Suriin kung humingi na ba ng revision si EIC (Minor o Major Revision ang huling feedback)
+    $latestEicFeedback = $manuscript->feedbacks
+        ->where('role_type', 'eic')
+        ->sortByDesc('created_at')
+        ->first();
+
+    $isEicRequestedRevision = $latestEicFeedback && in_array($latestEicFeedback->recommendation, ['minor_revision', 'major_revision']);
+
+    // 🟢 FIX: Gawing accessible ang Revision stage kapag tapos na ang peer review (kahit diretso Accept pa yan)
+    $stagesAccessibleAfterReview = ['final_editorial_decision', 'production', 'revision'];
+    
+    $isRevisionStageUnlocked = in_array($manuscript->stage, $stagesAccessibleAfterReview) 
+                                || $isEicRequestedRevision 
+                                || ($manuscript->current_round > 1);
+
+    // SET MAX ALLOWED INDEX (0-based)
+    $maxAllowedIndex = 0; // Default: Reviewer Assignment
+    
+    if ($hasReviewers || $hasSubmittedReviews) {
+        $maxAllowedIndex = 1; // Pwede na sa Editor Recommendation (Stage 2)
     }
-    if ($hasSubmittedReviews) {
-        $maxAllowedIndex = 2; // Pwede na sa recommendation (Stage 3)
+    
+    // 🟢 FIX: Kapag tapos na ang review at unlocked na ang stage, i-unlock ang Stage 3 (Revision)
+    if ($maxAllowedIndex >= 1 && $isRevisionStageUnlocked) {
+        $maxAllowedIndex = 2; 
     }
 @endphp
 

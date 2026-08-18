@@ -121,12 +121,14 @@
 
                     <div class="space-y-4">
                         @php
-                            $validFeedbacks = $manuscript->feedbacks->filter(function($f) {
-                                return !empty(trim($f->remarks)) || !empty($f->file_path);
-                            });
+                            $visibleFeedbacks = $manuscript->feedbacks->filter(function($fb) {
+                                $fbStage = empty($fb->stage) ? 'initial_assessment' : $fb->stage;
+                                return ($fb->role_type === 'eic' && $fbStage === 'initial_assessment') || 
+                                       ($fb->role_type === 'author' && $fbStage === 'initial_assessment');
+                            })->sortBy('created_at');
                         @endphp
 
-                        @forelse($validFeedbacks as $feedback)
+                        @forelse($visibleFeedbacks as $feedback)
                             <div class="p-4 border border-gray-200 rounded-xl bg-gray-50/50 space-y-3">
                                 <div class="flex justify-between items-center text-xs text-gray-500 border-b pb-2">
                                     <span class="font-bold text-gray-800 uppercase">
@@ -187,7 +189,20 @@
                     </div>
 
                     @php 
+                        $initialApproval = DB::table('editorial_feedbacks')
+                            ->where('manuscript_id', $manuscript->id)
+                            ->where('role_type', 'eic')
+                            ->where('recommendation', 'approve')
+                            ->orderBy('created_at', 'desc')
+                            ->first();
+
                         $revisionFiles = $manuscript->files->where('version', '>', 1); 
+                        
+                        if ($initialApproval) {
+                            $revisionFiles = $revisionFiles->where('created_at', '<=', $initialApproval->created_at);
+                        }
+
+                        $revisionFiles = $revisionFiles->sortByDesc('created_at');
                     @endphp
 
                     <!-- Listahan ng mga nauna nang na-upload na revision files -->

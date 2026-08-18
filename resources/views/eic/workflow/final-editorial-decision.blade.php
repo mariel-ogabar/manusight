@@ -6,7 +6,25 @@
     </x-slot>
 
     @php
-        $isFinalCompleted = in_array($manuscript->stage, ['production', 'revision', 'rejected']);
+        $isFinalCompleted = in_array($manuscript->stage, ['production', 'rejected']);
+        $latestRevisionFeedback = $manuscript->feedbacks->where('role_type', 'eic')->where('stage', 'final_editorial_decision')->sortByDesc('created_at')->first();
+        
+        // 🟢 FIX: Hanapin kung kailan in-approve ng EIC ang Initial Assessment
+        $initialApproval = DB::table('editorial_feedbacks')
+            ->where('manuscript_id', $manuscript->id)
+            ->where('role_type', 'eic')
+            ->where('recommendation', 'approve')
+            ->orderBy('created_at', 'desc')
+            ->first();
+
+        // 🟢 FIX: Kunin lang ang mga revision files na in-upload PAGKATAPOS ma-approve ang Initial Assessment
+        $revisionFiles = $manuscript->files->where('version', '>', 1);
+        
+        if ($initialApproval) {
+            $revisionFiles = $revisionFiles->where('created_at', '>', $initialApproval->created_at);
+        }
+        
+        $revisionFiles = $revisionFiles->sortByDesc('created_at');
     @endphp
 
     <div class="py-6 px-4 sm:px-6 max-w-7xl mx-auto w-full" x-data="{ openAcceptModal: false, openRevisionModal: false, openRejectModal: false, revisionType: 'minor_revision' }">
@@ -72,12 +90,133 @@
                         </div>
                     </div>
 
-                    <!-- 2. SECTION EDITOR'S RECOMMENDATION -->
-                    <div class="bg-white p-6 shadow sm:rounded-lg space-y-3 border-l-4 border-indigo-600">
-                        <h3 class="text-lg font-bold text-gray-900">Section Editor's Recommendation</h3>
-                        <div class="text-sm text-gray-800 bg-gray-50 p-4 rounded-xl border border-gray-200 space-y-1">
-                            <p class="font-bold text-indigo-900">Recommended Action: <span class="uppercase font-extrabold">{{ str_replace('_', ' ', $manuscript->editor_recommendation ?? 'Pending') }}</span></p>
-                            <p class="text-gray-700 mt-1"><strong>Editor Notes / Summary:</strong> {{ $manuscript->editor_comments ?? 'No summary notes provided by the editor.' }}</p>
+                    <!-- EIC's Decision History -->
+                    <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
+                        <div class="border-b pb-3">
+                            <h3 class="text-lg font-bold text-gray-900">EIC's Decision History</h3>
+                            <p class="text-xs text-gray-500">History of final editorial decisions and revision requests made for this manuscript.</p>
+                        </div>
+
+                        <div class="space-y-4">
+                            @php
+                                $eicFeedbacks = $manuscript->feedbacks->where('role_type', 'eic')->where('stage', 'final_editorial_decision')->sortByDesc('created_at');
+                            @endphp
+
+                            @forelse($eicFeedbacks as $eicFeedback)
+                                <div class="p-4 border rounded-xl bg-purple-50/30 border-purple-100 space-y-3">
+                                    <div class="flex justify-between items-center border-b border-purple-100 pb-2">
+                                        <span class="px-3 py-1 text-[11px] font-extrabold uppercase rounded-md bg-purple-100 text-purple-800">
+                                            {{ str_replace('_', ' ', $eicFeedback->recommendation) }}
+                                        </span>
+                                        <span class="text-xs font-semibold text-gray-500 flex items-center">
+                                            <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                            {{ \Carbon\Carbon::parse($eicFeedback->created_at)->format('M d, Y - h:i A') }}
+                                        </span>
+                                    </div>
+
+                                    @if(!empty(trim($eicFeedback->remarks)))
+                                        <div>
+                                            <span class="text-xs font-bold text-gray-500 uppercase">Notes / Decision Letter:</span>
+                                            <p class="text-sm text-gray-800 mt-1 bg-white p-3 rounded-lg border border-gray-200 whitespace-pre-line">{{ $eicFeedback->remarks }}</p>
+                                        </div>
+                                    @endif
+
+                                    @if($eicFeedback->deadline)
+                                        <div>
+                                            <span class="text-xs font-bold text-red-600 uppercase">Deadline:</span>
+                                            <span class="text-xs font-semibold text-red-700 ml-1">{{ \Carbon\Carbon::parse($eicFeedback->deadline)->format('F d, Y') }}</span>
+                                        </div>
+                                    @endif
+
+                                    @if($eicFeedback->file_path)
+                                        @php
+                                            $eicFiles = json_decode($eicFeedback->file_path, true) ?? [$eicFeedback->file_path];
+                                        @endphp
+                                        <div class="pt-2 border-t border-purple-100">
+                                            <span class="text-xs font-bold text-gray-500 uppercase block mb-1">Attached Files:</span>
+                                            <div class="flex flex-wrap gap-2">
+                                                @foreach($eicFiles as $path)
+                                                    <a href="{{ Storage::url($path) }}" target="_blank" class="inline-flex items-center space-x-1 text-xs font-semibold text-indigo-600 hover:underline bg-white border px-2.5 py-1 rounded-md shadow-sm">
+                                                        <span>{{ basename($path) }}</span>
+                                                    </a>
+                                                @endforeach
+                                            </div>
+                                        </div>
+                                    @endif
+                                </div>
+                            @empty
+                                <div class="p-6 text-center text-sm text-gray-500 bg-gray-50 rounded-xl border border-dashed">
+                                    <p>No final decisions or revision requests issued by EIC yet.</p>
+                                </div>
+                            @endforelse
+                        </div>
+                    </div>
+
+                    <!-- 🟢 BAGO: 1.5 SUBMITTED AUTHOR REVISIONS -->
+                    @if($revisionFiles->count() > 0)
+                        <div class="bg-white p-6 shadow sm:rounded-lg space-y-4 border-l-4 border-orange-500">
+                            <div class="border-b pb-3">
+                                <h3 class="text-lg font-bold text-gray-900">Revision Files</h3>
+                                <p class="text-xs text-gray-500">Carefully review the revised documents submitted by the author before making a final decision.</p>
+                            </div>
+                            
+                            <div class="space-y-3 mt-2">
+                                @foreach($revisionFiles as $revFile)
+                                    <div class="p-4 border border-gray-200 rounded-xl flex justify-between items-center bg-gray-50/50 hover:bg-gray-50 transition">
+                                        <div>
+                                            <div class="flex items-center space-x-2">
+                                                <span class="font-bold text-sm text-gray-900">{{ $revFile->original_name ?: basename($revFile->file_path) }}</span>
+                                                <span class="text-[10px] bg-orange-100 text-orange-800 px-2 py-0.5 rounded font-extrabold uppercase tracking-wide">
+                                                    {{ str_replace('_', ' ', $revFile->file_type) }} v{{ $revFile->version }}
+                                                </span>
+                                            </div>
+                                            <p class="text-xs text-gray-500 mt-1">📅 Uploaded: {{ $revFile->created_at->format('M j, Y - g:i A') }}</p>
+                                        </div>
+                                        <a href="{{ Storage::url($revFile->file_path) }}" target="_blank" class="flex items-center space-x-1 text-indigo-600 hover:text-indigo-800 font-bold px-3 py-2 bg-indigo-50 rounded-lg text-xs transition">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                            <span>Download</span>
+                                        </a>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+
+                    <!-- Section Editor's Recommendation History -->
+                    <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
+                        <div class="border-b pb-3">
+                            <h3 class="text-lg font-bold text-gray-900">Section Editor's Recommendations</h3>
+                            <p class="text-xs text-gray-500">History of evaluations and recommendations from the assigned editor.</p>
+                        </div>
+
+                        <div class="space-y-4">
+                            @forelse($editorFeedbacks->sortByDesc('created_at') as $feedback)
+                                <div class="p-4 border rounded-xl {{ $loop->first ? 'border-l-4 border-l-indigo-500 bg-indigo-50/30' : 'bg-gray-50' }}">
+                                    
+                                    <div class="flex justify-between items-center mb-3 border-b border-gray-200 pb-3">
+                                        <div class="flex items-center space-x-2">
+                                            <span class="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Recommended Action:</span>
+                                            <span class="px-3 py-1 text-[11px] font-extrabold uppercase rounded-md {{ $feedback->recommendation === 'accept' ? 'bg-emerald-100 text-emerald-800' : ($feedback->recommendation === 'decline' ? 'bg-red-100 text-red-800' : 'bg-orange-100 text-orange-800') }}">
+                                                {{ str_replace('_', ' ', $feedback->recommendation) }}
+                                            </span>
+                                        </div>
+                                        
+                                        <span class="text-xs font-semibold text-gray-500 flex items-center">
+                                            <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                            {{ \Carbon\Carbon::parse($feedback->created_at)->format('M d, Y - h:i A') }}
+                                        </span>
+                                    </div>
+
+                                    <div>
+                                        <span class="text-xs font-bold text-gray-500 uppercase">Editor Notes / Summary:</span>
+                                        <p class="text-sm text-gray-800 mt-1.5 bg-white p-3 rounded-lg border border-gray-200 whitespace-pre-line">{{ $feedback->remarks }}</p>
+                                    </div>
+                                </div>
+                            @empty
+                                <div class="p-6 text-center text-sm text-gray-500 bg-gray-50 rounded-xl border border-dashed">
+                                    <p>The assigned editor has not submitted a recommendation yet.</p>
+                                </div>
+                            @endforelse
                         </div>
                     </div>
 
@@ -85,7 +224,7 @@
                     <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
                         <div class="border-b pb-3">
                             <h3 class="text-lg font-bold text-gray-900">Reviewer Reports Summary</h3>
-                            <p class="text-xs text-gray-500">Evaluations and feedback submitted by assigned reviewers</p>
+                            <p class="text-xs text-gray-500">Evaluations and feedback submitted by assigned reviewers. (These are automatically forwarded to the author upon your decision).</p>
                         </div>
 
                         <div class="space-y-3">
@@ -99,17 +238,17 @@
                                     </div>
                                     
                                     <div class="text-xs text-gray-700 space-y-2">
-                                        <!-- Comments to Editor (Confidential) -->
+                                        <!-- Comments to Editor -->
                                         <div class="bg-amber-50 p-3 rounded-lg border border-amber-100">
                                             <p class="font-bold text-amber-900 mb-1 flex items-center">
                                                 <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                                                Confidential Comments to Editor
+                                                Comments to Editor (Confidential)
                                             </p>
                                             <p class="text-gray-800">{{ $review->comments_to_editor ?: 'No confidential comments provided.' }}</p>
                                         </div>
 
-                                        <!-- Comments to Author & Editor -->
-                                        <div class="bg-gray-50 p-3 rounded-lg border border-gray-100">
+                                        <!-- Comments to Author -->
+                                        <div class="bg-gray-50 p-3 rounded-lg border border-gray-100 space-y-2">
                                             <p class="font-bold text-gray-900 mb-1">Comments to Author</p>
                                             <p class="text-gray-800">{{ $review->comments_to_author_and_editor ?: 'No comments provided for the author.' }}</p>
                                         </div>
@@ -156,17 +295,17 @@
                         </button>
 
                         <!-- Minor Revision Button -->
-                        <button @if($isFinalCompleted) disabled @else @click="revisionType = 'minor_revision'; openRevisionModal = true" @endif type="button" class="w-full flex items-center justify-center space-x-2 py-3 px-4 border border-blue-600 {{ $isFinalCompleted ? 'opacity-60 cursor-not-allowed' : 'text-blue-700 bg-white hover:bg-blue-50' }} rounded-xl font-bold text-sm shadow-sm transition">
+                        <button @click="revisionType = 'minor_revision'; openRevisionModal = true" type="button" class="w-full flex items-center justify-center space-x-2 py-3 px-4 border border-blue-600 text-blue-700 bg-white hover:bg-blue-50 rounded-xl font-bold text-sm shadow-sm transition">
                             <span>Minor Revision</span>
                         </button>
 
                         <!-- Major Revision Button -->
-                        <button @if($isFinalCompleted) disabled @else @click="revisionType = 'major_revision'; openRevisionModal = true" @endif type="button" class="w-full flex items-center justify-center space-x-2 py-3 px-4 border border-purple-600 {{ $isFinalCompleted ? 'opacity-60 cursor-not-allowed' : 'text-purple-700 bg-white hover:bg-purple-50' }} rounded-xl font-bold text-sm shadow-sm transition">
+                        <button @click="revisionType = 'major_revision'; openRevisionModal = true" type="button" class="w-full flex items-center justify-center space-x-2 py-3 px-4 border border-purple-600 text-purple-700 bg-white hover:bg-purple-50 rounded-xl font-bold text-sm shadow-sm transition">
                             <span>Major Revision</span>
                         </button>
 
                         <!-- Reject Button -->
-                        <button @if($isFinalCompleted) disabled @else @click="openRejectModal = true" @endif type="button" class="w-full flex items-center justify-center space-x-2 py-3 px-4 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold text-sm shadow-sm transition {{ $isFinalCompleted ? 'opacity-60 cursor-not-allowed' : '' }}">
+                        <button @click="openRejectModal = true" type="button" class="w-full flex items-center justify-center space-x-2 py-3 px-4 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold text-sm shadow-sm transition">
                             <span>Reject Manuscript</span>
                         </button>
                     </div>
@@ -178,37 +317,60 @@
 
         <!-- ================= ACCEPT MODAL (PROCEED TO PRODUCTION) ================= -->
         <div x-show="openAcceptModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 flex items-center justify-center p-4">
-            <div @click.away="openAcceptModal = false" class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+            <div @click.away="openAcceptModal = false" class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-4">
                 <div class="flex justify-between items-center border-b pb-3">
                     <h3 class="text-lg font-bold text-gray-900">Accept & Proceed to Production</h3>
                     <button @click="openAcceptModal = false" class="text-gray-400 hover:text-gray-600">✕</button>
                 </div>
 
-                <form action="{{ route('eic.manuscripts.final-decision', $manuscript) }}" method="POST" class="space-y-4">
+                <form action="{{ route('eic.manuscripts.final-decision', $manuscript) }}" method="POST" class="space-y-5">
                     @csrf
                     <input type="hidden" name="decision" value="accept">
 
                     <div>
-                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Select Files to Proceed to Production *</label>
-                        <div class="space-y-2 border border-gray-200 p-3 rounded-xl bg-gray-50 max-h-48 overflow-y-auto">
-                            @foreach($manuscript->files as $file)
-                                <label class="flex items-center space-x-2 bg-white p-2.5 rounded-lg border border-gray-200 cursor-pointer hover:bg-gray-100">
-                                    <input type="checkbox" name="selected_file_ids[]" value="{{ $file->id }}" class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500 w-4 h-4">
-                                    <span class="text-xs font-medium text-gray-800 truncate">{{ $file->original_name ?: basename($file->file_path) }}</span>
-                                </label>
+                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Decision Letter / Notes to Author *</label>
+                        <textarea name="remarks" rows="4" required class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-emerald-500 focus:border-emerald-500" placeholder="Congratulate the author and provide final notes..."></textarea>
+                    </div>
+
+                    <!-- 🟢 BAGO: Mas malinaw na pagpili ng files -->
+                    <div>
+                        <label class="block text-sm font-bold text-gray-900 mb-2">Select Latest Files for Production *</label>
+                        <p class="text-xs text-gray-500 mb-3">Please choose the final, revised files (e.g., v2, v3) that will be forwarded to the publication team.</p>
+                        
+                        <div class="space-y-2 border border-gray-200 p-3 rounded-xl bg-gray-50 max-h-60 overflow-y-auto">
+                            @php
+                                // Gruposin at i-sort ang files para madaling makita yung pinakabago
+                                $groupedFiles = $manuscript->files->sortByDesc('version')->groupBy('file_type');
+                            @endphp
+
+                            @foreach($groupedFiles as $type => $files)
+                                <div class="mb-3 last:mb-0">
+                                    <span class="text-[10px] font-extrabold text-gray-400 uppercase tracking-widest px-1">{{ str_replace('_', ' ', $type) }}</span>
+                                    <div class="space-y-1 mt-1">
+                                        @foreach($files as $file)
+                                            <label class="flex items-center space-x-3 bg-white p-2.5 rounded-lg border {{ $loop->first ? 'border-emerald-200 shadow-sm' : 'border-gray-200 opacity-60' }} cursor-pointer hover:bg-gray-100 transition">
+                                                <input type="checkbox" name="selected_file_ids[]" value="{{ $file->id }}" class="rounded border-gray-300 text-emerald-600 shadow-sm focus:ring-emerald-500 w-4 h-4">
+                                                <div class="flex-1">
+                                                    <span class="text-xs font-semibold {{ $loop->first ? 'text-gray-900' : 'text-gray-600' }}">{{ $file->original_name ?: basename($file->file_path) }}</span>
+                                                    <span class="ml-2 px-1.5 py-0.5 text-[10px] rounded {{ $loop->first ? 'bg-emerald-100 text-emerald-800 font-bold' : 'bg-gray-200 text-gray-600' }}">v{{ $file->version }}</span>
+                                                </div>
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                </div>
                             @endforeach
                         </div>
                     </div>
 
                     <div class="flex justify-end space-x-2 pt-2 border-t">
-                        <button type="button" @click="openAcceptModal = false" class="px-4 py-2 bg-gray-200 rounded-xl text-xs font-bold">Cancel</button>
-                        <button type="submit" class="px-5 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold shadow-md">Confirm & Proceed</button>
+                        <button type="button" @click="openAcceptModal = false" class="px-4 py-2 bg-gray-200 rounded-xl text-xs font-bold hover:bg-gray-300">Cancel</button>
+                        <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md">Confirm & Proceed</button>
                     </div>
                 </form>
             </div>
         </div>
 
-        <!-- ================= REVISION MODAL (WITH DYNAMIC FILE UPLOAD QUEUE) ================= -->
+        <!-- ================= REVISION MODAL ================= -->
         <div x-show="openRevisionModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 flex items-center justify-center p-4">
             <div @click.away="openRevisionModal = false" x-data="eicRevisionUpload()" class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-6 relative">
                 
@@ -217,13 +379,13 @@
                     <button @click="openRevisionModal = false" class="text-gray-400 hover:text-gray-600">✕</button>
                 </div>
 
-                <form action="{{ route('eic.manuscripts.final-decision', $manuscript) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
+                <form id="revision-form" action="{{ route('eic.manuscripts.final-decision', $manuscript) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
                     @csrf
                     <input type="hidden" name="decision" x-model="revisionType">
 
                     <div>
                         <label class="block text-sm font-bold text-gray-900 mb-1">Notes to Author*</label>
-                        <textarea name="remarks" rows="4" required class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500" placeholder="Provide revision instructions for the author..."></textarea>
+                        <textarea name="remarks" rows="4" required class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500" placeholder="Provide revision instructions for the author...">{{ $latestRevisionFeedback->remarks ?? '' }}</textarea>
                     </div>
 
                     <!-- File Selection Row -->
@@ -277,7 +439,7 @@
 
                     <div>
                         <label class="block text-sm font-bold text-gray-900 mb-1">Revision Deadline *</label>
-                        <input type="date" name="deadline" required class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500">
+                        <input type="date" name="deadline" value="{{ optional($latestRevisionFeedback)->deadline ? \Carbon\Carbon::parse($latestRevisionFeedback->deadline)->format('Y-m-d') : '' }}" required class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500">
                     </div>
 
                     <!-- Hidden inputs for form submission -->
@@ -352,7 +514,7 @@
                 },
                 syncFilesToForm() {
                     const container = this.$refs.realInputs;
-                    container.innerHTML = '';
+                    container.innerHTML = `<input type="hidden" name="has_file_queue" value="1">`;
                     
                     this.filesList.forEach((item, index) => {
                         const dt = new DataTransfer();

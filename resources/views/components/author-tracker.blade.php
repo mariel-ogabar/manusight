@@ -4,14 +4,13 @@
     // Kunin ang stage mula sa database
     $currentDbStage = is_object($manuscript->stage) ? ($manuscript->stage->value ?? 'initial_assessment') : ($manuscript->stage ?? 'initial_assessment');
 
-    // MGA MAIN STAGES NA DAPAT LUMITAW SA TRACKER NG AUTHOR
+    // MGA MAIN STAGES NA DAPAT LUMITAW SA TRACKER NG AUTHOR (Pinagsamang 5 steps)
     $stages = [
-        'initial_assessment' => 'Initial Assessment',
+        'initial_assessment'     => 'Initial Assessment',
         'agreement_confirmation' => 'Agreement & Confirmation',
-        'peer_review' => 'Peer Review',
-        'revision' => 'Revision',
-        'production' => 'Production',
-        'publication' => 'Publication',
+        'peer_review'            => 'Review',
+        'production'             => 'Production',
+        'publication'            => 'Publication',
     ];
 
     $stagesKeys = array_keys($stages);
@@ -23,33 +22,32 @@
                   $latestEicFeedback->recommendation === 'approve';
 
     // MAPPING NG DATABASE STAGE PATUNGO SA MAX ALLOWED INDEX (Berde / Unlocked)
-    // Kung nasa initial assessment at aprubado na, pwedeng umabot sa index 1 (Agreement & Confirmation)
     $effectiveStage = $currentDbStage;
     if ($effectiveStage === 'initial_assessment' && $isApproved) {
         $effectiveStage = 'agreement_confirmation';
-    } elseif ($effectiveStage === 'editor_assignment') {
+    } elseif (in_array($effectiveStage, ['editor_assignment', 'revision', 'peer_review'])) {
         $effectiveStage = 'peer_review';
     }
 
     $dbStageToMaxIndex = [
-        'initial_assessment' => 0, 
+        'initial_assessment'     => 0, 
         'agreement_confirmation' => 1,
-        'peer_review' => 2,
-        'editor_assignment' => 2,
-        'revision' => 3,
-        'production' => 4,
-        'publication' => 5,
+        'peer_review'            => 2,
+        'editor_assignment'      => 2,
+        'revision'               => 2,
+        'production'             => 3,
+        'publication'            => 4,
     ];
 
     $maxAllowedIndex = $dbStageToMaxIndex[$effectiveStage] ?? 0;
-
-    // Alamin ang aktwal na route o viewing stage
-    $currentRouteStage = request()->route('stage') ?? $viewingStage;
-    if ($currentRouteStage === 'editor_assignment') {
-        $currentRouteStage = 'peer_review';
+    
+    // Siguraduhing umabot sa index 2 (Review) ang unlocked kapag nasa revision, editor_assignment, o peer_review
+    if (in_array($currentDbStage, ['peer_review', 'revision', 'editor_assignment'])) {
+        $maxAllowedIndex = 2;
     }
 
-    $activeCurrentStage = ($effectiveStage === 'editor_assignment') ? 'peer_review' : $effectiveStage;
+    // Pilitin nating mag-highlight sa Review step dahil pinag-isa na natin ang view para sa review at revision
+    $activeCurrentStage = (in_array($currentDbStage, ['revision', 'editor_assignment'])) ? 'peer_review' : $currentDbStage;
 @endphp
 
 <!-- Top Header & Metadata Info -->

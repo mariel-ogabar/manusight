@@ -57,9 +57,7 @@ class EditorController extends Controller
 
         $manuscript->load([
             'journal', 
-            'files' => function($query) {
-                $query->where('is_selected', true);
-            },
+            'files',
             'feedbacks', 
             'user', 
             'assignedEditor', 
@@ -80,10 +78,13 @@ class EditorController extends Controller
 
         if ($stage === 'editor_recommendation') {
             $viewName = "editor.workflow.evaluation";
+        } elseif ($stage === 'revision') {
+            $viewName = "editor.workflow.revision";
+        } elseif ($stage === 'reviewer_assignment') {
+            $viewName = "editor.workflow.reviewer-assignment";
         } else {
             $viewName = "editor.workflow.{$stage}";
         }
-
 
         if (!view()->exists($viewName)) {
             $viewName = "editor.workflow.reviewer-assignment";
@@ -185,11 +186,13 @@ class EditorController extends Controller
             'editor_comments' => 'nullable|string',
         ]);
 
+        $stageToSave = $request->input('feedback_stage');
+
         // Suriin kung nakapag-submit na ang editor para hindi na maulit
         $existingFeedback = DB::table('editorial_feedbacks')
             ->where('manuscript_id', $manuscript->id)
             ->where('user_id', Auth::id())
-            ->where('stage', 'editor_recommendation')
+            ->where('stage', $stageToSave)
             ->first();
 
         if ($existingFeedback) {
@@ -201,14 +204,66 @@ class EditorController extends Controller
             'manuscript_id' => $manuscript->id,
             'user_id' => Auth::id(),
             'role_type' => 'editor',
-            'stage' => 'editor_recommendation', // Narerekord kung saang stage
+            'stage'          => $stageToSave, 
             'recommendation' => $request->editor_recommendation,
             'remarks' => $request->editor_comments,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
-        return redirect()->route('editor.manuscripts.stage', [$manuscript, 'editor_recommendation'])
-                         ->with('success', 'Editor recommendation successfully submitted to the Editor-in-Chief.');
+        $redirectRoute = $stageToSave === 'revision_recommendation' ? 'revision' : 'editor_recommendation';
+
+        return redirect()->route('editor.manuscripts.stage', [$manuscript, $redirectRoute])
+                         ->with('success', 'Recommendation successfully submitted to the Editor-in-Chief.');
+    }
+
+    public function storePostRevisionAction(Request $request, Manuscript $manuscript)
+    {
+        $request->validate([
+            'action_type' => 'required|in:direct_recommendation,second_round_review',
+            'editor_comments' => 'nullable|string',
+        ]);
+
+        // ... (Kung ang action ay second_round_review) ...
+        if ($request->action_type === 'second_round_review') {
+            
+            $request->validate([
+                'selected_files' => 'required|array|min:1',
+                'selected_files.*' => 'exists:manuscript_files,id'
+            ], [
+                'selected_files.required' => 'Please select at least one file to proceed with the next round.'
+            ]);
+
+            $currentRound = $manuscript->current_round ?? 1;
+            $nextRound = $currentRound + 1;
+
+            $manuscript->update([
+                'stage' => 'peer_review',
+                'current_round' => $nextRound
+            ]);
+
+            // 🟢 I-RESET ang pagiging is_selected ng lahat ng files patungong FALSE
+            $manuscript->files()->update(['is_selected' => false]);
+            
+            // 🟢 Gawing TRUE ang is_selected ng mga partikular na files na chineck sa modal
+            $manuscript->files()->whereIn('id', $request->selected_files)->update(['is_selected' => true]);
+
+            // I-log ang feedback action
+            DB::table('editorial_feedbacks')->insert([
+                // ... same feedback logging details as provided before ...
+                'manuscript_id' => $manuscript->id,
+                'user_id' => Auth::id(),
+                'role_type' => 'editor',
+                'stage' => 'revision_action',
+                'recommendation' => 'second_round_review',
+                'round' => $currentRound,
+                'remarks' => $request->editor_comments ?? 'Editor initiated a new peer review round.',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            return redirect()->route('editor.manuscripts.stage', [$manuscript, 'reviewer_assignment'])
+                             ->with('success', "Round {$nextRound} initiated. Selected files are queued. You may now assign reviewers.");
+        }
     }
 }

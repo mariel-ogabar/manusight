@@ -87,8 +87,10 @@
                         <div class="space-y-4">
                             @php
                                 $validFeedbacks = $manuscript->feedbacks->filter(function($f) {
-                                    return !empty(trim($f->remarks)) || !empty($f->file_path);
-                                });
+                                    $fStage = empty($f->stage) ? 'initial_assessment' : $f->stage;
+                                    // 🟢 Tanging mga 'initial_assessment' feedbacks lang
+                                    return $fStage === 'initial_assessment' && (!empty(trim($f->remarks)) || !empty($f->file_path));
+                                })->sortBy('created_at');
                             @endphp
 
                             @forelse($validFeedbacks as $feedback)
@@ -138,7 +140,20 @@
                         </div>
 
                         @php 
+                            $initialApproval = DB::table('editorial_feedbacks')
+                                ->where('manuscript_id', $manuscript->id)
+                                ->where('role_type', 'eic')
+                                ->where('recommendation', 'approve')
+                                ->orderBy('created_at', 'desc')
+                                ->first();
+
                             $revisionFiles = $manuscript->files->where('version', '>', 1); 
+                            
+                            if ($initialApproval) {
+                                $revisionFiles = $revisionFiles->where('created_at', '<=', $initialApproval->created_at);
+                            }
+                            
+                            $revisionFiles = $revisionFiles->sortByDesc('created_at');
                         @endphp
 
                         <div class="space-y-3">
