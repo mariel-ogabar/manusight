@@ -104,7 +104,13 @@ class TwgController extends Controller
             $manuscript->journal &&
             $manuscript->journal->twg_coordinator_id === $user->id;
 
-        if (!$isCoordinatorForJournal && !$user->hasRole('eic')) {
+        $isAssignedProductionMember =
+            in_array($user->id, [
+                $manuscript->assigned_copyeditor_id,
+                $manuscript->assigned_typesetter_id,
+            ], true);
+
+        if (!$isCoordinatorForJournal && !$isAssignedProductionMember && !$user->hasRole('eic')) {
             abort(
                 403,
                 'Unauthorized access to this manuscript workflow.'
@@ -115,11 +121,37 @@ class TwgController extends Controller
             'journal',
             'user',
             'files',
-            'feedbacks',
+            'feedbacks.user',
             'assignedCopyeditor',
             'assignedTypesetter',
             'issues',
         ]);
+
+        // Reuse the existing EIC "Note to TWG" entered during endorsement.
+        // It is displayed as handoff information; no new EIC comment/input is created.
+        $eicNote = $manuscript->feedbacks
+            ->where('role_type', 'twg')
+            ->where('stage', 'twg_endorsement')
+            ->where('recommendation', '!=', 'not_endorse')
+            ->sortByDesc('created_at')
+            ->first();
+
+        // Coordinator instructions are separate for the two production roles.
+        $copyeditingNote = $manuscript->feedbacks
+            ->where('role_type', 'twg')
+            ->where('stage', 'twg_role_assignment')
+            ->where('recommendation', 'copyediting_instruction')
+            ->sortByDesc('created_at')
+            ->first();
+
+        $typesettingNote = $manuscript->feedbacks
+            ->where('role_type', 'twg')
+            ->where('stage', 'twg_role_assignment')
+            ->where('recommendation', 'typesetting_instruction')
+            ->sortByDesc('created_at')
+            ->first();
+
+        $isCoordinator = $isCoordinatorForJournal;
 
         $stage = $stage ?? 'twg_role_assignment';
 
@@ -161,7 +193,11 @@ class TwgController extends Controller
             compact(
                 'manuscript',
                 'stage',
-                'twgMembers'
+                'twgMembers',
+                'eicNote',
+                'copyeditingNote',
+                'typesettingNote',
+                'isCoordinator'
             )
         );
     }
@@ -176,13 +212,42 @@ class TwgController extends Controller
         $request->validate([
             'assigned_copyeditor_id' => 'required|exists:users,id',
             'assigned_typesetter_id' => 'required|exists:users,id',
+            'copyediting_note'      => 'nullable|string|max:2000',
+            'typesetting_note'      => 'nullable|string|max:2000',
         ]);
+
+        if (
+            !$manuscript->journal ||
+            $manuscript->journal->twg_coordinator_id !== Auth::id()
+        ) {
+            abort(403, 'Only the assigned TWG Coordinator can assign roles.');
+        }
 
         $manuscript->update([
             'assigned_copyeditor_id' => $request->assigned_copyeditor_id,
             'assigned_typesetter_id' => $request->assigned_typesetter_id,
             'production_stage'       => 'copyediting_review',
         ]);
+
+        if ($request->filled('copyediting_note')) {
+            $manuscript->feedbacks()->create([
+                'user_id'        => Auth::id(),
+                'role_type'      => 'twg',
+                'stage'          => 'twg_role_assignment',
+                'remarks'        => $request->copyediting_note,
+                'recommendation' => 'copyediting_instruction',
+            ]);
+        }
+
+        if ($request->filled('typesetting_note')) {
+            $manuscript->feedbacks()->create([
+                'user_id'        => Auth::id(),
+                'role_type'      => 'twg',
+                'stage'          => 'twg_role_assignment',
+                'remarks'        => $request->typesetting_note,
+                'recommendation' => 'typesetting_instruction',
+            ]);
+        }
 
         /*
          * Notify Copyeditor
@@ -192,9 +257,15 @@ class TwgController extends Controller
         );
 
         if ($copyeditor) {
+            $message = "You've been assigned as Copyeditor to manuscript {$manuscript->reference_no} ({$manuscript->title}).";
+
+            if ($request->filled('copyediting_note')) {
+                $message .= " TWG Coordinator instruction: {$request->copyediting_note}";
+            }
+
             $copyeditor->notify(
                 new ManuscriptNotification(
-                    "You've been assigned as Copyeditor to manuscript {$manuscript->reference_no} ({$manuscript->title}).",
+                    $message,
                     route(
                         'twg.manuscripts.stage',
                         [$manuscript, 'copyediting_review']
@@ -211,9 +282,15 @@ class TwgController extends Controller
         );
 
         if ($typesetter) {
+            $message = "You've been assigned as Typesetter to manuscript {$manuscript->reference_no} ({$manuscript->title}).";
+
+            if ($request->filled('typesetting_note')) {
+                $message .= " TWG Coordinator instruction: {$request->typesetting_note}";
+            }
+
             $typesetter->notify(
                 new ManuscriptNotification(
-                    "You've been assigned as Typesetter to manuscript {$manuscript->reference_no} ({$manuscript->title}).",
+                    $message,
                     route(
                         'twg.manuscripts.stage',
                         [$manuscript, 'typesetting_layout_review']

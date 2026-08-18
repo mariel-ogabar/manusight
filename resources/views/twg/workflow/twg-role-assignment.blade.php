@@ -55,6 +55,7 @@
 
                         </div>
 
+                        @if($isCoordinator)
                         <form method="POST"
                               action="{{ route('twg.manuscripts.assign-roles', $manuscript) }}"
                               class="space-y-5">
@@ -151,6 +152,36 @@
 
                             </div>
 
+                            <!-- COPYEDITING INSTRUCTIONS -->
+                            <div class="space-y-2">
+                                <label for="copyediting_note" class="block text-xs font-bold text-gray-700 uppercase">
+                                    Notes / Instructions for Copyeditor
+                                </label>
+                                <textarea
+                                    id="copyediting_note"
+                                    name="copyediting_note"
+                                    rows="4"
+                                    maxlength="2000"
+                                    class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500"
+                                    placeholder="Instructions, priorities, or reminders for copyediting..."
+                                ></textarea>
+                            </div>
+
+                            <!-- TYPESETTING INSTRUCTIONS -->
+                            <div class="space-y-2">
+                                <label for="typesetting_note" class="block text-xs font-bold text-gray-700 uppercase">
+                                    Notes / Instructions for Typesetter
+                                </label>
+                                <textarea
+                                    id="typesetting_note"
+                                    name="typesetting_note"
+                                    rows="4"
+                                    maxlength="2000"
+                                    class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500"
+                                    placeholder="Instructions, priorities, or reminders for typesetting and layout..."
+                                ></textarea>
+                            </div>
+
                             <div class="flex justify-end pt-3 border-t">
 
                                 <button
@@ -166,6 +197,15 @@
                             </div>
 
                         </form>
+                        @else
+                            <div class="p-4 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-600">
+                                You are assigned to this manuscript as
+                                <strong>
+                                    {{ Auth::id() === $manuscript->assignedCopyeditor?->id ? 'Copyeditor' : 'Typesetter' }}
+                                </strong>.
+                                The instructions for your role are shown in the Assignment Summary.
+                            </div>
+                        @endif
 
                     </div>
 
@@ -204,6 +244,36 @@
                             </p>
 
                         </div>
+
+                        <!-- EIC NOTE TO TWG -->
+                        @if($eicNote && $eicNote->remarks)
+                            <div class="p-3 bg-gray-50 rounded-xl border border-gray-200 text-xs text-gray-700 space-y-1">
+                                <p class="font-bold text-gray-900 uppercase tracking-wide">
+                                    Note to TWG
+                                </p>
+                                <p class="text-gray-700 whitespace-pre-line">{{ $eicNote->remarks }}</p>
+                            </div>
+                        @endif
+
+                        <!-- COPYEDITING INSTRUCTIONS -->
+                        @if($copyeditingNote && $copyeditingNote->remarks)
+                            <div class="p-3 bg-gray-50 rounded-xl border border-gray-200 text-xs text-gray-700 space-y-1">
+                                <p class="font-bold text-gray-900 uppercase tracking-wide">
+                                    Copyediting Instructions
+                                </p>
+                                <p class="text-gray-700 whitespace-pre-line">{{ $copyeditingNote->remarks }}</p>
+                            </div>
+                        @endif
+
+                        <!-- TYPESETTING INSTRUCTIONS -->
+                        @if($typesettingNote && $typesettingNote->remarks)
+                            <div class="p-3 bg-gray-50 rounded-xl border border-gray-200 text-xs text-gray-700 space-y-1">
+                                <p class="font-bold text-gray-900 uppercase tracking-wide">
+                                    Typesetting Instructions
+                                </p>
+                                <p class="text-gray-700 whitespace-pre-line">{{ $typesettingNote->remarks }}</p>
+                            </div>
+                        @endif
 
                         <!-- TWG COORDINATOR -->
                         <div class="p-3 bg-gray-50 rounded-xl border border-gray-200 text-xs text-gray-700 space-y-1">
