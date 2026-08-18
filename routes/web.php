@@ -40,7 +40,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 return (new EditorController)->index(request());
             }
 
-            if ($user->hasAnyRole(['twg_coordinator', 'twg_copyeditor', 'twg_typesetter'])) {
+            if ($user->hasAnyRole(['twg_coordinator', 'twg_member'])) {
                 return (new TwgController)->index(request());
             }
 
@@ -125,7 +125,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 
     // TWG ROUTES
-    Route::middleware(['role:twg_coordinator|twg_copyeditor|twg_typesetter'])->prefix('twg')->name('twg.')->group(function () {
+    Route::middleware(['role:twg_coordinator|twg_member'])->prefix('twg')->name('twg.')->group(function () {
         Route::get('/dashboard', [TwgController::class, 'index'])->name('dashboard');
         Route::get('/manuscripts', [TwgController::class, 'index'])->name('manuscripts.index');
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [TwgController::class, 'show'])

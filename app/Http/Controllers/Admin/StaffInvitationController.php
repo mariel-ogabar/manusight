@@ -20,10 +20,8 @@ class StaffInvitationController extends Controller
         'eic',
         'editor',
         'reviewer',
-        'publication_director',
         'twg_coordinator',
-        'twg_copyeditor',
-        'twg_typesetter',
+        'twg_member',
     ];
 
     public function index()
@@ -64,7 +62,7 @@ class StaffInvitationController extends Controller
 
     public function create()
     {
-        $roles = Role::whereIn('name', ['editor', 'reviewer', 'publication_director', 'twg_coordinator', 'twg_copyeditor', 'twg_typesetter'])->get();
+        $roles = Role::whereIn('name', self::STAFF_ROLES)->get();
         return view('eic.staff.create', compact('roles'));
     }
 
