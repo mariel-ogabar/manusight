@@ -6,7 +6,16 @@
     </x-slot>
 
     @php
-        $isEndorsed = in_array($manuscript->stage, ['production']) || $manuscript->feedbacks->where('role_type', 'twg')->where('recommendation', '!=', 'not_endorse')->isNotEmpty();
+        // Endorsement status must come from actual TWG-role feedback, not from
+        // $manuscript->stage. The stage flips to 'production' the instant the EIC
+        // clicks Accept on the Final Editorial Decision screen, before the EIC has
+        // even reached this page. Checking the raw stage here made "Forward to TWG"
+        // and "Send Back" disappear immediately on arrival, so the EIC could never
+        // actually choose, it always looked pre-decided.
+        $isEndorsed = $manuscript->feedbacks
+            ->where('role_type', 'twg')
+            ->where('recommendation', '!=', 'not_endorse')
+            ->isNotEmpty();
         $productionFiles = $manuscript->files->where('is_selected', true);
         $finalDecision = $manuscript->feedbacks->where('role_type', 'eic')->where('stage', 'final_editorial_decision')->sortByDesc('created_at')->first();
         $twgHistory = $manuscript->feedbacks->where('role_type', 'twg')->sortByDesc('created_at');
