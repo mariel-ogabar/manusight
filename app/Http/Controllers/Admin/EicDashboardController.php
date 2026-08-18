@@ -313,11 +313,6 @@ class EicDashboardController extends Controller
             'recommendation' => $request->decision,
         ]);
 
-        // "Send Back": the EIC changed their mind. The manuscript returns to
-        // Final Editorial Decision, and only the assigned editor is notified with
-        // the reason. This stays an internal editorial matter, standard publishing
-        // practice, an EIC/production disagreement is not routed to the author
-        // unless it turns into an actual revision request later.
         if ($request->decision === 'not_endorse') {
             $manuscript->update(['stage' => 'final_editorial_decision']);
 
@@ -329,13 +324,23 @@ class EicDashboardController extends Controller
                 ));
             }
 
+            if ($manuscript->user_id) {
+                $author = User::find($manuscript->user_id);
+
+                if ($author) {
+                    $author->notify(new ManuscriptNotification(
+                        "Your manuscript ({$manuscript->reference_no}) was returned to the editorial team " .
+                        "for further review before it can proceed to production. The Editor-in-Chief will " .
+                        "follow up with any next steps.",
+                        route('author.manuscripts.stage', $manuscript->id)
+                    ));
+                }
+            }
+
             return redirect()->route('eic.manuscripts.stage', [$manuscript, 'final_editorial_decision'])
-                ->with('success', 'Manuscript was sent back to the Final Editorial Decision stage.');
+                ->with('success', 'Manuscript was sent back to the Final Editorial Decision stage. The editor and author have been notified.');
         }
 
-        // Forward to TWG: notify the TWG Coordinator so they can begin assigning
-        // copyediting/typesetting roles, mirroring the standard editorial-to-production
-        // handoff notification used in journal systems like OJS.
         $manuscript->update(['stage' => 'production']);
 
         $twgCoordinator = $manuscript->journal?->twgCoordinator;
@@ -348,9 +353,6 @@ class EicDashboardController extends Controller
             ));
         }
 
-        // Courtesy status update to the author. Most editorial systems notify the
-        // corresponding author once a manuscript formally enters production, even
-        // though the production work itself stays internal.
         if ($manuscript->user_id) {
             $author = User::find($manuscript->user_id);
 
