@@ -136,8 +136,8 @@ class TwgController extends Controller
         // TWG members available for Copyeditor/Typesetter assignment,
         // annotated with their current active production workload so the
         // Coordinator can see who's already stretched thin before assigning.
-        $twgMembers = User::whereHas('role', function ($q) {
-            $q->where('role_name', 'twg');
+        $twgMembers = User::whereHas('roles', function ($q) {
+            $q->whereIn('name', ['twg_coordinator', 'twg_member']);
         })->get()->map(function (User $member) {
             $member->active_workload = Manuscript::where(function ($q) {
                     // NULL production_stage means production hasn't been
@@ -165,7 +165,6 @@ class TwgController extends Controller
             )
         );
     }
-
 
     /**
      * Assign Copyeditor and Typesetter.
