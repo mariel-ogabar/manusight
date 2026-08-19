@@ -54,7 +54,6 @@ class TwgController extends Controller
             });
         }
 
-        // Filter by production stage
         if ($request->filled('production_stage')) {
             $query->where(
                 'production_stage',
@@ -127,8 +126,6 @@ class TwgController extends Controller
             'issues',
         ]);
 
-        // Reuse the existing EIC "Note to TWG" entered during endorsement.
-        // It is displayed as handoff information; no new EIC comment/input is created.
         $eicNote = $manuscript->feedbacks
             ->where('role_type', 'twg')
             ->where('stage', 'twg_endorsement')
@@ -136,12 +133,8 @@ class TwgController extends Controller
             ->sortByDesc('created_at')
             ->first();
 
-        // The exact files the EIC forwarded when endorsing (same set shown on
-        // the EIC's TWG Endorsement screen) — these are the files the TWG
-        // Coordinator should actually be working from.
         $productionFiles = $manuscript->files->where('is_selected', true);
 
-        // Coordinator instructions are separate for the two production roles.
         $copyeditingNote = $manuscript->feedbacks
             ->where('role_type', 'twg')
             ->where('stage', 'twg_role_assignment')
@@ -158,9 +151,6 @@ class TwgController extends Controller
 
         $isCoordinator = $isCoordinatorForJournal;
 
-        // Once the Coordinator has picked a Copyeditor and Typesetter,
-        // the assignment is final — the form is replaced with a
-        // read-only summary in the view.
         $rolesAssigned = !is_null($manuscript->assigned_copyeditor_id);
 
         $stage = $stage ?? 'twg_role_assignment';
@@ -168,24 +158,15 @@ class TwgController extends Controller
         $viewName = 'twg.workflow.' .
             str_replace('_', '-', $stage);
 
-        // Fallback to role assignment page if the requested
-        // workflow view does not exist.
         if (!view()->exists($viewName)) {
             $viewName = 'twg.workflow.twg-role-assignment';
             $stage = 'twg_role_assignment';
         }
 
-        // TWG members available for Copyeditor/Typesetter assignment,
-        // annotated with their current active production workload so the
-        // Coordinator can see who's already stretched thin before assigning.
         $twgMembers = User::whereHas('roles', function ($q) {
             $q->whereIn('name', ['twg_coordinator', 'twg_member']);
         })->get()->map(function (User $member) {
             $member->active_workload = Manuscript::where(function ($q) {
-                    // NULL production_stage means production hasn't been
-                    // marked as finished — treat it as still active rather
-                    // than silently dropping it (production_stage != '...'
-                    // excludes NULL rows in SQL and undercounts).
                     $q->whereNull('production_stage')
                         ->orWhere('production_stage', '!=', 'ready_for_publication');
                 })
