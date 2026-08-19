@@ -90,6 +90,64 @@ class TwgController extends Controller
         ));
     }
 
+        /**
+     * TWG Member Task Queue — manuscripts assigned to the
+     * logged-in copyeditor or typesetter.
+     */
+    public function taskQueue(Request $request)
+    {
+        /** @var User $user */
+        $user = Auth::user();
+
+        $baseQuery = Manuscript::where('stage', 'production')
+            ->where(function ($q) use ($user) {
+                $q->where('assigned_copyeditor_id', $user->id)
+                    ->orWhere('assigned_typesetter_id', $user->id);
+            });
+
+        $query = (clone $baseQuery)
+            ->with([
+                'journal',
+                'user',
+                'assignedCopyeditor',
+                'assignedTypesetter',
+            ])
+            ->latest();
+
+        if ($request->filled('search')) {
+            $search = $request->input('search');
+
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                    ->orWhere('reference_no', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('production_stage')) {
+            $query->where(
+                'production_stage',
+                $request->input('production_stage')
+            );
+        }
+
+        $list = $query->get();
+
+        $totalCount = (clone $baseQuery)->count();
+
+        $completedCount = (clone $baseQuery)
+            ->where('production_stage', 'ready_for_publication')
+            ->count();
+
+        $inProgressCount = $totalCount - $completedCount;
+
+        return view('twg.taskqueue', compact(
+            'list',
+            'totalCount',
+            'inProgressCount',
+            'completedCount'
+        ));
+    }
+
 
     /**
      * Show a manuscript workflow stage.
