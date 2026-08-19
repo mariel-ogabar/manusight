@@ -28,6 +28,13 @@ class TwgController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
+        // A TWG member reaching this route (e.g. via the "Back to
+        // Dashboard" link on a manuscript workflow page) should still
+        // see their own task queue, not the coordinator dashboard.
+        if (!$user->hasRole('twg_coordinator') && $user->hasRole('twg_member')) {
+            return $this->taskQueue($request);
+        }
+
         // Manuscripts whose journal is assigned to this TWG Coordinator
         // and have reached the production stage.
         $baseQuery = Manuscript::whereHas('journal', function ($q) use ($user) {
