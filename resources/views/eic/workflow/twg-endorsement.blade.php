@@ -7,7 +7,19 @@
 
     @php
         $isEndorsed = in_array($manuscript->stage, ['production']) || $manuscript->feedbacks->where('role_type', 'twg')->where('recommendation', '!=', 'not_endorse')->isNotEmpty();
-        $productionFiles = $manuscript->files->where('is_selected', true);
+        
+        // 🟢 KUNIN ANG MGA NAPILING PRODUCTION FILE IDS MULA SA HULING EIC ACCEPT FEEDBACK RECORD
+        $latestAcceptFeedback = $manuscript->feedbacks
+            ->where('role_type', 'eic')
+            ->where('recommendation', 'accept')
+            ->sortByDesc('created_at')
+            ->first();
+
+        $productionFileIds = $latestAcceptFeedback ? (json_decode($latestAcceptFeedback->file_path, true) ?? []) : [];
+        
+        // Kunin ang mga eksaktong file gamit ang ID na isinave sa modal
+        $productionFiles = \App\Models\ManuscriptFile::whereIn('id', $productionFileIds)->get();
+
         $finalDecision = $manuscript->feedbacks->where('role_type', 'eic')->where('stage', 'final_editorial_decision')->sortByDesc('created_at')->first();
         $twgHistory = $manuscript->feedbacks->where('role_type', 'twg')->sortByDesc('created_at');
         $twgCoordinator = $manuscript->journal?->twgCoordinator;

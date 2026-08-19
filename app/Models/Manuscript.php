@@ -22,6 +22,7 @@ class Manuscript extends Model
         'production_stage',
         'assigned_copyeditor_id',
         'assigned_typesetter_id',
+        'current_round'
     ];
 
     public function journal()

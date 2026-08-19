@@ -20,7 +20,7 @@ class EicDashboardController extends Controller
         return view('eic.dashboard', compact('manuscripts'));
     }
 
-    public function show(Manuscript $manuscript, $stage = null)
+    public function show(Manuscript $manuscript, $stage = null, $round = null)
     {
         $dbStage = is_object($manuscript->stage) ? ($manuscript->stage->value ?? 'initial_assessment') : ($manuscript->stage ?? 'initial_assessment');
 
@@ -33,9 +33,7 @@ class EicDashboardController extends Controller
             if ($dbStage === 'initial_assessment') {
                 $targetStage = $isApproved ? 'agreement_confirmation' : 'initial_assessment';
             } 
-            // KUNG MAY ASSIGNED EDITOR NA, HUWAG NA HUWAG MO NA SIYANG IBABATO SA EDITOR ASSIGNMENT
             elseif ($manuscript->assigned_editor_id) {
-                // Kung nasa revision, ipakita ang final decision para makita ng EIC ang latest feedback
                 $targetStage = ($dbStage === 'revision') ? 'final_editorial_decision' : 'final_editorial_decision';
             }
             elseif ($dbStage === 'peer_review') {
@@ -51,6 +49,9 @@ class EicDashboardController extends Controller
         }
         
         $manuscript->load(['journal', 'files', 'feedbacks', 'assignedEditor', 'reviews.reviewer']);
+
+        $currentRound = $manuscript->current_round ?? 1;
+        $round = $round ? (int)$round : $currentRound;
 
         $editorFeedbacks = DB::table('editorial_feedbacks')
             ->where('manuscript_id', $manuscript->id)
@@ -81,7 +82,7 @@ class EicDashboardController extends Controller
         }
 
         // MAHALAGA: Ipasa ang $stage sa view gamit ang compact
-        return view($viewName, compact('manuscript', 'stage', 'editorFeedbacks'));
+        return view($viewName, compact('manuscript', 'stage','round', 'currentRound', 'editorFeedbacks'));
     }
 
     public function assessInitial(Request $request, Manuscript $manuscript)
@@ -120,7 +121,12 @@ class EicDashboardController extends Controller
         // 2. Kung aprubado, i-save/i-sync ang mga napiling files ng EIC para sa susunod na stage
         if ($request->decision === 'approve' && $request->has('selected_files')) {
             $manuscript->files()->update(['is_selected' => false]);
-            $manuscript->files()->whereIn('id', $request->input('selected_files'))->update(['is_selected' => true]);
+            
+            // 🟢 I-update ang is_selected pati na rin ang round_assigned tungo sa kasalukuyang round (defaulting to 1)
+            $manuscript->files()->whereIn('id', $request->input('selected_files'))->update([
+                'is_selected' => true,
+                'round_assigned' => $manuscript->current_round ?? 1
+            ]);
         }
 
         // 3. I-update ang stage ng manuscript
@@ -199,26 +205,22 @@ class EicDashboardController extends Controller
         $filePaths = [];
         if ($request->hasFile('revision_files')) {
             foreach ($request->file('revision_files') as $file) {
-                // I-save ang file sa storage
                 $path = $file->store("manuscripts/{$manuscript->id}/revisions", 'public');
                 $filePaths[] = $path;
             }
         }
 
-        // 1. Kunin ang remarks na isinulat ni EIC
         $remarks = $request->remarks ?? 'Final decision processed.';
 
-        // 2. KUNG MAY PINILING ISAMANG REVIEWER COMMENTS, ISAMA ITO SA REMARKS
-        if ($request->has('include_reviews')) {
-            $includedReviews = \App\Models\Review::whereIn('id', $request->include_reviews)->get();
+        // if ($request->has('include_reviews')) {
+        //    $includedReviews = \App\Models\Review::whereIn('id', $request->include_reviews)->get();
             
-            $remarks .= "\n\n--- Reviewer Feedback Summary ---\n";
-            foreach ($includedReviews as $rev) {
-                $remarks .= "\n• " . ($rev->comments_to_author_and_editor ?? 'No comments provided.') . "\n";
-            }
-        }
+        //    $remarks .= "\n\n--- Reviewer Feedback Summary ---\n";
+        //    foreach ($includedReviews as $rev) {
+        //        $remarks .= "\n• " . ($rev->comments_to_author_and_editor ?? 'No comments provided.') . "\n";
+        //    }
+        // }
 
-        // 1. I-save sa editorial_feedbacks table
         EditorialFeedback::create([
             'manuscript_id' => $manuscript->id,
             'user_id' => Auth::id(),
@@ -227,12 +229,12 @@ class EicDashboardController extends Controller
             'recommendation' => $request->decision,
             'remarks' => $remarks,
             'deadline' => $request->deadline,
-            'file_path' => !empty($filePaths) ? json_encode($filePaths) : null,
+            'round' => $manuscript->current_round,
+            'file_path' => !empty($request->selected_file_ids) ? json_encode($request->selected_file_ids) : (!empty($filePaths) ? json_encode($filePaths) : null),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
-        // 2. Tukuyin ang susunod na stage sa database
         $nextStage = match ($request->decision) {
             'accept'           => 'production', 
             'minor_revision'   => 'revision',
@@ -241,18 +243,10 @@ class EicDashboardController extends Controller
             default            => 'final_editorial_decision',
         };
 
-        // 3. Kung 'accept', i-update ang is_selected ng mga piniling files
-        if ($request->decision === 'accept' && $request->has('selected_file_ids')) {
-            $manuscript->files()->update(['is_selected' => false]);
-            $manuscript->files()->whereIn('id', $request->selected_file_ids)->update(['is_selected' => true]);
-        }
-
-        // 4. I-update ang stage ng manuscript sa database
         $manuscript->update(['stage' => $nextStage]);
 
         $redirectStage = ($request->decision === 'accept') ? 'twg_endorsement' : $nextStage;
 
-        // 5. I-redirect nang diretso sa tamang workflow stage view sa halip na sa dashboard
         return redirect()->route('eic.manuscripts.stage', [$manuscript, $redirectStage])
             ->with('success', 'Final decision submitted successfully.');
     }

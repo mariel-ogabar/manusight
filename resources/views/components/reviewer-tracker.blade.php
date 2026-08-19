@@ -9,23 +9,31 @@
 
     $stagesKeys = array_keys($stages);
 
+    $currentRound = request()->route('round') ?? 
+                    DB::table('manuscript_reviewer')
+                        ->where('reviewer_id', auth()->id())
+                        ->where('manuscript_id', $manuscript->id)
+                        ->max('round') ?? 1;
+
     $pivotData = DB::table('manuscript_reviewer')
         ->where('reviewer_id', auth()->id())
         ->where('manuscript_id', $manuscript->id)
+        ->where('round', $currentRound)
         ->first();
 
     $reviewStatus = $pivotData->status ?? 'invited';
     $urlStage = $stage ?? $viewingStage ?? request()->route('stage');
 
     if ($urlStage === 'review') {
-        session()->put('reached_review_' . $manuscript->id, true);
+        session()->put('reached_review_' . $manuscript->id . '_round_' . $currentRound, true);
     }
 
     $hasDraft = \App\Models\Review::where('manuscript_id', $manuscript->id)
                                   ->where('reviewer_id', auth()->id())
+                                  ->where('round', $currentRound)
                                   ->exists();
                                   
-    $hasReachedReview = session('reached_review_' . $manuscript->id, false) || $hasDraft;
+    $hasReachedReview = session('reached_review_' . $manuscript->id . '_round_' . $currentRound, false) || $hasDraft;
 
     $maxAllowedIndex = 0;
     if (in_array($reviewStatus, ['review_submitted', 'completed'])) {

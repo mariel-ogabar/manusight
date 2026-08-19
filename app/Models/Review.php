@@ -11,6 +11,7 @@ class Review extends Model
     protected $fillable = [
         'manuscript_id',
         'reviewer_id',
+        'round',
         'comments_to_editor',
         'comments_to_author_and_editor',
         'recommendation',

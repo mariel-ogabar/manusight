@@ -5,6 +5,12 @@
         </h2>
     </x-slot>
 
+    @php
+        $isAcceptedForProduction = in_array($manuscript->stage, ['production']);
+        $isPastRound = $round < ($manuscript->current_round ?? 1);
+        $isDisabled = $isAcceptedForProduction || $isPastRound;
+    @endphp
+
     <div class="py-6 px-4 sm:px-6 max-w-7xl mx-auto w-full" x-data="{ openInviteModal: false }">
         
         <a href="{{ route('editor.dashboard') }}" class="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#11244E] transition-colors mb-4">
@@ -19,6 +25,8 @@
             <!-- ================= EDITOR TRACKER ================= -->
             <x-editor-tracker :manuscript="$manuscript" :viewingStage="$stage ?? null" />
             <!-- ================= END TRACKER ================= -->
+
+            <x-round-tabs :manuscript="$manuscript" :stage="$stage" :round="$round" />
 
             <!-- Success Message -->
             @if(session('success'))
@@ -35,7 +43,7 @@
                 </div>
 
                 <div class="space-y-3">
-                    @forelse($manuscript->files->where('is_selected', true) as $file)
+                    @forelse($manuscript->files->where('is_selected', true)->where('round_assigned', $round) as $file)
                         <div class="p-4 border border-gray-200 rounded-lg flex items-center justify-between bg-gray-50/50">
                             <div class="flex items-center space-x-3">
                                 <div class="text-blue-600">
@@ -72,7 +80,7 @@
                         </div>
                     @empty
                         <div class="p-6 text-center text-sm text-gray-500 bg-gray-50 rounded-lg border border-dashed">
-                            No review files selected by the EIC yet.
+                            No review files assigned for Round {{ $round }}.
                         </div>
                     @endforelse
                 </div>
@@ -86,7 +94,10 @@
                         <p class="text-xs text-gray-500">List of reviewers invited or assigned to review this manuscript</p>
                     </div>
                     <!-- DITO ILALAGAY ANG BUTTON NA MAGBUBUKAS NG MODAL -->
-                    <button @click="openInviteModal = true" type="button" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md transition flex items-center space-x-1.5">
+                    <button @if(!$isDisabled) @click="openInviteModal = true" @endif 
+                        type="button" 
+                        {{ $isDisabled ? 'disabled' : '' }} 
+                        class="px-4 py-2 rounded-xl text-xs font-bold shadow-md transition flex items-center space-x-1.5 {{ $isDisabled ? 'bg-gray-200 text-gray-400 cursor-not-allowed shadow-none' : 'bg-indigo-600 hover:bg-indigo-700 text-white' }}">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                         <span>Assign Reviewer</span>
                     </button>
@@ -103,7 +114,7 @@
                             </tr>
                         </thead>
                         <tbody class="bg-white divide-y divide-gray-200">
-                            @forelse($manuscript->reviewers as $rev)
+                            @forelse($manuscript->reviewers()->wherePivot('round', $round)->get() as $rev)
                                 @php
                                     $revStatus = $rev->pivot->status ?? 'invited';
                                     $badgeColor = match($revStatus) {
@@ -164,7 +175,8 @@
                     <!-- Modal Body (Dito lang mag-a-scroll) -->
                     <form id="inviteReviewerForm" action="{{ route('editor.manuscripts.assign-reviewers', $manuscript) }}" method="POST" class="p-6 overflow-y-auto space-y-6 flex-1">
                         @csrf
-
+                        
+                        <input type="hidden" name="round" value="{{ $round }}">
                         <!-- Select Reviewers -->
                         <div>
                             <div class="flex justify-between items-center mb-2">

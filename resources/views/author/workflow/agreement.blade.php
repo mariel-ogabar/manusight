@@ -51,13 +51,16 @@
                         'layout_approval' => 7,
                         'final_proof' => 8,
                         'publication' => 9,
+                        'editor_assignment' => 3,
+                        'final_editorial_decision' => 4,
+                        'production' => 5,
                     ];
 
                     $dbStageNormalized = $manuscript->stage === 'editor_assignment' ? 'peer_review' : $manuscript->stage;
                     $dbWeight = $stagesOrder[$dbStageNormalized] ?? 1;
                     $thisStageWeight = $stagesOrder['agreement_confirmation'] ?? 2;
 
-                    $isAlreadyAgreed = $dbWeight > $thisStageWeight;
+                    $isAlreadyAgreed = $dbWeight > $thisStageWeight || $manuscript->stage !== 'agreement_confirmation';
                 @endphp
 
                 @if($isAlreadyAgreed)
@@ -66,7 +69,6 @@
                             <svg class="w-5 h-5 text-emerald-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                             <span>You have successfully confirmed and agreed to the terms and conditions for this manuscript.</span>
                         </div>
-                        <p class="text-xs text-emerald-700">This stage is already completed. Your manuscript is currently moving forward in the workflow.</p>
                     </div>
 
                 @else
@@ -84,9 +86,6 @@
                         @enderror
 
                         <div class="flex justify-between items-center">
-                            <a href="{{ route('dashboard') }}" class="px-5 py-2.5 bg-gray-200 text-gray-700 rounded-xl text-sm font-bold hover:bg-gray-300 transition">
-                                ← Back to Dashboard
-                            </a>
                             <button type="submit" class="bg-indigo-600 text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-indigo-500 shadow">
                                 Confirm & Proceed
                             </button>
