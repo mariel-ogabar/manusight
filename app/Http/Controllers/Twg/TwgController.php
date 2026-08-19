@@ -93,6 +93,161 @@ class TwgController extends Controller
 
 
     /**
+     * TWG Manuscripts Index List
+     */
+    public function manuscriptsIndex(Request $request)
+    {
+        /** @var User $user */
+        $user = Auth::user();
+
+        $query = Manuscript::whereHas('journal', function ($q) use ($user) {
+                $q->where('twg_coordinator_id', $user->id);
+            })
+            ->where('stage', 'production')
+            ->with(['user', 'assignedCopyeditor', 'assignedTypesetter'])
+            ->latest();
+
+        if ($request->filled('search')) {
+            $search = $request->input('search');
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                    ->orWhere('reference_no', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('production_stage')) {
+            $query->where('production_stage', $request->input('production_stage'));
+        }
+
+        $list = $query->get();
+
+        return view('twg.manuscripts.index', compact('list'));
+    }
+
+
+    /**
+     * TWG Print & Distribution View
+     */
+    public function printDistribution(Request $request)
+    {
+        /** @var User $user */
+        $user = Auth::user();
+
+        $manuscripts = Manuscript::whereHas('journal', function ($q) use ($user) {
+                $q->where('twg_coordinator_id', $user->id);
+            })
+            ->where('stage', 'production')
+            ->with(['journal', 'user', 'assignedCopyeditor', 'assignedTypesetter'])
+            ->latest()
+            ->get();
+
+        return view('twg.print-distribution', compact('manuscripts'));
+    }
+
+
+    /**
+     * Copyeditor Dashboard View
+     */
+    public function copyeditorDashboard(Request $request)
+    {
+        /** @var User $user */
+        $user = Auth::user();
+
+        $assignedManuscripts = Manuscript::where('assigned_copyeditor_id', $user->id)
+            ->with(['journal', 'user'])
+            ->latest()
+            ->get();
+
+        $assignedCount = $assignedManuscripts->count();
+        $inProgressCount = $assignedManuscripts->where('production_stage', 'copyediting_review')->count();
+        $submittedCount = $assignedManuscripts->where('production_stage', '!=', 'copyediting_review')->count();
+        $pendingStartCount = $assignedManuscripts->whereNull('production_stage')->count();
+
+        return view('twg.copyeditor-dashboard', compact(
+            'assignedManuscripts',
+            'assignedCount',
+            'inProgressCount',
+            'submittedCount',
+            'pendingStartCount'
+        ));
+    }
+
+
+    /**
+     * Layout Artist Dashboard View
+     */
+    public function layoutArtistDashboard(Request $request)
+    {
+        /** @var User $user */
+        $user = Auth::user();
+
+        $assignedManuscripts = Manuscript::where('assigned_typesetter_id', $user->id)
+            ->with(['journal', 'user'])
+            ->latest()
+            ->get();
+
+        $assignedCount = $assignedManuscripts->count();
+        $inProgressCount = $assignedManuscripts->where('production_stage', 'typesetting_layout_review')->count();
+        $submittedCount = $assignedManuscripts->where('production_stage', '!=', 'typesetting_layout_review')
+            ->where('production_stage', '!=', null)
+            ->count();
+        $pendingStartCount = $assignedManuscripts->whereNull('production_stage')->count();
+
+        return view('twg.layout-artist-dashboard', compact(
+            'assignedManuscripts',
+            'assignedCount',
+            'inProgressCount',
+            'submittedCount',
+            'pendingStartCount'
+        ));
+    }
+
+
+    /**
+     * Handle Sidebar Role Switching
+     */
+    public function switchRole($role)
+    {
+        /** @var User $user */
+        $user = Auth::user();
+
+        switch ($role) {
+            case 'coordinator':
+                return redirect()->route('twg.dashboard');
+
+            case 'copyeditor':
+                return redirect()->route('twg.copyeditor.dashboard');
+
+            case 'layout-artist':
+                return redirect()->route('twg.layout-artist.dashboard');
+
+            case 'production':
+                $assignedManuscripts = Manuscript::whereHas('journal', function ($q) use ($user) {
+                        $q->where('twg_coordinator_id', $user->id);
+                    })->where('stage', 'production')->with(['journal', 'user'])->latest()->get();
+                return view('twg.production-dashboard', compact('assignedManuscripts'));
+
+            case 'print':
+                $assignedManuscripts = Manuscript::where('production_stage', 'final_proof_generation')
+                    ->with(['journal', 'user'])
+                    ->latest()
+                    ->get();
+                return view('twg.print-dashboard', compact('assignedManuscripts'));
+
+            case 'distribution':
+                $assignedManuscripts = Manuscript::where('production_stage', 'ready_for_publication')
+                    ->with(['journal', 'user'])
+                    ->latest()
+                    ->get();
+                return view('twg.distribution-dashboard', compact('assignedManuscripts'));
+
+            default:
+                return redirect()->route('twg.dashboard');
+        }
+    }
+
+
+    /**
      * Show a manuscript workflow stage.
      */
     public function show(Manuscript $manuscript, $stage = null)
