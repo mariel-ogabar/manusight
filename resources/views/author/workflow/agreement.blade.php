@@ -45,22 +45,15 @@
                         'initial_assessment' => 1,
                         'agreement_confirmation' => 2,
                         'peer_review' => 3,
-                        'final_acceptance' => 4,
-                        'copyediting_review' => 5,
-                        'cover_approval' => 6,
-                        'layout_approval' => 7,
-                        'final_proof' => 8,
-                        'publication' => 9,
                         'editor_assignment' => 3,
                         'final_editorial_decision' => 4,
                         'production' => 5,
+                        'publication' => 6,
                     ];
 
-                    $dbStageNormalized = $manuscript->stage === 'editor_assignment' ? 'peer_review' : $manuscript->stage;
-                    $dbWeight = $stagesOrder[$dbStageNormalized] ?? 1;
-                    $thisStageWeight = $stagesOrder['agreement_confirmation'] ?? 2;
-
-                    $isAlreadyAgreed = $dbWeight > $thisStageWeight || $manuscript->stage !== 'agreement_confirmation';
+                    // Ang stage lamang sa database na lumampas na sa agreement ang magsasabing "Already Agreed"
+                    // Ibig sabihin, kapag peer_review, editor_assignment, o mas mataas na ang stage, saka lang true.
+                    $isAlreadyAgreed = in_array($manuscript->stage, ['peer_review', 'editor_assignment', 'final_editorial_decision', 'production', 'publication']);
                 @endphp
 
                 @if($isAlreadyAgreed)

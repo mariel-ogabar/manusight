@@ -21,7 +21,7 @@
             ->where('recommendation', 'not_endorse')
             ->sortByDesc('created_at');
 
-        $isDecisionLocked = $isFinalCompleted || $isPastRound || $hasEicDecisionThisRound;
+        $isDecisionLocked = $isFinalCompleted || $isPastRound || ($hasEicDecisionThisRound && in_array($manuscript->stage, ['final_editorial_decision', 'production', 'rejected']));
 
         // 1. EIC Decision History (Round Filtered)
         $eicFeedbacks = $manuscript->feedbacks
