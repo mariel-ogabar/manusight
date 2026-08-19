@@ -67,9 +67,7 @@ class User extends Authenticatable
              'editor'               => 'editor.dashboard',
              'reviewer'             => 'reviewer.dashboard',
              'twg_coordinator',
-             'twg_copyeditor',
-             'twg_typesetter'       => 'twg.dashboard',
-             'publication_director' => 'publication-director.dashboard', // pending, see Phase 8
+             'twg_member'           => 'twg.dashboard',
              default                => 'author.dashboard',
          };
     }

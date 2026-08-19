@@ -16,6 +16,11 @@
             ->where('round', $round)
             ->isNotEmpty();
 
+        $twgReturnFeedbacks = $manuscript->feedbacks
+            ->where('role_type', 'twg')
+            ->where('recommendation', 'not_endorse')
+            ->sortByDesc('created_at');
+
         $isDecisionLocked = $isFinalCompleted || $isPastRound || $hasEicDecisionThisRound;
 
         // 1. EIC Decision History (Round Filtered)
@@ -108,6 +113,39 @@
                             @endforelse
                         </div>
                     </div>
+
+                    <!-- 🟢 BAGO: RETURNED FROM TWG ENDORSEMENT -->
+                    @if($twgReturnFeedbacks->isNotEmpty())
+                        <div class="bg-white p-6 shadow sm:rounded-lg space-y-4 border-l-4 border-red-500">
+                            <div class="border-b pb-3">
+                                <h3 class="text-lg font-bold text-gray-900">Returned from TWG Endorsement</h3>
+                                <p class="text-xs text-gray-500">The manuscript was sent back before reaching production. Review the reason below.</p>
+                            </div>
+
+                            <div class="space-y-3">
+                                @foreach($twgReturnFeedbacks as $twgFeedback)
+                                    <div class="p-4 border rounded-xl bg-red-50/40 border-red-100 space-y-2">
+                                        <div class="flex justify-between items-center border-b border-red-100 pb-2">
+                                            <span class="px-3 py-1 text-[11px] font-extrabold uppercase rounded-md bg-red-100 text-red-800">
+                                                Sent Back
+                                            </span>
+                                            <span class="text-xs font-semibold text-gray-500 flex items-center">
+                                                <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                                {{ \Carbon\Carbon::parse($twgFeedback->created_at)->format('M d, Y - h:i A') }}
+                                            </span>
+                                        </div>
+
+                                        @if(!empty(trim($twgFeedback->remarks)))
+                                            <div>
+                                                <span class="text-xs font-bold text-gray-500 uppercase">Reason for Sending Back:</span>
+                                                <p class="text-sm text-gray-800 mt-1 bg-white p-3 rounded-lg border border-gray-200 whitespace-pre-line">{{ $twgFeedback->remarks }}</p>
+                                            </div>
+                                        @endif
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
 
                     <!-- EIC's Decision History -->
                     <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">

@@ -12,7 +12,8 @@ class NotificationController extends Controller
     public function index()
     {
         /** @var User $user */
-        $notifications = Auth::user()->notifications()->paginate(10);
+        $user = Auth::user();
+        $notifications = $user->notifications()->paginate(10);
 
         return view('notifications.index', compact('notifications'));
     }
@@ -50,7 +51,7 @@ class NotificationController extends Controller
                     $isEic = $user->hasRole('eic');
                     $isReviewer = $user->hasRole('reviewer');
                     $isEditor = $user->hasRole('editor');
-                    $isTwg = $user->hasAnyRole(['twg_coordinator', 'twg_copyeditor', 'twg_typesetter']);
+                    $isTwg = $user->hasAnyRole(['twg_coordinator', 'twg_member']);
                 // A. Redirection para sa EIC
                 if ($isEic) {
                     $latestEicFeedback = $manuscript->feedbacks->where('role_type', 'eic')->sortByDesc('created_at')->first();

@@ -245,6 +245,44 @@ class EicDashboardController extends Controller
 
         $manuscript->update(['stage' => $nextStage]);
 
+        // 5. Notify the assigned editor and the manuscript's author about this decision.
+        //    Standard editorial practice (as in OJS-style systems): an "editorial
+        //    decision" notification always reaches both the handling editor and the
+        //    corresponding author at the same time, so neither side is left guessing.
+        $editorMessages = [
+            'accept'         => "Manuscript {$manuscript->reference_no} ({$manuscript->title}) was accepted by the EIC and is proceeding to TWG endorsement.",
+            'minor_revision' => "Manuscript {$manuscript->reference_no} ({$manuscript->title}) was sent back for minor revisions.",
+            'major_revision' => "Manuscript {$manuscript->reference_no} ({$manuscript->title}) was sent back for major revisions.",
+            'reject'         => "Manuscript {$manuscript->reference_no} ({$manuscript->title}) was rejected at the final editorial decision stage.",
+        ];
+
+        if ($manuscript->assignedEditor) {
+            $manuscript->assignedEditor->notify(new ManuscriptNotification(
+                $editorMessages[$request->decision] ?? "The final editorial decision for manuscript {$manuscript->reference_no} has been recorded.",
+                route('editor.manuscripts.stage', $manuscript->id)
+            ));
+        }
+
+        if ($manuscript->user_id) {
+            $author = User::find($manuscript->user_id);
+
+            if ($author) {
+                $deadlineText = $request->deadline ? ' Deadline: ' . \Carbon\Carbon::parse($request->deadline)->format('F d, Y') . '.' : '';
+
+                $authorMessage = match ($request->decision) {
+                    'accept' => "Congratulations! Your manuscript ({$manuscript->reference_no}) has been accepted and is now moving into production.",
+                    'minor_revision', 'major_revision' => "Your manuscript ({$manuscript->reference_no}) requires revisions." . ($request->remarks ? " Editor's remarks: {$request->remarks}" : '') . $deadlineText,
+                    'reject' => "We regret to inform you that your manuscript ({$manuscript->reference_no}) was not accepted for publication.",
+                    default => "There has been an update on your manuscript ({$manuscript->reference_no}).",
+                };
+
+                $author->notify(new ManuscriptNotification(
+                    $authorMessage,
+                    route('author.manuscripts.stage', $manuscript->id)
+                ));
+            }
+        }
+
         $redirectStage = ($request->decision === 'accept') ? 'twg_endorsement' : $nextStage;
 
         return redirect()->route('eic.manuscripts.stage', [$manuscript, $redirectStage])
@@ -253,22 +291,75 @@ class EicDashboardController extends Controller
 
     public function submitEndorsement(Request $request, Manuscript $manuscript)
     {
+        // Only "Send Back" needs a mandatory reason. Forwarding to TWG can carry
+        // an optional handoff note instead.
         $request->validate([
             'decision'      => 'required|in:endorse,endorse_with_comments,not_endorse',
-            'justification' => 'nullable|string|max:2000',
+            'justification' => 'required_if:decision,not_endorse|nullable|string|max:2000',
         ]);
 
         EditorialFeedback::create([
             'manuscript_id'  => $manuscript->id,
             'user_id'        => Auth::id(),
             'role_type'      => 'twg',
+            'stage'          => 'twg_endorsement',
             'remarks'        => $request->justification,
             'recommendation' => $request->decision,
         ]);
 
+        if ($request->decision === 'not_endorse') {
+            $manuscript->update(['stage' => 'final_editorial_decision']);
+
+            if ($manuscript->assignedEditor) {
+                $manuscript->assignedEditor->notify(new ManuscriptNotification(
+                    "The EIC returned manuscript {$manuscript->reference_no} ({$manuscript->title}) " .
+                    "from TWG Endorsement back to Final Editorial Decision. Reason: {$request->justification}",
+                    route('editor.manuscripts.stage', $manuscript->id)
+                ));
+            }
+
+            if ($manuscript->user_id) {
+                $author = User::find($manuscript->user_id);
+
+                if ($author) {
+                    $author->notify(new ManuscriptNotification(
+                        "Your manuscript ({$manuscript->reference_no}) was returned to the editorial team " .
+                        "for further review before it can proceed to production. The Editor-in-Chief will " .
+                        "follow up with any next steps.",
+                        route('author.manuscripts.stage', $manuscript->id)
+                    ));
+                }
+            }
+
+            return redirect()->route('eic.manuscripts.stage', [$manuscript, 'final_editorial_decision'])
+                ->with('success', 'Manuscript was sent back to the Final Editorial Decision stage. The editor and author have been notified.');
+        }
+
         $manuscript->update(['stage' => 'production']);
 
+        $twgCoordinator = $manuscript->journal?->twgCoordinator;
+
+        if ($twgCoordinator) {
+            $twgCoordinator->notify(new ManuscriptNotification(
+                "Manuscript {$manuscript->reference_no} ({$manuscript->title}) has been endorsed " .
+                "by the EIC and is ready for TWG production.",
+                route('twg.manuscripts.stage', $manuscript->id)
+            ));
+        }
+
+        if ($manuscript->user_id) {
+            $author = User::find($manuscript->user_id);
+
+            if ($author) {
+                $author->notify(new ManuscriptNotification(
+                    "Your manuscript ({$manuscript->reference_no}) has been endorsed by the " .
+                    "Editor-in-Chief and has entered production.",
+                    route('author.manuscripts.stage', $manuscript->id)
+                ));
+            }
+        }
+
         return redirect()->route('eic.dashboard')
-            ->with('success', 'TWG endorsement submitted successfully.');
+            ->with('success', 'Manuscript forwarded to the TWG Coordinator successfully.');
     }
 }

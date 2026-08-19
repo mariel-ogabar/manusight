@@ -61,8 +61,10 @@
                             <p class="text-xs text-blue-200 mt-0.5 capitalize">
                                 @if($user && $user->hasRole('eic'))
                                     Editor-in-Chief
-                                @elseif($user && $user->hasRole('twg'))
+                                @elseif($user && $user->hasRole('twg_coordinator'))
                                     TWG Coordinator
+                                @elseif($user && $user->hasRole('twg_member'))
+                                    TWG Member
                                 @elseif($user && $user->hasRole('editor'))
                                     Section Editor
                                 @elseif($user && $user->hasRole('reviewer'))
@@ -82,7 +84,7 @@
 
                         @if($currentUser->hasRole('eic'))
                             @include('layouts.eic-navigation')
-                        @elseif($currentUser->hasRole('twg'))
+                        @elseif($currentUser->hasAnyRole(['twg_coordinator', 'twg_member']))
                             @include('layouts.twg-navigation')
                         @elseif($currentUser->hasRole('editor'))
                             @include('layouts.editor-navigation')

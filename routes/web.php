@@ -40,8 +40,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 return (new EditorController)->index(request());
             }
 
-            if ($user->hasAnyRole(['twg_coordinator', 'twg_copyeditor', 'twg_typesetter'])) {
+            if ($user->hasRole('twg_coordinator')) {
                 return (new TwgController)->index(request());
+            }
+
+            if ($user->hasRole('twg_member')) {
+                return (new TwgController)->taskQueue(request());
             }
 
             if ($user->hasRole('reviewer')) {
@@ -128,11 +132,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 
     // TWG ROUTES
-    Route::middleware(['role:twg_coordinator|twg_copyeditor|twg_typesetter'])->prefix('twg')->name('twg.')->group(function () {
+    Route::middleware(['role:twg_coordinator|twg_member'])->prefix('twg')->name('twg.')->group(function () {
         Route::get('/dashboard', [TwgController::class, 'index'])->name('dashboard');
         Route::get('/manuscripts', [TwgController::class, 'index'])->name('manuscripts.index');
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [TwgController::class, 'show'])
             ->name('manuscripts.stage');
+        Route::get('/taskqueue', [TwgController::class, 'taskQueue'])->name('taskqueue');    
     
         Route::post('/manuscripts/{manuscript}/assign-roles', [TwgController::class, 'assignRoles'])
             ->name('manuscripts.assign-roles');
@@ -142,8 +147,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->name('manuscripts.typesetting-review');
         Route::post('/manuscripts/{manuscript}/final-proof', [TwgController::class, 'generateFinalProof'])
             ->name('manuscripts.final-proof');
-    
-        // Issue Management
+    });
+
+    Route::middleware(['role:twg_coordinator'])->prefix('twg')->name('twg.')->group(function () {
         Route::get('/issues', [IssueController::class, 'index'])->name('issues.index');
         Route::post('/manuscripts/{manuscript}/issues', [IssueController::class, 'store'])->name('issues.store');
         Route::patch('/issues/{issue}/status', [IssueController::class, 'updateStatus'])->name('issues.update-status');
