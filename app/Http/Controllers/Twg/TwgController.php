@@ -136,6 +136,11 @@ class TwgController extends Controller
             ->sortByDesc('created_at')
             ->first();
 
+        // The exact files the EIC forwarded when endorsing (same set shown on
+        // the EIC's TWG Endorsement screen) — these are the files the TWG
+        // Coordinator should actually be working from.
+        $productionFiles = $manuscript->files->where('is_selected', true);
+
         // Coordinator instructions are separate for the two production roles.
         $copyeditingNote = $manuscript->feedbacks
             ->where('role_type', 'twg')
@@ -152,6 +157,11 @@ class TwgController extends Controller
             ->first();
 
         $isCoordinator = $isCoordinatorForJournal;
+
+        // Once the Coordinator has picked a Copyeditor and Typesetter,
+        // the assignment is final — the form is replaced with a
+        // read-only summary in the view.
+        $rolesAssigned = !is_null($manuscript->assigned_copyeditor_id);
 
         $stage = $stage ?? 'twg_role_assignment';
 
@@ -195,9 +205,11 @@ class TwgController extends Controller
                 'stage',
                 'twgMembers',
                 'eicNote',
+                'productionFiles',
                 'copyeditingNote',
                 'typesettingNote',
-                'isCoordinator'
+                'isCoordinator',
+                'rolesAssigned'
             )
         );
     }
@@ -221,6 +233,12 @@ class TwgController extends Controller
             $manuscript->journal->twg_coordinator_id !== Auth::id()
         ) {
             abort(403, 'Only the assigned TWG Coordinator can assign roles.');
+        }
+
+        if (!is_null($manuscript->assigned_copyeditor_id)) {
+            return redirect()
+                ->route('twg.manuscripts.stage', [$manuscript, 'twg_role_assignment'])
+                ->with('error', 'Roles have already been assigned for this manuscript and cannot be changed.');
         }
 
         $manuscript->update([

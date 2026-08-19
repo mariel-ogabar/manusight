@@ -39,7 +39,47 @@
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
                 <!-- LEFT -->
-                <div class="lg:col-span-2">
+                <div class="lg:col-span-2 space-y-6">
+
+                    <!-- FILES FORWARDED BY THE EIC -->
+                    <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
+                        <div class="border-b pb-3">
+                            <h3 class="text-lg font-bold text-gray-900">
+                                Files Forwarded to Production
+                            </h3>
+                            <p class="text-xs text-gray-500">
+                                The exact files the EIC endorsed and forwarded for this manuscript.
+                            </p>
+                        </div>
+
+                        <div class="space-y-3">
+                            @forelse($productionFiles as $file)
+                                <div class="p-4 border border-gray-200 rounded-lg flex items-center justify-between bg-gray-50/50">
+                                    <div class="flex items-center space-x-3">
+                                        <div class="text-indigo-600">
+                                            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                                        </div>
+                                        <div>
+                                            <div class="flex items-center space-x-2">
+                                                <a href="{{ route('manuscripts.preview', [$manuscript->id, $file->id]) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 text-sm hover:underline">
+                                                    {{ $file->original_name ?: basename($file->file_path) }}
+                                                </a>
+                                                <span class="px-2 py-0.5 text-[10px] font-bold bg-gray-200 text-gray-700 rounded uppercase">{{ str_replace('_', ' ', $file->file_type) }}</span>
+                                            </div>
+                                            <p class="text-xs text-gray-500 mt-0.5">v{{ $file->version ?? 1 }}</p>
+                                        </div>
+                                    </div>
+                                    <a href="{{ Storage::url($file->file_path) }}" target="_blank" class="text-gray-400 hover:text-indigo-600" title="Download File">
+                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                    </a>
+                                </div>
+                            @empty
+                                <div class="p-6 text-center text-sm text-gray-500 bg-gray-50 rounded-lg border border-dashed">
+                                    No files were marked for production by the EIC.
+                                </div>
+                            @endforelse
+                        </div>
+                    </div>
 
                     <div class="bg-white p-6 shadow sm:rounded-lg space-y-5">
 
@@ -55,7 +95,7 @@
 
                         </div>
 
-                        @if($isCoordinator)
+                        @if($isCoordinator && !$rolesAssigned)
                         <form method="POST"
                               action="{{ route('twg.manuscripts.assign-roles', $manuscript) }}"
                               class="space-y-5">
@@ -197,6 +237,51 @@
                             </div>
 
                         </form>
+                        @elseif($isCoordinator && $rolesAssigned)
+                            <div class="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-sm text-emerald-800 mb-4">
+                                ✓ Roles have been assigned for this manuscript. This step is locked.
+                            </div>
+
+                            <div class="overflow-x-auto border border-gray-200 rounded-xl">
+                                <table class="min-w-full text-sm">
+                                    <thead class="bg-gray-50">
+                                        <tr>
+                                            <th class="text-left px-4 py-3 text-xs font-bold text-gray-700 uppercase tracking-wide">Role</th>
+                                            <th class="text-left px-4 py-3 text-xs font-bold text-gray-700 uppercase tracking-wide">Assigned To</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-gray-100">
+                                        <tr>
+                                            <td class="px-4 py-3 font-semibold text-gray-700">Copyeditor</td>
+                                            <td class="px-4 py-3">
+                                                {{ $manuscript->assignedCopyeditor?->first_name }} {{ $manuscript->assignedCopyeditor?->last_name }}
+                                                <p class="text-xs text-gray-500">{{ $manuscript->assignedCopyeditor?->email }}</p>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td class="px-4 py-3 font-semibold text-gray-700">Typesetter</td>
+                                            <td class="px-4 py-3">
+                                                {{ $manuscript->assignedTypesetter?->first_name }} {{ $manuscript->assignedTypesetter?->last_name }}
+                                                <p class="text-xs text-gray-500">{{ $manuscript->assignedTypesetter?->email }}</p>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            @if($copyeditingNote && $copyeditingNote->remarks)
+                                <div class="mt-4">
+                                    <p class="block text-xs font-bold text-gray-700 uppercase mb-1">Notes / Instructions for Copyeditor</p>
+                                    <div class="p-3 bg-gray-50 rounded-xl border border-gray-200 text-sm text-gray-700 whitespace-pre-line">{{ $copyeditingNote->remarks }}</div>
+                                </div>
+                            @endif
+
+                            @if($typesettingNote && $typesettingNote->remarks)
+                                <div class="mt-4">
+                                    <p class="block text-xs font-bold text-gray-700 uppercase mb-1">Notes / Instructions for Typesetter</p>
+                                    <div class="p-3 bg-gray-50 rounded-xl border border-gray-200 text-sm text-gray-700 whitespace-pre-line">{{ $typesettingNote->remarks }}</div>
+                                </div>
+                            @endif
                         @else
                             <div class="p-4 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-600">
                                 You are assigned to this manuscript as
@@ -252,26 +337,6 @@
                                     Note to TWG
                                 </p>
                                 <p class="text-gray-700 whitespace-pre-line">{{ $eicNote->remarks }}</p>
-                            </div>
-                        @endif
-
-                        <!-- COPYEDITING INSTRUCTIONS -->
-                        @if($copyeditingNote && $copyeditingNote->remarks)
-                            <div class="p-3 bg-gray-50 rounded-xl border border-gray-200 text-xs text-gray-700 space-y-1">
-                                <p class="font-bold text-gray-900 uppercase tracking-wide">
-                                    Copyediting Instructions
-                                </p>
-                                <p class="text-gray-700 whitespace-pre-line">{{ $copyeditingNote->remarks }}</p>
-                            </div>
-                        @endif
-
-                        <!-- TYPESETTING INSTRUCTIONS -->
-                        @if($typesettingNote && $typesettingNote->remarks)
-                            <div class="p-3 bg-gray-50 rounded-xl border border-gray-200 text-xs text-gray-700 space-y-1">
-                                <p class="font-bold text-gray-900 uppercase tracking-wide">
-                                    Typesetting Instructions
-                                </p>
-                                <p class="text-gray-700 whitespace-pre-line">{{ $typesettingNote->remarks }}</p>
                             </div>
                         @endif
 
