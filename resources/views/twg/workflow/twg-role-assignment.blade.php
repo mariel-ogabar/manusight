@@ -83,6 +83,7 @@
 
                     <div class="bg-white p-6 shadow sm:rounded-lg space-y-5">
 
+                        @if($isCoordinator)
                         <div class="border-b pb-3">
 
                             <h3 class="text-lg font-bold text-gray-900">
@@ -94,6 +95,7 @@
                             </p>
 
                         </div>
+                        @endif
 
                         @if($isCoordinator && !$rolesAssigned)
                         <form method="POST"
@@ -283,13 +285,26 @@
                                 </div>
                             @endif
                         @else
+                            @php
+                                $isCopyeditor = Auth::id() === $manuscript->assignedCopyeditor?->id;
+                                $myNote = $isCopyeditor ? $copyeditingNote : $typesettingNote;
+                            @endphp
+
                             <div class="p-4 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-600">
                                 You are assigned to this manuscript as
                                 <strong>
-                                    {{ Auth::id() === $manuscript->assignedCopyeditor?->id ? 'Copyeditor' : 'Typesetter' }}
+                                    {{ $isCopyeditor ? 'Copyeditor' : 'Typesetter' }}
                                 </strong>.
-                                The instructions for your role are shown in the Assignment Summary.
                             </div>
+
+                            @if($myNote && $myNote->remarks)
+                                <div class="mt-4">
+                                    <p class="block text-xs font-bold text-gray-700 uppercase mb-1">
+                                        Notes / Instructions from TWG Coordinator
+                                    </p>
+                                    <div class="p-3 bg-gray-50 rounded-xl border border-gray-200 text-sm text-gray-700 whitespace-pre-line">{{ $myNote->remarks }}</div>
+                                </div>
+                            @endif
                         @endif
 
                     </div>
@@ -331,7 +346,7 @@
                         </div>
 
                         <!-- EIC NOTE TO TWG -->
-                        @if($eicNote && $eicNote->remarks)
+                        @if($isCoordinator && $eicNote && $eicNote->remarks)
                             <div class="p-3 bg-gray-50 rounded-xl border border-gray-200 text-xs text-gray-700 space-y-1">
                                 <p class="font-bold text-gray-900 uppercase tracking-wide">
                                     Note to TWG
@@ -339,8 +354,9 @@
                                 <p class="text-gray-700 whitespace-pre-line">{{ $eicNote->remarks }}</p>
                             </div>
                         @endif
-
+                        
                         <!-- TWG COORDINATOR -->
+                        @if(!$isCoordinator)
                         <div class="p-3 bg-gray-50 rounded-xl border border-gray-200 text-xs text-gray-700 space-y-1">
 
                             <p class="font-bold text-gray-900 uppercase tracking-wide">
@@ -373,20 +389,43 @@
                             @endif
 
                         </div>
+                        @endif
 
-                        <!-- ROLES TO ASSIGN -->
-                        <div class="p-3 bg-indigo-50 border border-indigo-200 rounded-xl text-xs text-indigo-800">
+                        <!-- EIC -->
+                        @if($isCoordinator)
+                        <div class="p-3 bg-gray-50 rounded-xl border border-gray-200 text-xs text-gray-700 space-y-1">
 
-                            <p class="font-bold uppercase tracking-wide mb-2">
-                                Roles to Assign
+                            <p class="font-bold text-gray-900 uppercase tracking-wide">
+                                EIC
                             </p>
 
-                            <ul class="space-y-1">
-                                <li>• Copyeditor</li>
-                                <li>• Typesetter</li>
-                            </ul>
+                            @php
+                                $eic = $manuscript->journal?->eic;
+                            @endphp
+
+                            @if($eic)
+
+                                <p>
+                                    👤
+                                    {{ $eic->first_name ?? $eic->name }}
+                                    {{ $eic->last_name ?? '' }}
+                                </p>
+
+                                <p class="text-gray-500">
+                                    Editor-in-Chief,
+                                    {{ $manuscript->journal->title ?? 'this journal' }}
+                                </p>
+
+                            @else
+
+                                <p class="text-red-600 font-semibold">
+                                    ⚠ No EIC assigned to this journal.
+                                </p>
+
+                            @endif
 
                         </div>
+                        @endif
 
                     </div>
 
