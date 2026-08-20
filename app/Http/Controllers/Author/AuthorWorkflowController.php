@@ -11,7 +11,7 @@ use App\Models\User;
 
 class AuthorWorkflowController extends Controller
 {
-    public function show(Manuscript $manuscript, $stage = null)
+    public function show(Manuscript $manuscript, $stage = null, $round = null)
     {
         if ($manuscript->user_id !== Auth::id()) {
             abort(403, 'Unauthorized action.');
@@ -30,6 +30,9 @@ class AuthorWorkflowController extends Controller
 
             return redirect()->route('author.manuscripts.stage', ['manuscript' => $manuscript->id, 'stage' => $defaultStage]);
         }
+
+        $currentRound = $manuscript->current_round ?? 1;
+        $round = $round ? (int)$round : $currentRound;
 
         $stagesOrder = [
             'submission' => 1,
@@ -53,8 +56,24 @@ class AuthorWorkflowController extends Controller
             return redirect()->route('author.manuscripts.stage', ['manuscript' => $manuscript->id, 'stage' => $fallbackStage]);
         }
 
-        $manuscript->load(['journal', 'files', 'feedbacks']);
+        $manuscript->load(['journal', 'files', 'feedbacks', 'reviews']);
 
+        // 🟢 MALINIS NA FILTERS BASE SA STAGE AT ROUND LAMANG
+       $revisionFiles = \App\Models\ManuscriptFile::where('manuscript_id', $manuscript->id)
+            ->where('version', '>', 1)
+            ->when($stage === 'initial_assessment', function($query) {
+                $query->where(function($q) {
+                    $q->whereNull('round_assigned')->orWhere('round_assigned', 0);
+                });
+            }, function($query) use ($round) {
+                // 🟢 STRICT FILTER: Ang lumalabas lang ay ang file na eksaktong naka-assign sa round na ito
+                // at hindi kasali ang active review file sa itaas.
+                $query->where('round_assigned', $round)
+                      ->where('is_selected', false);
+            })
+            ->orderByDesc('created_at')
+            ->get();
+            
         // MAPPING NG MGA VIEWS (Iisang blade para sa pareho)
         if ($stage === 'initial_assessment') {
             $viewName = "author.workflow.initial-assessment";
@@ -70,7 +89,7 @@ class AuthorWorkflowController extends Controller
             $viewName = "author.workflow.initial-assessment";
         }
 
-        return view($viewName, compact('manuscript', 'stage'));
+        return view($viewName, compact('manuscript', 'stage', 'round', 'currentRound', 'revisionFiles'));
     }
 
     public function storeAgreement(Request $request, Manuscript $manuscript)

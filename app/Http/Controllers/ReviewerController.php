@@ -32,7 +32,8 @@ class ReviewerController extends Controller
                 'journals.title as journal_title',
                 'authors.first_name as author_first_name',
                 'authors.last_name as author_last_name'
-            );
+            )
+            ->orderBy('manuscript_reviewer.id', 'desc');
 
         // Search filter
         if ($request->filled('search')) {
@@ -74,13 +75,20 @@ class ReviewerController extends Controller
         ));
     }
 
-    public function show(Manuscript $manuscript, $stage = null)
+    public function show(Manuscript $manuscript, $stage = null, $round = null)
     {
         $user = Auth::user();
+
+        $currentReviewRound = $round ? (int)$round : 
+            (DB::table('manuscript_reviewer')
+                ->where('reviewer_id', $user->id)
+                ->where('manuscript_id', $manuscript->id)
+                ->max('round') ?? 1);
 
         $pivotData = DB::table('manuscript_reviewer')
             ->where('reviewer_id', $user->id)
             ->where('manuscript_id', $manuscript->id)
+            ->where('round', $currentReviewRound)
             ->first();
 
         if (!$pivotData) {
@@ -90,8 +98,11 @@ class ReviewerController extends Controller
         $reviewStatus = $pivotData->status ?? 'invited';
 
         if (!$stage) {
-            $hasReachedReview = session('reached_review_' . $manuscript->id, false) || 
-                                Review::where('manuscript_id', $manuscript->id)->where('reviewer_id', $user->id)->exists();
+            $hasReachedReview = session('reached_review_' . $manuscript->id . '_round_' . $currentReviewRound, false) ||
+                                Review::where('manuscript_id', $manuscript->id)
+                                      ->where('reviewer_id', $user->id)
+                                      ->where('round', $currentReviewRound)
+                                      ->exists();
 
             if (in_array($reviewStatus, ['review_submitted', 'completed']) || ($reviewStatus === 'in_progress' && $hasReachedReview)) {
                 $targetStage = 'review'; 
@@ -101,20 +112,22 @@ class ReviewerController extends Controller
                 $targetStage = 'invitation';
             }
             
-            return redirect()->route('reviewer.manuscripts.show', ['manuscript' => $manuscript->id, 'stage' => $targetStage]);
+            return redirect()->route('reviewer.manuscripts.show', ['manuscript' => $manuscript->id, 'stage' => $targetStage, 'round' => $currentReviewRound]);
         }
 
         $manuscript->load([
             'journal',
-            'files' => function($query) {
-                $query->where('is_selected', true);
+            'files' => function($query) use ($currentReviewRound) {
+                $query->where('is_selected', true)
+                      ->where('round_assigned', $currentReviewRound);
             },
             'user'
         ]);
 
         $review = Review::where('manuscript_id', $manuscript->id)
-                                    ->where('reviewer_id', $user->id)
-                                    ->first();
+                                ->where('reviewer_id', $user->id)
+                                ->where('round', $currentReviewRound)
+                                ->first();
 
         $viewName = "reviewer.workflow.{$stage}";
 
@@ -122,7 +135,7 @@ class ReviewerController extends Controller
             $viewName = "reviewer.workflow.invitation";
         }
 
-        return view($viewName, compact('manuscript', 'pivotData', 'stage', 'review'));
+        return view($viewName, compact('manuscript', 'pivotData', 'stage', 'review', 'currentReviewRound'));
     }
 
     public function storeResponse(Request $request, Manuscript $manuscript)
@@ -130,18 +143,24 @@ class ReviewerController extends Controller
         $request->validate([
             'decision' => 'required|in:accept,decline',
             'message' => 'nullable|string',
+            'round' => 'nullable|integer',
         ]);
 
         $user = Auth::user();
         $status = $request->decision === 'accept' ? 'in_progress' : 'declined';
+        $targetRound = $request->input('round', $manuscript->current_round ?? 1); 
 
-        $manuscript->reviewers()->updateExistingPivot($user->id, [
-            'status' => $status,
-            'response_date' => now(),
-        ]);
+        DB::table('manuscript_reviewer')
+            ->where('manuscript_id', $manuscript->id)
+            ->where('reviewer_id', $user->id)
+            ->where('round', $targetRound)
+            ->update([
+                'status' => $status,
+                'response_date' => now(),
+            ]);
 
         if ($request->decision === 'accept') {
-            return redirect()->route('reviewer.manuscripts.show', [$manuscript, 'guidelines'])
+            return redirect()->route('reviewer.manuscripts.show', [$manuscript, 'guidelines', 'round' => $targetRound])
                              ->with('success', 'Review invitation accepted. Please read the review guidelines.');
         }
 
@@ -161,10 +180,20 @@ class ReviewerController extends Controller
         $user = Auth::user();
         $isSubmitting = $request->action === 'submit';
 
-        $review = Review::updateOrCreate(
+        $pivotData = DB::table('manuscript_reviewer')
+            ->where('reviewer_id', $user->id)
+            ->where('manuscript_id', $manuscript->id)
+            ->whereIn('status', ['invited', 'in_progress'])
+            ->orderByDesc('round')
+            ->first();
+
+        $currentReviewRound = $pivotData->round ?? ($manuscript->current_round ?? 1);
+
+        Review::updateOrCreate(
             [
                 'manuscript_id' => $manuscript->id,
                 'reviewer_id' => $user->id,
+                'round' => $currentReviewRound,
             ],
             [
                 'comments_to_editor' => $request->comments_to_editor,
@@ -178,6 +207,7 @@ class ReviewerController extends Controller
             DB::table('manuscript_reviewer')
                 ->where('reviewer_id', $user->id)
                 ->where('manuscript_id', $manuscript->id)
+                ->where('round', $currentReviewRound)
                 ->update([
                     'status' => 'review_submitted',
                     'completed_at' => now(),
