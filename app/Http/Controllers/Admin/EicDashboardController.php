@@ -26,8 +26,6 @@ class EicDashboardController extends Controller
 
         $latestEicFeedback = $manuscript->feedbacks->where('role_type', 'eic')->sortByDesc('created_at')->first();
         $isApproved = $latestEicFeedback && $latestEicFeedback->recommendation === 'approve';
-        
-        $hasTwgFeedback = $manuscript->feedbacks->where('role_type', 'twg')->isNotEmpty();
 
         if (!$stage) {
             if ($dbStage === 'initial_assessment') {
@@ -40,7 +38,12 @@ class EicDashboardController extends Controller
                 $targetStage = 'editor_assignment';
             } 
             elseif ($dbStage === 'production' || $dbStage === 'twg_endorsement') {
-                $targetStage = !$hasTwgFeedback ? 'twg_endorsement' : 'production';
+                // Trust the stage column directly now that submitFinalDecision() and
+                // submitEndorsement() keep it accurate. The previous $hasTwgFeedback
+                // check looked at ALL historical TWG feedback rather than the current
+                // state, so a manuscript sent back after a prior TWG decision would
+                // incorrectly route straight to 'production' again.
+                $targetStage = $dbStage;
             } else {
                 $targetStage = $dbStage;
             }
@@ -236,7 +239,13 @@ class EicDashboardController extends Controller
         ]);
 
         $nextStage = match ($request->decision) {
-            'accept'           => 'production', 
+            // NOTE: 'accept' used to jump straight to 'production', but production
+            // should only be reached once the TWG Coordinator actually endorses the
+            // manuscript (see submitEndorsement()). Setting it to 'production' here
+            // caused the TWG Endorsement page to treat the manuscript as already
+            // endorsed the instant the EIC accepted it, hiding the decision buttons
+            // before TWG ever made a decision.
+            'accept'           => 'twg_endorsement',
             'minor_revision'   => 'revision',
             'major_revision'   => 'revision',
             'reject'           => 'final_editorial_decision',
