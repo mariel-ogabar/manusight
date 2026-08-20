@@ -215,6 +215,26 @@ class TwgController extends Controller
             ->first();
 
         $isCoordinator = $isCoordinatorForJournal;
+        $isCopyeditor  = $user->id === $manuscript->assigned_copyeditor_id;
+        $isTypesetter  = $user->id === $manuscript->assigned_typesetter_id;
+
+        $myRoles = array_values(array_filter([
+            $isCoordinator ? 'coordinator' : null,
+            $isCopyeditor  ? 'copyeditor'  : null,
+            $isTypesetter  ? 'typesetter'  : null,
+        ]));
+
+        // Default to Coordinator when they hold it; otherwise fall back to
+        // whichever production role they have. Respect an explicit ?role=
+        // switch as long as it's a role this user actually holds.
+        $requestedRole = request('role');
+        if ($requestedRole && in_array($requestedRole, $myRoles, true)) {
+            $activeRole = $requestedRole;
+        } else {
+            $activeRole = $isCoordinator
+                ? 'coordinator'
+                : ($isCopyeditor ? 'copyeditor' : ($isTypesetter ? 'typesetter' : null));
+        }
 
         $rolesAssigned = !is_null($manuscript->assigned_copyeditor_id);
 
@@ -227,6 +247,14 @@ class TwgController extends Controller
             $viewName = 'twg.workflow.twg-role-assignment';
             $stage = 'twg_role_assignment';
         }
+
+        // Has the current user already submitted a review for this stage?
+        $myStageSubmission = $manuscript->feedbacks
+            ->where('user_id', $user->id)
+            ->where('role_type', 'twg')
+            ->where('stage', $stage)
+            ->sortByDesc('created_at')
+            ->first();
 
         $twgMembers = User::whereHas('roles', function ($q) {
             $q->whereIn('name', ['twg_coordinator', 'twg_member']);
@@ -255,6 +283,11 @@ class TwgController extends Controller
                 'copyeditingNote',
                 'typesettingNote',
                 'isCoordinator',
+                'isCopyeditor',
+                'isTypesetter',
+                'myRoles',
+                'activeRole',
+                'myStageSubmission',
                 'rolesAssigned'
             )
         );
@@ -390,6 +423,7 @@ class TwgController extends Controller
         $manuscript->feedbacks()->create([
             'user_id'        => Auth::id(),
             'role_type'      => 'twg',
+            'stage'          => 'copyediting_review',
             'remarks'        => $request->remarks,
             'recommendation' => $request->recommendation,
         ]);
@@ -451,6 +485,7 @@ class TwgController extends Controller
         $manuscript->feedbacks()->create([
             'user_id'        => Auth::id(),
             'role_type'      => 'twg',
+            'stage'          => 'typesetting_layout_review',
             'remarks'        => $request->remarks,
             'recommendation' => $request->recommendation,
         ]);
