@@ -27,6 +27,19 @@
             Back to Dashboard
         </a>
 
+        @php
+            $substageBadgeColors = match($copyeditingSubstage) {
+                'awaiting_copyeditor' => 'bg-gray-100 text-gray-700',
+                'in_review'           => 'bg-amber-100 text-amber-800',
+                'pending_author'      => 'bg-orange-100 text-orange-800',
+                'author_responded'    => 'bg-sky-100 text-sky-800',
+                'returned_to_twg'     => 'bg-red-100 text-red-700',
+                'approved',
+                'completed'           => 'bg-emerald-100 text-emerald-800',
+                default               => 'bg-gray-100 text-gray-700',
+            };
+        @endphp
+
         <div class="space-y-6">
 
             <!-- TWG TRACKER COMPONENT -->
@@ -35,41 +48,35 @@
                 :viewingStage="$stage"
             />
 
-            <!-- ROLE SWITCHER -->
-            @if(count($myRoles) > 1)
-                <div class="flex gap-2">
-                    @foreach(['coordinator' => 'Coordinator', 'copyeditor' => 'Copyeditor', 'typesetter' => 'Typesetter'] as $key => $label)
-                        @if(in_array($key, $myRoles))
-                            <a href="{{ route('twg.manuscripts.stage', [$manuscript, $stage]) }}?role={{ $key }}"
-                               @class([
-                                    'px-4 py-2 rounded-lg text-sm font-semibold transition-colors',
-                                    'bg-indigo-900 text-white' => $activeRole === $key,
-                                    'bg-gray-100 text-gray-600 hover:bg-gray-200' => $activeRole !== $key,
-                               ])>
-                                {{ $label }}
-                                @if($activeRole === $key)
-                                    <span class="opacity-75">(current)</span>
-                                @endif
-                            </a>
-                        @endif
-                    @endforeach
-                </div>
-            @endif
-
             <!-- MAIN CONTENT -->
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
                 <!-- LEFT -->
                 <div class="lg:col-span-2 space-y-6">
 
-                    <!-- FILES -->
+                    <!-- STATUS MESSAGE -->
+                    <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-4 flex items-start space-x-3">
+                        <svg class="w-5 h-5 text-indigo-600 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                        <p class="text-sm text-indigo-900">
+                            This manuscript is currently under <strong>copyediting</strong>.
+                            @if($manuscript->assignedCopyeditor)
+                                It is assigned to
+                                <strong>{{ $manuscript->assignedCopyeditor->first_name }} {{ $manuscript->assignedCopyeditor->last_name }}</strong>
+                                as Copyeditor.
+                            @endif
+                        </p>
+                    </div>
+
+                    <!-- MANUSCRIPT FILE(S) -->
                     <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
                         <div class="border-b pb-3">
                             <h3 class="text-lg font-bold text-gray-900">
-                                Manuscript Files
+                                Manuscript File
                             </h3>
                             <p class="text-xs text-gray-500">
-                                Files forwarded for production. Open a file to annotate or review it.
+                                The file forwarded for production. Use this as the working copy for copyediting.
                             </p>
                         </div>
 
@@ -90,89 +97,44 @@
                                             <p class="text-xs text-gray-500 mt-0.5">v{{ $file->version ?? 1 }}</p>
                                         </div>
                                     </div>
-                                    <div class="flex items-center space-x-3">
-                                        <a href="{{ route('manuscripts.annotate', [$manuscript->id, $file->id]) }}" class="text-xs font-semibold text-indigo-600 hover:text-indigo-900 hover:underline">
-                                            Annotate
-                                        </a>
-                                        <a href="{{ Storage::url($file->file_path) }}" target="_blank" class="text-gray-400 hover:text-indigo-600" title="Download File">
-                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-                                        </a>
-                                    </div>
+                                    <a href="{{ Storage::url($file->file_path) }}" target="_blank" class="text-gray-400 hover:text-indigo-600" title="Download File">
+                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                    </a>
                                 </div>
                             @empty
                                 <div class="p-6 text-center text-sm text-gray-500 bg-gray-50 rounded-lg border border-dashed">
-                                    No files were marked for production by the EIC.
+                                    No production file found for this manuscript.
                                 </div>
                             @endforelse
                         </div>
                     </div>
 
-                    <!-- COORDINATOR INSTRUCTIONS (reference info, always visible) -->
-                    @if($copyeditingNote && $copyeditingNote->remarks)
-                        <div class="bg-white p-6 shadow sm:rounded-lg space-y-2">
-                            <p class="text-xs font-bold text-gray-700 uppercase">
-                                Instructions from TWG Coordinator
-                            </p>
-                            <div class="p-3 bg-gray-50 rounded-xl border border-gray-200 text-sm text-gray-700 whitespace-pre-line">{{ $copyeditingNote->remarks }}</div>
-                        </div>
-                    @endif
+                    <!-- COPYEDITING DETAILS -->
+                    <div class="bg-white p-6 shadow sm:rounded-lg space-y-5">
 
-                    <!-- COPYEDITOR ACTION: SUBMIT REVIEW -->
-                    @if($activeRole === 'copyeditor')
-                        <div class="bg-white p-6 shadow sm:rounded-lg space-y-5">
-                            <div class="border-b pb-3">
+                        <div class="border-b pb-3 flex items-center justify-between">
+                            <div>
                                 <h3 class="text-lg font-bold text-gray-900">
-                                    Copyediting Recommendation
+                                    Copyediting Details
                                 </h3>
                                 <p class="text-xs text-gray-500">
-                                    Once you're done copyediting, record your recommendation below.
+                                    Current progress of the copyediting sub-stage.
                                 </p>
                             </div>
 
-                            @if($myStageSubmission)
-                                <div class="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-sm text-emerald-800 space-y-1">
-                                    <p class="font-semibold">
-                                        ✓ You already submitted a recommendation for this stage:
-                                        <span class="uppercase">{{ $myStageSubmission->recommendation }}</span>
-                                    </p>
-                                    @if($myStageSubmission->remarks)
-                                        <p class="text-emerald-700 whitespace-pre-line">{{ $myStageSubmission->remarks }}</p>
-                                    @endif
-                                </div>
-                            @else
-                                <form method="POST"
-                                      action="{{ route('twg.manuscripts.copyediting-review', $manuscript) }}"
-                                      class="space-y-4">
-                                    @csrf
-
-                                    <div class="grid grid-cols-2 gap-3">
-                                        <label class="border rounded-xl p-3 flex items-center gap-2 cursor-pointer hover:bg-gray-50 has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50">
-                                            <input type="radio" name="recommendation" value="approve" required>
-                                            <span class="text-sm font-semibold text-gray-800">Approve — ready for typesetting</span>
-                                        </label>
-                                        <label class="border rounded-xl p-3 flex items-center gap-2 cursor-pointer hover:bg-gray-50 has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50">
-                                            <input type="radio" name="recommendation" value="revision" required>
-                                            <span class="text-sm font-semibold text-gray-800">Needs revision</span>
-                                        </label>
-                                    </div>
-
-                                    <div>
-                                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">
-                                            Remarks (optional)
-                                        </label>
-                                        <textarea name="remarks" rows="4"
-                                            class="w-full border-gray-300 rounded-xl text-sm shadow-sm focus:ring-indigo-500 focus:border-indigo-500"
-                                            placeholder="Notes on what was edited, or what still needs revision..."></textarea>
-                                    </div>
-
-                                    <button type="submit"
-                                        class="px-5 py-2.5 bg-indigo-900 text-white text-sm font-semibold rounded-xl hover:bg-indigo-800 transition-colors">
-                                        Submit Copyediting Review
-                                    </button>
-                                </form>
-                            @endif
+                            <span class="px-3 py-1 rounded-full text-xs font-bold uppercase {{ $substageBadgeColors }}">
+                                {{ $copyeditingSubstageLabel }}
+                            </span>
                         </div>
-                    @endif
+
+                        @if($copyeditingNote && $copyeditingNote->remarks)
+                            <div class="p-3 bg-gray-50 rounded-xl border border-gray-200 text-sm text-gray-700">
+                                <p class="text-xs font-bold text-gray-700 uppercase mb-1">Instructions from TWG Coordinator</p>
+                                <p class="whitespace-pre-line">{{ $copyeditingNote->remarks }}</p>
+                            </div>
+                        @endif
+
+                    </div>
 
                 </div>
 
@@ -190,37 +152,100 @@
                             </p>
                         </div>
 
+                        <!-- MANUSCRIPT SUMMARY -->
                         <div class="p-3 bg-gray-50 rounded-xl border border-gray-200 text-xs text-gray-700 space-y-1">
-                            <p class="font-bold text-gray-900 uppercase tracking-wide">Manuscript</p>
-                            <p class="font-semibold text-indigo-900">{{ $manuscript->reference_no }}</p>
-                            <p class="text-gray-500">{{ $manuscript->title ?? 'Untitled Manuscript' }}</p>
+                            <p class="font-bold text-gray-900 uppercase tracking-wide">
+                                Manuscript
+                            </p>
+                            <p class="font-semibold text-indigo-900">
+                                {{ $manuscript->reference_no }}
+                            </p>
+                            <p class="text-gray-500">
+                                {{ $manuscript->title ?? 'Untitled Manuscript' }}
+                            </p>
                         </div>
 
+                        <!-- EIC ASSIGNED -->
                         <div class="p-3 bg-gray-50 rounded-xl border border-gray-200 text-xs text-gray-700 space-y-1">
-                            <p class="font-bold text-gray-900 uppercase tracking-wide">Copyeditor</p>
+                            <p class="font-bold text-gray-900 uppercase tracking-wide">
+                                EIC Assigned
+                            </p>
+
+                            @php
+                                $eic = $manuscript->journal?->eic;
+                            @endphp
+
+                            @if($eic)
+                                <p>
+                                    👤
+                                    {{ $eic->first_name ?? $eic->name }}
+                                    {{ $eic->last_name ?? '' }}
+                                </p>
+                                <p class="text-gray-500">
+                                    Editor-in-Chief, {{ $manuscript->journal->title ?? 'this journal' }}
+                                </p>
+                            @else
+                                <p class="text-red-600 font-semibold">
+                                    ⚠ No EIC assigned to this journal.
+                                </p>
+                            @endif
+                        </div>
+
+                        <!-- COPYEDITOR -->
+                        <div class="p-3 bg-gray-50 rounded-xl border border-gray-200 text-xs text-gray-700 space-y-1">
+                            <div class="flex items-center justify-between">
+                                <p class="font-bold text-gray-900 uppercase tracking-wide">
+                                    Copyeditor
+                                </p>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase {{ $substageBadgeColors }}">
+                                    {{ $copyeditingSubstageLabel }}
+                                </span>
+                            </div>
+
                             @if($manuscript->assignedCopyeditor)
-                                <p>👤 {{ $manuscript->assignedCopyeditor->first_name ?? $manuscript->assignedCopyeditor->name }} {{ $manuscript->assignedCopyeditor->last_name ?? '' }}</p>
+                                <p>
+                                    👤
+                                    {{ $manuscript->assignedCopyeditor->first_name }}
+                                    {{ $manuscript->assignedCopyeditor->last_name }}
+                                </p>
+                                <p class="text-gray-500">{{ $manuscript->assignedCopyeditor->email }}</p>
                             @else
-                                <p class="text-red-600 font-semibold">⚠ Not assigned.</p>
+                                <p class="text-red-600 font-semibold">⚠ No Copyeditor assigned.</p>
                             @endif
                         </div>
 
+                        <!-- TYPESETTING DETAILS (PENDING SIGN) -->
                         <div class="p-3 bg-gray-50 rounded-xl border border-gray-200 text-xs text-gray-700 space-y-1">
-                            <p class="font-bold text-gray-900 uppercase tracking-wide">Typesetter</p>
+                            <div class="flex items-center justify-between">
+                                <p class="font-bold text-gray-900 uppercase tracking-wide">
+                                    Typesetting Details
+                                </p>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-yellow-100 text-yellow-800">
+                                    Pending
+                                </span>
+                            </div>
+
                             @if($manuscript->assignedTypesetter)
-                                <p>👤 {{ $manuscript->assignedTypesetter->first_name ?? $manuscript->assignedTypesetter->name }} {{ $manuscript->assignedTypesetter->last_name ?? '' }}</p>
+                                <p>
+                                    👤
+                                    {{ $manuscript->assignedTypesetter->first_name }}
+                                    {{ $manuscript->assignedTypesetter->last_name }}
+                                </p>
+                                <p class="text-gray-500">{{ $manuscript->assignedTypesetter->email }}</p>
+                                <p class="text-gray-400 italic">
+                                    Awaiting copyediting completion before typesetting begins.
+                                </p>
                             @else
-                                <p class="text-red-600 font-semibold">⚠ Not assigned.</p>
+                                <p class="text-red-600 font-semibold">⚠ No Typesetter assigned.</p>
+                            @endif
+
+                            @if($typesettingNote && $typesettingNote->remarks)
+                                <div class="mt-2 pt-2 border-t border-gray-200">
+                                    <p class="text-[10px] font-bold text-gray-700 uppercase mb-1">Instructions for Typesetter</p>
+                                    <p class="text-gray-600 whitespace-pre-line">{{ $typesettingNote->remarks }}</p>
+                                </div>
                             @endif
                         </div>
-
-                        <!-- Coordinator-only shortcut, always visible to coordinators regardless of active tab -->
-                        @if($isCoordinator)
-                            <a href="{{ route('twg.manuscripts.stage', [$manuscript, 'twg_role_assignment']) }}"
-                               class="block text-center px-4 py-2 text-xs font-semibold text-indigo-700 bg-indigo-50 rounded-xl hover:bg-indigo-100 transition-colors">
-                                Manage Assignment
-                            </a>
-                        @endif
 
                     </div>
 
