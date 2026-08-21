@@ -20,6 +20,8 @@
         <x-author-tracker :manuscript="$manuscript" :viewingStage="$stage ?? null" />
         <!-- ================= END TRACKER ================= -->
 
+        <x-round-tabs :manuscript="$manuscript" :stage="$stage" :round="$round" />
+
         <!-- Session Alert Message -->
         @if(session('success'))
             <div class="p-4 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center space-x-3 text-emerald-800 text-sm font-medium shadow-sm">
@@ -29,8 +31,12 @@
         @endif
 
         @php
+            $currentRound = $currentRound ?? ($manuscript->current_round ?? 1);
+            $round = $round ?? $currentRound;
+
             $latestRevisionFeedback = $manuscript->feedbacks
                 ->where('role_type', 'eic')
+                ->where('round', $round)
                 ->whereIn('recommendation', ['minor_revision', 'major_revision', 'accept', 'decline', 'reject']) 
                 ->sortByDesc('created_at')
                 ->first();
@@ -38,32 +44,26 @@
             if (!$latestRevisionFeedback) {
                 $latestRevisionFeedback = $manuscript->feedbacks
                     ->where('role_type', 'eic')
+                    ->where('round', $round)
                     ->sortByDesc('created_at')
                     ->first();
             }
-            
-            // 🟢 FIX: Kunin na nang direkta ang LAHAT ng revision files (version > 1) 
-            // para hindi na sila mawala kahit ma-accept pa ang manuscript sa production.
-            $initialApproval = DB::table('editorial_feedbacks')
-                ->where('manuscript_id', $manuscript->id)
-                ->where('role_type', 'eic')
-                ->where('recommendation', 'approve')
-                ->orderBy('created_at', 'desc')
-                ->first();
 
-            $revisionFiles = $manuscript->files->where('version', '>', 1);
-            
-            if ($initialApproval) {
-                $revisionFiles = $revisionFiles->where('created_at', '>', $initialApproval->created_at);
-            }
-            
-            $revisionFiles = $revisionFiles->sortByDesc('created_at');
-
-            $hasSubmittedRevision = $revisionFiles->count() > 0;
+            $hasSubmittedRevision = isset($revisionFiles) && $revisionFiles->count() > 0;
             $revisionTypeLabel = $latestRevisionFeedback ? str_replace('_', ' ', $latestRevisionFeedback->recommendation) : 'Revision';
             
             $isRevisionStage = ($manuscript->stage === 'revision') || ($latestRevisionFeedback && in_array($latestRevisionFeedback->recommendation, ['minor_revision', 'major_revision']));
             $isAccepted = ($latestRevisionFeedback && $latestRevisionFeedback->recommendation === 'accept');
+
+            // I-filter ang EIC Decisions batay sa round
+            $eicDecisions = $manuscript->feedbacks
+                ->where('role_type', 'eic')
+                ->where('stage', 'final_editorial_decision')
+                ->where('round', $round)
+                ->sortByDesc('created_at');
+
+            // I-filter ang Reviewer Reports batay sa round
+            $roundReviews = $manuscript->reviews->where('round', $round);
         @endphp
 
         <!-- Status / Notice Banner -->
@@ -99,7 +99,7 @@
                 </div>
 
                 <div class="space-y-3">
-                    @forelse($manuscript->files->where('is_selected', true) as $file)
+                    @forelse($manuscript->files->where('is_selected', true)->where('round_assigned', $round) as $file)
                         <div class="p-4 border border-gray-200 rounded-xl flex items-center justify-between bg-gray-50/50 hover:bg-gray-50 transition">
                             <div class="flex items-center space-x-3">
                                 <div class="text-blue-600 bg-blue-50 p-2.5 rounded-lg">
@@ -186,6 +186,7 @@
                 $eicDecisions = $manuscript->feedbacks
                     ->where('role_type', 'eic')
                     ->where('stage', 'final_editorial_decision')
+                    ->where('round', $round)
                     ->sortByDesc('created_at');
             @endphp
 
@@ -197,7 +198,7 @@
                     </div>
 
                     <div class="space-y-4">
-                        @foreach($eicDecisions as $eicFeedback)
+                        @forelse($eicDecisions as $eicFeedback)
                             @php
                                 $decType = str_replace('_', ' ', $eicFeedback->recommendation);
                             @endphp
@@ -228,18 +229,26 @@
 
                                 @if($eicFeedback->file_path)
                                     @php
-                                        $eicFiles = json_decode($eicFeedback->file_path, true) ?? [$eicFeedback->file_path];
+                                        $decodedData = json_decode($eicFeedback->file_path, true);
+                                        $fileItems = is_array($decodedData) ? $decodedData : [$eicFeedback->file_path];
+                                        
+                                        // Suriin kung ang laman ay mga ID (numeric) para sa production files
+                                        $isIdList = !empty($fileItems) && ctype_digit((string)$fileItems[0]);
                                     @endphp
-                                    <div class="pt-2 border-t border-purple-100">
-                                        <span class="text-xs font-bold text-gray-500 uppercase block mb-1">Attached Files:</span>
-                                        <div class="flex flex-wrap gap-2">
-                                            @foreach($eicFiles as $path)
-                                                <a href="{{ Storage::url($path) }}" target="_blank" class="inline-flex items-center space-x-1 text-xs font-semibold text-indigo-600 hover:underline bg-white border px-2.5 py-1 rounded-md shadow-sm">
-                                                    <span>{{ basename($path) }}</span>
-                                                </a>
-                                            @endforeach
+
+                                    {{-- Kung hindi ito ID list (ibig sabihin ay tunay na file path mula sa revision), saka lamang ilalabas --}}
+                                    @if(!$isIdList)
+                                        <div class="pt-2 border-t border-purple-100">
+                                            <span class="text-xs font-bold text-gray-500 uppercase block mb-1">Attached Files:</span>
+                                            <div class="flex flex-wrap gap-2">
+                                                @foreach($fileItems as $path)
+                                                    <a href="{{ Storage::url($path) }}" target="_blank" class="inline-flex items-center space-x-1 text-xs font-semibold text-indigo-600 hover:underline bg-white border px-2.5 py-1 rounded-md shadow-sm">
+                                                        <span>📄 {{ basename($path) }}</span>
+                                                    </a>
+                                                @endforeach
+                                            </div>
                                         </div>
-                                    </div>
+                                    @endif
                                 @endif
                             </div>
                         @endforeach
@@ -266,7 +275,7 @@
                     </div>
                     
                     <div class="space-y-3">
-                        @foreach($manuscript->reviews as $index => $review)
+                        @forelse($roundReviews as $index => $review)
                             @php
                                 $reviewType = $review->pivot->review_type ?? 'Single Blind Review'; 
                                 $reviewerName = in_array($reviewType, ['Single Blind Review', 'Double Blind Review']) ? 'Reviewer ' . ($index + 1) : ($review->reviewer->name ?? 'Reviewer');

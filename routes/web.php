@@ -41,8 +41,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 return (new EditorController)->index(request());
             }
 
-            if ($user->hasAnyRole(['twg_coordinator', 'twg_member'])) {
+            if ($user->hasRole('twg_coordinator')) {
                 return (new TwgController)->index(request());
+            }
+
+            if ($user->hasRole('twg_member')) {
+                return (new TwgController)->taskQueue(request());
             }
 
             if ($user->hasRole('reviewer')) {
@@ -69,6 +73,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/manuscripts/{manuscript}/certificates', [ManuscriptController::class, 'certificates'])->name('manuscripts.certificates');
         
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [AuthorWorkflowController::class, 'show'])->name('manuscripts.stage');
+        Route::get('/manuscripts/{manuscript}/workflow/{stage?}/{round?}', [AuthorWorkflowController::class, 'show'])->name('manuscripts.stage');
         Route::post('/manuscripts/{manuscript}/agreement', [AuthorWorkflowController::class, 'storeAgreement'])->name('manuscripts.agreement.store');
         Route::post('/manuscripts/{manuscript}/upload-revision', [ManuscriptController::class, 'storeRevision'])->name('manuscripts.upload-revision');
     });
@@ -99,7 +104,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('/staff/{user}', [StaffInvitationController::class, 'destroy'])->name('staff.destroy');
 
         // EDITORIAL WORKFLOW
-        Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [EicDashboardController::class, 'show'])->name('manuscripts.stage');
+        Route::get('/manuscripts/{manuscript}/workflow/{stage?}/{round?}', [EicDashboardController::class, 'show'])->name('manuscripts.stage');
         Route::post('/manuscripts/{manuscript}/assess', [EicDashboardController::class, 'assessInitial'])->name('manuscripts.assess');
         Route::post('/manuscripts/{manuscript}/assign-editor', [EicDashboardController::class, 'assignEditor'])->name('manuscripts.assign-editor');
         Route::post('/manuscripts/{manuscript}/final-decision', [EicDashboardController::class, 'submitFinalDecision'])->name('manuscripts.final-decision');
@@ -124,14 +129,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/manuscripts', [EditorController::class, 'manuscriptsIndex'])->name('manuscripts.index');
         Route::get('/review-panel', [EditorController::class, 'reviewPanelEmpty'])->name('review-panel');
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [EditorController::class, 'show'])->name('manuscripts.stage');
+        Route::get('/manuscripts/{manuscript}/workflow/{stage?}/{round?}', [EditorController::class, 'show'])->name('manuscripts.stage');
         Route::post('/manuscripts/{manuscript}/assign-reviewers', [EditorController::class, 'assignReviewers'])->name('manuscripts.assign-reviewers');
         Route::get('/manuscripts/{manuscript}/evaluation', [EditorController::class, 'showEvaluation'])->name('manuscripts.evaluation');
         Route::post('/manuscripts/{manuscript}/recommendation', [EditorController::class, 'storeRecommendation'])->name('manuscripts.recommendation');
         Route::post('/manuscripts/{manuscript}/post-revision', [EditorController::class, 'storePostRevisionAction'])->name('manuscripts.post-revision');
         Route::get('/recommendations', [EditorController::class, 'recommendationsIndex'])->name('recommendations.index');
+        Route::post('/manuscripts/{manuscript}/workflow/new-review-round', [EditorController::class, 'startNextReviewRound'])->name('manuscripts.new-review-round');
     });
 
- // TWG ROUTES
+   // TWG ROUTES
     Route::middleware(['role:twg_coordinator|twg_member'])->prefix('twg')->name('twg.')->group(function () {
         Route::get('/dashboard', [TwgController::class, 'index'])->name('dashboard');
         
@@ -151,6 +158,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [TwgController::class, 'show'])
             ->name('manuscripts.stage');
+        Route::get('/taskqueue', [TwgController::class, 'taskQueue'])->name('taskqueue');    
     
         Route::post('/manuscripts/{manuscript}/assign-roles', [TwgController::class, 'assignRoles'])
             ->name('manuscripts.assign-roles');
@@ -160,8 +168,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->name('manuscripts.typesetting-review');
         Route::post('/manuscripts/{manuscript}/final-proof', [TwgController::class, 'generateFinalProof'])
             ->name('manuscripts.final-proof');
-    
-        // Issue Management
+    });
+
+    Route::middleware(['role:twg_coordinator'])->prefix('twg')->name('twg.')->group(function () {
         Route::get('/issues', [IssueController::class, 'index'])->name('issues.index');
         Route::get('/issues/create', [IssueController::class, 'create'])->name('issues.create');
         Route::post('/manuscripts/{manuscript}/issues', [IssueController::class, 'store'])->name('issues.store');

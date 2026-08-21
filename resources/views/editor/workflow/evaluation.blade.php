@@ -1,13 +1,19 @@
 <x-app-layout>
     
     @php
+
+        $isAcceptedForProduction = in_array($manuscript->stage, ['production']);
+
         $existingEditorFeedback = DB::table('editorial_feedbacks')
             ->where('manuscript_id', $manuscript->id)
             ->where('user_id', Auth::id())
             ->where('stage', 'editor_recommendation')
+            ->where('round', $round) 
             ->first();
             
-        $isEditorSubmitted = !is_null($existingEditorFeedback);
+        $isEditorSubmitted = $isAcceptedForProduction || !is_null($existingEditorFeedback);
+
+        $roundReviews = $manuscript->reviews->where('round', $round);
     @endphp
 
     <div class="py-6 px-4 sm:px-6 max-w-[1200px] mx-auto w-full font-sans text-xs space-y-6">
@@ -180,7 +186,7 @@
                     
                     <!-- Accept Option -->
                     <label class="relative flex flex-col items-center justify-center p-4 bg-white border-2 border-gray-200 rounded-xl cursor-pointer hover:border-blue-500 transition group has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50/30 shadow-sm">
-                        <input type="radio" name="editor_recommendation" value="accept" class="peer sr-only" {{ $isEditorSubmitted ? 'disabled' : 'required' }} {{ ($isEditorSubmitted && $existingEditorFeedback->recommendation == 'accept') ? 'checked' : '' }}>
+                        <input type="radio" name="editor_recommendation" value="accept" class="peer sr-only" {{ $isEditorSubmitted ? 'disabled' : 'required' }} {{ ($isEditorSubmitted && $existingEditorFeedback?->recommendation == 'accept') ? 'checked' : '' }}>
                         <svg class="w-5 h-5 text-gray-400 group-hover:text-blue-600 peer-checked:text-blue-600 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                         <span class="font-bold text-gray-700 text-xs peer-checked:text-blue-900">Accept</span>
                         <div class="absolute top-3 right-3 w-4 h-4 rounded-full border-2 border-gray-300 peer-checked:border-blue-600 peer-checked:bg-blue-600 flex items-center justify-center">
@@ -190,7 +196,7 @@
 
                     <!-- Revision Option -->
                     <label class="relative flex flex-col items-center justify-center p-4 bg-white border-2 border-gray-200 rounded-xl cursor-pointer hover:border-blue-500 transition group has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50/30 shadow-sm">
-                        <input type="radio" name="editor_recommendation" value="major_revision" class="peer sr-only" {{ $isEditorSubmitted ? 'disabled' : 'required' }} {{ ($isEditorSubmitted && in_array($existingEditorFeedback->recommendation, ['major_revision', 'minor_revision'])) ? 'checked' : '' }}>
+                        <input type="radio" name="editor_recommendation" value="major_revision" class="peer sr-only" {{ $isEditorSubmitted ? 'disabled' : 'required' }} {{ ($isEditorSubmitted && in_array($existingEditorFeedback?->recommendation, ['major_revision', 'minor_revision'])) ? 'checked' : '' }}>
                         <svg class="w-5 h-5 text-gray-400 group-hover:text-blue-600 peer-checked:text-blue-600 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                         <span class="font-bold text-gray-700 text-xs peer-checked:text-blue-900">Revision (Major/Minor)</span>
                         <div class="absolute top-3 right-3 w-4 h-4 rounded-full border-2 border-gray-300 peer-checked:border-blue-600 peer-checked:bg-blue-600 flex items-center justify-center">
@@ -200,7 +206,7 @@
 
                     <!-- Reject Option -->
                     <label class="relative flex flex-col items-center justify-center p-4 bg-white border-2 border-gray-200 rounded-xl cursor-pointer hover:border-blue-500 transition group has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50/30 shadow-sm">
-                        <input type="radio" name="editor_recommendation" value="decline" class="peer sr-only" {{ $isEditorSubmitted ? 'disabled' : 'required' }} {{ ($isEditorSubmitted && $existingEditorFeedback->recommendation == 'decline') ? 'checked' : '' }}>
+                        <input type="radio" name="editor_recommendation" value="decline" class="peer sr-only" {{ $isEditorSubmitted ? 'disabled' : 'required' }} {{ ($isEditorSubmitted && $existingEditorFeedback?->recommendation == 'decline') ? 'checked' : '' }}>
                         <svg class="w-5 h-5 text-gray-400 group-hover:text-blue-600 peer-checked:text-blue-600 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                         <span class="font-bold text-gray-700 text-xs peer-checked:text-blue-900">Reject</span>
                         <div class="absolute top-3 right-3 w-4 h-4 rounded-full border-2 border-gray-300 peer-checked:border-blue-600 peer-checked:bg-blue-600 flex items-center justify-center">
@@ -211,15 +217,15 @@
                 </div>
 
                 @if($isEditorSubmitted)
-                    <input type="hidden" name="editor_recommendation" value="{{ $existingEditorFeedback->recommendation }}">
+                    <input type="hidden" name="editor_recommendation" value="{{ $existingEditorFeedback?->recommendation }}">
                 @endif
 
                 <!-- Recommendation Rationale Textarea -->
                 <div class="space-y-1.5">
                     <label class="block font-bold text-gray-700 text-xs">Recommendation Rationale <span class="text-rose-500">*</span></label>
-                    <textarea name="editor_comments" rows="4" placeholder="Summarize the reviewer feedback for {{ $manuscript->reference_no }} and explain your editorial assessment..." class="w-full bg-white border border-gray-200 text-gray-900 text-xs rounded-xl p-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition shadow-sm resize-none" {{ $isEditorSubmitted ? 'disabled' : 'required' }}>{{ $isEditorSubmitted ? $existingEditorFeedback->remarks : old('editor_comments') }}</textarea>
+                    <textarea name="editor_comments" rows="4" placeholder="Summarize the reviewer feedback for {{ $manuscript->reference_no }} and explain your editorial assessment..." class="w-full bg-white border border-gray-200 text-gray-900 text-xs rounded-xl p-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition shadow-sm resize-none" {{ $isEditorSubmitted ? 'disabled' : 'required' }}>{{ $isEditorSubmitted ? $existingEditorFeedback?->remarks : old('editor_comments') }}</textarea>
                     @if($isEditorSubmitted)
-                        <input type="hidden" name="editor_comments" value="{{ $existingEditorFeedback->remarks }}">
+                        <input type="hidden" name="editor_comments" value="{{ $existingEditorFeedback?->remarks }}">
                     @endif
                 </div>
 

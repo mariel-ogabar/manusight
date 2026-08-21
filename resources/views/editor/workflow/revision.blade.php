@@ -15,20 +15,49 @@
             ->orderBy('created_at', 'desc')
             ->first();
 
-        $revisionFiles = $manuscript->files->where('version', '>', 1);
+        // 🟢 I-filter ang revision files ayon sa round_assigned para hiwalay kada tab
+        $revisionFiles = $manuscript->files
+            ->where('version', '>', 1)
+            ->where('round_assigned', $round)
+            ->where('is_selected', false);
         
-        if ($initialApproval) {
-            $revisionFiles = $revisionFiles->where('created_at', '>', $initialApproval->created_at);
-        }
         
-        // Check for existing feedback submitted by the editor in this stage
-        $existingRevisionFeedback = DB::table('editorial_feedbacks')
-            ->where('manuscript_id', $manuscript->id)
-            ->where('user_id', Auth::id())
+        // 🟢 I-filter ang Editor Recommendations ayon sa tinitingnan na round ($round)
+        $editorRecommendations = $manuscript->feedbacks
+            ->where('role_type', 'editor')
+            ->where('round', $round)
             ->where('stage', 'revision_recommendation')
-            ->first();
-            
-        $isRevisionSubmitted = !is_null($existingRevisionFeedback);
+            ->sortByDesc('created_at');
+
+        $latestEditorFeedback = $editorRecommendations->first();
+
+        // 🟢 I-filter ang EIC Feedbacks ayon sa tinitingnan na round ($round)
+        $eicFeedbacks = $manuscript->feedbacks
+            ->where('role_type', 'eic')
+            ->where('round', $round)
+            ->where('stage', 'final_editorial_decision')
+            ->sortByDesc('created_at');
+
+        $latestEicFeedback = $eicFeedbacks->first();
+
+        // 🟢 Lock logic batay sa kasalukuyang round
+        $isAcceptedForProduction = in_array($manuscript->stage, ['production']);
+        
+        $isRevisionSubmitted = false;
+        
+        if ($isAcceptedForProduction) {
+            $isRevisionSubmitted = true;
+        } elseif ($latestEditorFeedback) {
+            if ($latestEicFeedback && in_array($latestEicFeedback->recommendation, ['minor_revision', 'major_revision'])) {
+                if (\Carbon\Carbon::parse($latestEicFeedback->created_at) > \Carbon\Carbon::parse($latestEditorFeedback->created_at)) {
+                    $isRevisionSubmitted = false; 
+                } else {
+                    $isRevisionSubmitted = true; 
+                }
+            } else {
+                $isRevisionSubmitted = true;
+            }
+        }
     @endphp
 
     <div class="py-6 px-4 sm:px-6 max-w-7xl mx-auto w-full" x-data="{ openRoundModal: false }">
@@ -46,6 +75,8 @@
             <x-editor-tracker :manuscript="$manuscript" :viewingStage="$stage ?? 'revision'" />
             <!-- ================= END TRACKER ================= -->
 
+            <x-round-tabs :manuscript="$manuscript" :stage="$stage" :round="$round" />
+
             @if(session('success'))
                 <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-xl text-sm">
                     {{ session('success') }}
@@ -55,7 +86,7 @@
             <!-- TWO-COLUMN LAYOUT -->
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 
-                <!-- LEFT COLUMN: Review Files & Submitted Revisions (2/3 width) -->
+                <!-- LEFT COLUMN (2/3 width) -->
                 <div class="lg:col-span-2 space-y-6">
                     
                     <!-- 1. FILES FOR REVIEW -->
@@ -66,7 +97,7 @@
                         </div>
 
                         <div class="space-y-3">
-                            @forelse($reviewFiles as $file)
+                            @forelse($reviewFiles->where('round_assigned', $round) as $file)
                                 <div class="p-4 border border-gray-200 rounded-xl flex items-center justify-between bg-gray-50/50 hover:bg-gray-50 transition">
                                     <div class="flex items-center space-x-3">
                                         <div class="text-blue-600 bg-blue-50 p-2.5 rounded-lg">
@@ -97,7 +128,40 @@
                         </div>
                     </div>
 
-                    <!-- 2. SUBMITTED AUTHOR REVISIONS -->
+                    <!-- 2. EIC'S DECISION HISTORY (Revision stage lamang) -->
+                    <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
+                        <div class="border-b pb-3">
+                            <h3 class="text-lg font-bold text-gray-900">EIC's Decision History</h3>
+                            <p class="text-xs text-gray-500">Latest decisions and notes issued by the Editor-in-Chief.</p>
+                        </div>
+
+                        <div class="space-y-4">
+                            @forelse($eicFeedbacks as $eicFeedback)
+                                <div class="p-4 border rounded-xl bg-purple-50/35 border-purple-100 space-y-2">
+                                    <div class="flex justify-between items-center border-b border-purple-100 pb-2">
+                                        <span class="px-3 py-1 text-[11px] font-extrabold uppercase rounded-md bg-purple-100 text-purple-800">
+                                            {{ str_replace('_', ' ', $eicFeedback->recommendation) }}
+                                        </span>
+                                        <span class="text-xs font-semibold text-gray-500">
+                                            {{ \Carbon\Carbon::parse($eicFeedback->created_at)->format('M d, Y - h:i A') }}
+                                        </span>
+                                    </div>
+                                    @if(!empty(trim($eicFeedback->remarks)))
+                                        <div>
+                                            <span class="text-xs font-bold text-gray-500 uppercase">Notes / Decision Letter:</span>
+                                            <p class="text-sm text-gray-800 mt-1 bg-white p-3 rounded-lg border border-gray-200 whitespace-pre-line">{{ $eicFeedback->remarks }}</p>
+                                        </div>
+                                    @endif
+                                </div>
+                            @empty
+                                <div class="p-4 text-center text-xs text-gray-500 bg-gray-50 rounded-xl border border-dashed">
+                                    No EIC decisions recorded for this stage yet.
+                                </div>
+                            @endforelse
+                        </div>
+                    </div>
+
+                    <!-- 3. SUBMITTED AUTHOR REVISIONS -->
                     <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
                         <div class="border-b pb-3">
                             <h3 class="text-lg font-bold text-gray-900">Submitted Author Revisions</h3>
@@ -132,11 +196,11 @@
                     </div>
                 </div>
 
-                <!-- RIGHT COLUMN: Next Round Button & Final Recommendation (1/3 width) -->
+                <!-- RIGHT COLUMN (1/3 width) -->
                 <div class="lg:col-span-1 space-y-6">
                     
-                    @if(!$isRevisionSubmitted && $revisionFiles->count() > 0)
-                        <!-- CREATE NEW REVIEW ROUND BOX (Custom Design based on Screenshot) -->
+                    @if(!$isRevisionSubmitted && $revisionFiles->count() > 0 && $round == $manuscript->current_round)
+                        <!-- CREATE NEW REVIEW ROUND BOX (Lilitaw lang kapag unlocked / nag-request ng revision si EIC) -->
                         <div class="bg-[#F4F8FF] border border-blue-100 p-6 rounded-2xl space-y-4 shadow-sm">
                             <div>
                                 <h3 class="text-lg font-bold text-[#1E3A8A]">Require Another Review?</h3>
@@ -149,59 +213,86 @@
                         </div>
                     @endif
 
-                    <!-- FINAL EDITORIAL RECOMMENDATION BOX -->
+                    <!-- DECISION RECOMMENDATION BOX -->
                     <div class="bg-white p-6 shadow sm:rounded-lg space-y-4 sticky top-6">
                         <div class="border-b pb-3">
                             <h3 class="text-lg font-bold text-gray-900">Decision Recommendation</h3>
                             <p class="text-xs text-gray-500">Submit your recommendation to the EIC based on these revisions.</p>
                         </div>
+
+                        @if($isAcceptedForProduction)
+                            <!-- 🔒 KUNG NA-ACCEPT NA: Magpapakita ng notice na tapos na ang round na ito -->
+                            <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 p-4 rounded-xl text-xs font-semibold">
+                                ✓ This manuscript has already been accepted for production for this round. Submissions are now closed.
+                            </div>
+                        @endif
                         
                         <form action="{{ route('editor.manuscripts.recommendation', $manuscript) }}" method="POST" class="space-y-4">
                             @csrf
 
                             <input type="hidden" name="feedback_stage" value="revision_recommendation">
+                            <input type="hidden" name="round" value="{{ $manuscript->current_round }}">
 
                             <div>
                                 <label class="block text-xs font-bold text-gray-700 uppercase mb-2">Decision *</label>
-                                <select name="editor_recommendation" class="w-full rounded-xl border-gray-300 text-sm" {{ $isRevisionSubmitted ? 'disabled' : 'required' }}>
+                                <select name="editor_recommendation" 
+                                    class="w-full rounded-xl border-gray-300 text-sm {{ ($isRevisionSubmitted || $round != $manuscript->current_round) ? 'bg-gray-100 text-gray-500 cursor-not-allowed' : '' }}" 
+                                    {{ ($isRevisionSubmitted || $round != $manuscript->current_round) ? 'disabled' : 'required' }}>
                                     <option value="">Select Recommendation</option>
-                                    <option value="accept" {{ ($isRevisionSubmitted && $existingRevisionFeedback->recommendation == 'accept') ? 'selected' : '' }}>Accept</option>
-                                    <option value="minor_revision" {{ ($isRevisionSubmitted && $existingRevisionFeedback->recommendation == 'minor_revision') ? 'selected' : '' }}>Minor Revision</option>
-                                    <option value="major_revision" {{ ($isRevisionSubmitted && $existingRevisionFeedback->recommendation == 'major_revision') ? 'selected' : '' }}>Major Revision</option>
-                                    <option value="decline" {{ ($isRevisionSubmitted && $existingRevisionFeedback->recommendation == 'decline') ? 'selected' : '' }}>Decline</option>
+                                    <option value="accept">Accept</option>
+                                    <option value="minor_revision">Minor Revision</option>
+                                    <option value="major_revision">Major Revision</option>
+                                    <option value="decline">Decline</option>
                                 </select>
-                                @if($isRevisionSubmitted)
-                                    <input type="hidden" name="editor_recommendation" value="{{ $existingRevisionFeedback->recommendation }}">
-                                @endif
                             </div>
 
                             <div>
                                 <label class="block text-xs font-bold text-gray-700 uppercase mb-2">Summary / Notes for EIC *</label>
-                                <textarea name="editor_comments" rows="5" class="w-full rounded-xl border-gray-300 text-sm" placeholder="Provide your justification here..." {{ $isRevisionSubmitted ? 'disabled' : 'required' }}>{{ $isRevisionSubmitted ? $existingRevisionFeedback->remarks : '' }}</textarea>
-                                @if($isRevisionSubmitted)
-                                    <input type="hidden" name="editor_comments" value="{{ $existingRevisionFeedback->remarks }}">
-                                @endif
+                                <textarea name="editor_comments" rows="5" 
+                                    class="w-full rounded-xl border-gray-300 text-sm {{ ($isRevisionSubmitted || $round != $manuscript->current_round) ? 'bg-gray-100 text-gray-500 cursor-not-allowed' : '' }}" 
+                                    placeholder="Provide your justification here..." 
+                                    {{ ($isRevisionSubmitted || $round != $manuscript->current_round) ? 'disabled' : 'required' }}>{{ optional($latestEditorFeedback)->remarks }}</textarea>
                             </div>
 
-                            @if(!$isRevisionSubmitted)
-                                <div class="pt-2">
-                                    <button type="submit" class="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-sm shadow-md transition">
-                                        Submit to EIC
+                            <div class="pt-2">
+                                @if($isAcceptedForProduction)
+                                    <button type="button" disabled class="w-full py-2.5 px-4 bg-gray-200 text-gray-400 rounded-xl font-bold text-sm cursor-not-allowed transition">
+                                        Submit Recommendation
                                     </button>
-                                </div>
-                            @else
-                                <div class="p-3 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-semibold text-center mt-2">
-                                    ✓ Recommendation successfully submitted.
-                                </div>
-                            @endif
+                                @elseif(!$isRevisionSubmitted && $round == $manuscript->current_round)
+                                    <button type="submit" class="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-sm shadow-md transition">
+                                        Submit Recommendation
+                                    </button>
+                                @else
+                                    <div class="p-3 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-semibold text-center mt-2">
+                                        ✓ Recommendation successfully submitted.
+                                    </div>
+                                @endif
+                            </div>
                         </form>
+
+                        <!-- EDITOR RECOMMENDATION HISTORY (Revision stage lamang sa kasalukuyang round) -->
+                        @if($editorRecommendations->count() > 0)
+                            <div class="pt-4 border-t mt-4 space-y-3">
+                                <h4 class="text-xs font-bold text-gray-700 uppercase">Your Recommendation History (Round {{ $manuscript->current_round }})</h4>
+                                @foreach($editorRecommendations as $history)
+                                    <div class="p-3 bg-gray-50 rounded-xl border text-xs space-y-1">
+                                        <div class="flex justify-between font-bold">
+                                            <span class="uppercase text-indigo-700">{{ str_replace('_', ' ', $history->recommendation) }}</span>
+                                            <span class="text-gray-400">{{ \Carbon\Carbon::parse($history->created_at)->format('M d, Y - h:i A') }}</span>
+                                        </div>
+                                        <p class="text-gray-600 whitespace-pre-line">{{ $history->remarks }}</p>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endif
                     </div>
 
                 </div>
             </div>
         </div>
 
-        <!-- ================= MODAL: SELECT FILES FOR NEXT ROUND (Hierarchical Design) ================= -->
+        <!-- ================= MODAL: SELECT FILES FOR NEXT ROUND ================= -->
         <div x-show="openRoundModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 flex items-center justify-center p-4">
             <div @click.away="openRoundModal = false" class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-6 relative">
                 
@@ -217,12 +308,10 @@
                     @csrf
                     <input type="hidden" name="action_type" value="second_round_review">
 
-                    <!-- SEKSIYON NG HIERARCHY NG FILES NA MAY CHECKBOXES -->
                     <div class="space-y-2">
                         <label class="block text-sm font-bold text-gray-900">Select files below to send them for the next round of review.*</label>
                         <div class="border border-gray-200 rounded-xl p-4 space-y-4 bg-gray-50/50 max-h-72 overflow-y-auto">
                             @php 
-                                // Grupos LAMANG ang mga REVISION files (version > 1) para hindi lumitaw ang orihinal na submissions
                                 $groupedFiles = $revisionFiles->groupBy('file_type');
                             @endphp
 
@@ -247,7 +336,6 @@
                                         </a>
                                     </div>
 
-                                    <!-- OLDER VERSIONS (Hierarchy style sa ibaba, indented na may linya) -->
                                     @foreach($olderFiles as $oldFile)
                                         <div class="ml-6 pl-4 border-l-2 border-gray-300 flex items-center justify-between py-1">
                                             <label class="flex items-center space-x-2 cursor-pointer flex-1">

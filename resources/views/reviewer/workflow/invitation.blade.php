@@ -31,6 +31,8 @@
             <form action="{{ route('reviewer.response', $manuscript) }}" method="POST" class="space-y-6">
                 @csrf
 
+                <input type="hidden" name="round" value="{{ $currentReviewRound ?? ($pivotData->round ?? 1) }}">
+
                 <!-- Main Grid Layout (Left: Details & Files, Right: Decision & Actions) -->
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     

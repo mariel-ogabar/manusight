@@ -238,6 +238,8 @@ class ManuscriptController extends Controller
                 }
             }
 
+            $assignedRound = ($manuscript->stage === 'initial_assessment') ? null : ($manuscript->current_round ?? 1);
+            
             ManuscriptFile::create([
                 'manuscript_id' => $manuscript->id,
                 'file_path' => $filePath,
@@ -246,6 +248,7 @@ class ManuscriptController extends Controller
                 'original_name' => $customOriginalName,
                 'version' => $newVersion,
                 'is_selected' => true,
+                'round_assigned' => $assignedRound,
             ]);
         }
 

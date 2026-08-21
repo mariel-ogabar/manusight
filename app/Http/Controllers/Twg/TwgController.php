@@ -28,6 +28,13 @@ class TwgController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
+        // A TWG member reaching this route (e.g. via the "Back to
+        // Dashboard" link on a manuscript workflow page) should still
+        // see their own task queue, not the coordinator dashboard.
+        if (!$user->hasRole('twg_coordinator') && $user->hasRole('twg_member')) {
+            return $this->taskQueue($request);
+        }
+
         // Manuscripts whose journal is assigned to this TWG Coordinator
         // and have reached the production stage.
         $baseQuery = Manuscript::whereHas('journal', function ($q) use ($user) {
@@ -54,7 +61,6 @@ class TwgController extends Controller
             });
         }
 
-        // Filter by production stage
         if ($request->filled('production_stage')) {
             $query->where(
                 'production_stage',
@@ -88,6 +94,64 @@ class TwgController extends Controller
             'inProgressCount',
             'completedCount',
             'openIssuesCount'
+        ));
+    }
+
+        /**
+     * TWG Member Task Queue — manuscripts assigned to the
+     * logged-in copyeditor or typesetter.
+     */
+    public function taskQueue(Request $request)
+    {
+        /** @var User $user */
+        $user = Auth::user();
+
+        $baseQuery = Manuscript::where('stage', 'production')
+            ->where(function ($q) use ($user) {
+                $q->where('assigned_copyeditor_id', $user->id)
+                    ->orWhere('assigned_typesetter_id', $user->id);
+            });
+
+        $query = (clone $baseQuery)
+            ->with([
+                'journal',
+                'user',
+                'assignedCopyeditor',
+                'assignedTypesetter',
+            ])
+            ->latest();
+
+        if ($request->filled('search')) {
+            $search = $request->input('search');
+
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                    ->orWhere('reference_no', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('production_stage')) {
+            $query->where(
+                'production_stage',
+                $request->input('production_stage')
+            );
+        }
+
+        $list = $query->get();
+
+        $totalCount = (clone $baseQuery)->count();
+
+        $completedCount = (clone $baseQuery)
+            ->where('production_stage', 'ready_for_publication')
+            ->count();
+
+        $inProgressCount = $totalCount - $completedCount;
+
+        return view('twg.taskqueue', compact(
+            'list',
+            'totalCount',
+            'inProgressCount',
+            'completedCount'
         ));
     }
 
@@ -259,7 +323,13 @@ class TwgController extends Controller
             $manuscript->journal &&
             $manuscript->journal->twg_coordinator_id === $user->id;
 
-        if (!$isCoordinatorForJournal && !$user->hasRole('eic')) {
+        $isAssignedProductionMember =
+            in_array($user->id, [
+                $manuscript->assigned_copyeditor_id,
+                $manuscript->assigned_typesetter_id,
+            ], true);
+
+        if (!$isCoordinatorForJournal && !$isAssignedProductionMember && !$user->hasRole('eic')) {
             abort(
                 403,
                 'Unauthorized access to this manuscript workflow.'
@@ -270,35 +340,81 @@ class TwgController extends Controller
             'journal',
             'user',
             'files',
-            'feedbacks',
+            'feedbacks.user',
             'assignedCopyeditor',
             'assignedTypesetter',
             'issues',
         ]);
+
+        $eicNote = $manuscript->feedbacks
+            ->where('role_type', 'twg')
+            ->where('stage', 'twg_endorsement')
+            ->where('recommendation', '!=', 'not_endorse')
+            ->sortByDesc('created_at')
+            ->first();
+
+        $productionFiles = $manuscript->files->where('is_selected', true);
+
+        $copyeditingNote = $manuscript->feedbacks
+            ->where('role_type', 'twg')
+            ->where('stage', 'twg_role_assignment')
+            ->where('recommendation', 'copyediting_instruction')
+            ->sortByDesc('created_at')
+            ->first();
+
+        $typesettingNote = $manuscript->feedbacks
+            ->where('role_type', 'twg')
+            ->where('stage', 'twg_role_assignment')
+            ->where('recommendation', 'typesetting_instruction')
+            ->sortByDesc('created_at')
+            ->first();
+
+        $isCoordinator = $isCoordinatorForJournal;
+        $isCopyeditor  = $user->id === $manuscript->assigned_copyeditor_id;
+        $isTypesetter  = $user->id === $manuscript->assigned_typesetter_id;
+
+        $myRoles = array_values(array_filter([
+            $isCoordinator ? 'coordinator' : null,
+            $isCopyeditor  ? 'copyeditor'  : null,
+            $isTypesetter  ? 'typesetter'  : null,
+        ]));
+
+        // Default to Coordinator when they hold it; otherwise fall back to
+        // whichever production role they have. Respect an explicit ?role=
+        // switch as long as it's a role this user actually holds.
+        $requestedRole = request('role');
+        if ($requestedRole && in_array($requestedRole, $myRoles, true)) {
+            $activeRole = $requestedRole;
+        } else {
+            $activeRole = $isCoordinator
+                ? 'coordinator'
+                : ($isCopyeditor ? 'copyeditor' : ($isTypesetter ? 'typesetter' : null));
+        }
+
+        $rolesAssigned = !is_null($manuscript->assigned_copyeditor_id);
 
         $stage = $stage ?? 'twg_role_assignment';
 
         $viewName = 'twg.workflow.' .
             str_replace('_', '-', $stage);
 
-        // Fallback to role assignment page if the requested
-        // workflow view does not exist.
         if (!view()->exists($viewName)) {
             $viewName = 'twg.workflow.twg-role-assignment';
             $stage = 'twg_role_assignment';
         }
 
-        // TWG members available for Copyeditor/Typesetter assignment,
-        // annotated with their current active production workload so the
-        // Coordinator can see who's already stretched thin before assigning.
+        // Has the current user already submitted a review for this stage?
+        $myStageSubmission = $manuscript->feedbacks
+            ->where('user_id', $user->id)
+            ->where('role_type', 'twg')
+            ->where('stage', $stage)
+            ->sortByDesc('created_at')
+            ->first();
+
         $twgMembers = User::whereHas('roles', function ($q) {
             $q->whereIn('name', ['twg_coordinator', 'twg_member']);
         })->get()->map(function (User $member) {
             $member->active_workload = Manuscript::where(function ($q) {
-                    // NULL production_stage means production hasn't been
-                    // marked as finished — treat it as still active rather
-                    // than silently dropping it (production_stage != '...'
-                    // excludes NULL rows in SQL and undercounts).
                     $q->whereNull('production_stage')
                         ->orWhere('production_stage', '!=', 'ready_for_publication');
                 })
@@ -316,7 +432,18 @@ class TwgController extends Controller
             compact(
                 'manuscript',
                 'stage',
-                'twgMembers'
+                'twgMembers',
+                'eicNote',
+                'productionFiles',
+                'copyeditingNote',
+                'typesettingNote',
+                'isCoordinator',
+                'isCopyeditor',
+                'isTypesetter',
+                'myRoles',
+                'activeRole',
+                'myStageSubmission',
+                'rolesAssigned'
             )
         );
     }
@@ -331,13 +458,48 @@ class TwgController extends Controller
         $request->validate([
             'assigned_copyeditor_id' => 'required|exists:users,id',
             'assigned_typesetter_id' => 'required|exists:users,id',
+            'copyediting_note'      => 'nullable|string|max:2000',
+            'typesetting_note'      => 'nullable|string|max:2000',
         ]);
+
+        if (
+            !$manuscript->journal ||
+            $manuscript->journal->twg_coordinator_id !== Auth::id()
+        ) {
+            abort(403, 'Only the assigned TWG Coordinator can assign roles.');
+        }
+
+        if (!is_null($manuscript->assigned_copyeditor_id)) {
+            return redirect()
+                ->route('twg.manuscripts.stage', [$manuscript, 'twg_role_assignment'])
+                ->with('error', 'Roles have already been assigned for this manuscript and cannot be changed.');
+        }
 
         $manuscript->update([
             'assigned_copyeditor_id' => $request->assigned_copyeditor_id,
             'assigned_typesetter_id' => $request->assigned_typesetter_id,
             'production_stage'       => 'copyediting_review',
         ]);
+
+        if ($request->filled('copyediting_note')) {
+            $manuscript->feedbacks()->create([
+                'user_id'        => Auth::id(),
+                'role_type'      => 'twg',
+                'stage'          => 'twg_role_assignment',
+                'remarks'        => $request->copyediting_note,
+                'recommendation' => 'copyediting_instruction',
+            ]);
+        }
+
+        if ($request->filled('typesetting_note')) {
+            $manuscript->feedbacks()->create([
+                'user_id'        => Auth::id(),
+                'role_type'      => 'twg',
+                'stage'          => 'twg_role_assignment',
+                'remarks'        => $request->typesetting_note,
+                'recommendation' => 'typesetting_instruction',
+            ]);
+        }
 
         /*
          * Notify Copyeditor
@@ -347,9 +509,15 @@ class TwgController extends Controller
         );
 
         if ($copyeditor) {
+            $message = "You've been assigned as Copyeditor to manuscript {$manuscript->reference_no} ({$manuscript->title}).";
+
+            if ($request->filled('copyediting_note')) {
+                $message .= " TWG Coordinator instruction: {$request->copyediting_note}";
+            }
+
             $copyeditor->notify(
                 new ManuscriptNotification(
-                    "You've been assigned as Copyeditor to manuscript {$manuscript->reference_no} ({$manuscript->title}).",
+                    $message,
                     route(
                         'twg.manuscripts.stage',
                         [$manuscript, 'copyediting_review']
@@ -366,9 +534,15 @@ class TwgController extends Controller
         );
 
         if ($typesetter) {
+            $message = "You've been assigned as Typesetter to manuscript {$manuscript->reference_no} ({$manuscript->title}).";
+
+            if ($request->filled('typesetting_note')) {
+                $message .= " TWG Coordinator instruction: {$request->typesetting_note}";
+            }
+
             $typesetter->notify(
                 new ManuscriptNotification(
-                    "You've been assigned as Typesetter to manuscript {$manuscript->reference_no} ({$manuscript->title}).",
+                    $message,
                     route(
                         'twg.manuscripts.stage',
                         [$manuscript, 'typesetting_layout_review']
@@ -404,6 +578,7 @@ class TwgController extends Controller
         $manuscript->feedbacks()->create([
             'user_id'        => Auth::id(),
             'role_type'      => 'twg',
+            'stage'          => 'copyediting_review',
             'remarks'        => $request->remarks,
             'recommendation' => $request->recommendation,
         ]);
@@ -465,6 +640,7 @@ class TwgController extends Controller
         $manuscript->feedbacks()->create([
             'user_id'        => Auth::id(),
             'role_type'      => 'twg',
+            'stage'          => 'typesetting_layout_review',
             'remarks'        => $request->remarks,
             'recommendation' => $request->recommendation,
         ]);

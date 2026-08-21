@@ -7,29 +7,46 @@
 
     @php
         $isFinalCompleted = in_array($manuscript->stage, ['production', 'rejected']);
-        $latestRevisionFeedback = $manuscript->feedbacks->where('role_type', 'eic')->where('stage', 'final_editorial_decision')->sortByDesc('created_at')->first();
+        
+        $currentActiveRound = $manuscript->current_round ?? 1;
+        $isPastRound = $round < $currentActiveRound;
+        
+        $hasEicDecisionThisRound = $manuscript->feedbacks
+            ->where('role_type', 'eic')
+            ->where('round', $round)
+            ->isNotEmpty();
 
         $twgReturnFeedbacks = $manuscript->feedbacks
             ->where('role_type', 'twg')
             ->where('recommendation', 'not_endorse')
             ->sortByDesc('created_at');
-        
-        // 🟢 FIX: Hanapin kung kailan in-approve ng EIC ang Initial Assessment
-        $initialApproval = DB::table('editorial_feedbacks')
-            ->where('manuscript_id', $manuscript->id)
-            ->where('role_type', 'eic')
-            ->where('recommendation', 'approve')
-            ->orderBy('created_at', 'desc')
-            ->first();
 
-        // 🟢 FIX: Kunin lang ang mga revision files na in-upload PAGKATAPOS ma-approve ang Initial Assessment
-        $revisionFiles = $manuscript->files->where('version', '>', 1);
+        $isDecisionLocked = $isFinalCompleted || $isPastRound || ($hasEicDecisionThisRound && in_array($manuscript->stage, ['final_editorial_decision', 'production', 'rejected']));
+
+        // 1. EIC Decision History (Round Filtered)
+        $eicFeedbacks = $manuscript->feedbacks
+            ->where('role_type', 'eic')
+            ->where('stage', 'final_editorial_decision')
+            ->where('round', $round)
+            ->sortByDesc('created_at');
         
-        if ($initialApproval) {
-            $revisionFiles = $revisionFiles->where('created_at', '>', $initialApproval->created_at);
-        }
+        $latestRevisionFeedback = $eicFeedbacks->first();
         
-        $revisionFiles = $revisionFiles->sortByDesc('created_at');
+        // 2. Revision Files (Round Assigned Filtered)
+        $revisionFiles = $manuscript->files
+            ->where('version', '>', 1)
+            ->where('round_assigned', $round)
+            ->where('is_selected', false)
+            ->sortByDesc('created_at');
+
+        // 3. Section Editor's Recommendations (Round Filtered)
+        $editorFeedbacks = $manuscript->feedbacks
+            ->where('role_type', 'editor')
+            ->where('round', $round)
+            ->sortByDesc('created_at');
+
+        // 4. Reviewer Reports Summary (Round Filtered)
+        $roundReviews = $manuscript->reviews->where('round', $round);
     @endphp
 
     <div class="py-6 px-4 sm:px-6 max-w-7xl mx-auto w-full" x-data="{ openAcceptModal: false, openRevisionModal: false, openRejectModal: false, revisionType: 'minor_revision' }">
@@ -46,6 +63,8 @@
             <!-- ================= EIC TRACKER COMPONENT ================= -->
             <x-eic-tracker :manuscript="$manuscript" :stage="$stage" />
             <!-- ================= END TRACKER ================= -->
+
+            <x-round-tabs :manuscript="$manuscript" :stage="$stage" :round="$round" />
 
             <!-- Success Message Alert -->
             @if(session('success'))
@@ -68,7 +87,7 @@
                         </div>
 
                         <div class="space-y-3">
-                            @forelse($manuscript->files->where('is_selected', true) as $file)
+                            @forelse($manuscript->files->where('is_selected', true)->where('round_assigned', $round) as $file)
                                 <div class="p-4 border border-gray-200 rounded-lg flex items-center justify-between bg-gray-50/50">
                                     <div class="flex items-center space-x-3">
                                         <div class="text-blue-600">
@@ -136,9 +155,6 @@
                         </div>
 
                         <div class="space-y-4">
-                            @php
-                                $eicFeedbacks = $manuscript->feedbacks->where('role_type', 'eic')->where('stage', 'final_editorial_decision')->sortByDesc('created_at');
-                            @endphp
 
                             @forelse($eicFeedbacks as $eicFeedback)
                                 <div class="p-4 border rounded-xl bg-purple-50/30 border-purple-100 space-y-3">
@@ -168,18 +184,26 @@
 
                                     @if($eicFeedback->file_path)
                                         @php
-                                            $eicFiles = json_decode($eicFeedback->file_path, true) ?? [$eicFeedback->file_path];
+                                            $decodedData = json_decode($eicFeedback->file_path, true);
+                                            $fileItems = is_array($decodedData) ? $decodedData : [$eicFeedback->file_path];
+                                            
+                                            // Suriin kung ang laman ay mga ID (numeric) para sa production files
+                                            $isIdList = !empty($fileItems) && ctype_digit((string)$fileItems[0]);
                                         @endphp
-                                        <div class="pt-2 border-t border-purple-100">
-                                            <span class="text-xs font-bold text-gray-500 uppercase block mb-1">Attached Files:</span>
-                                            <div class="flex flex-wrap gap-2">
-                                                @foreach($eicFiles as $path)
-                                                    <a href="{{ Storage::url($path) }}" target="_blank" class="inline-flex items-center space-x-1 text-xs font-semibold text-indigo-600 hover:underline bg-white border px-2.5 py-1 rounded-md shadow-sm">
-                                                        <span>{{ basename($path) }}</span>
-                                                    </a>
-                                                @endforeach
+
+                                        {{-- Kung hindi ito ID list (ibig sabihin ay tunay na file path mula sa revision), saka lamang ilalabas --}}
+                                        @if(!$isIdList)
+                                            <div class="pt-2 border-t border-purple-100">
+                                                <span class="text-xs font-bold text-gray-500 uppercase block mb-1">Attached Files:</span>
+                                                <div class="flex flex-wrap gap-2">
+                                                    @foreach($fileItems as $path)
+                                                        <a href="{{ Storage::url($path) }}" target="_blank" class="inline-flex items-center space-x-1 text-xs font-semibold text-indigo-600 hover:underline bg-white border px-2.5 py-1 rounded-md shadow-sm">
+                                                            <span>📄 {{ basename($path) }}</span>
+                                                        </a>
+                                                    @endforeach
+                                                </div>
                                             </div>
-                                        </div>
+                                        @endif
                                     @endif
                                 </div>
                             @empty
@@ -223,31 +247,38 @@
                     <!-- Section Editor's Recommendation History -->
                     <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
                         <div class="border-b pb-3">
-                            <h3 class="text-lg font-bold text-gray-900">Section Editor's Recommendations</h3>
-                            <p class="text-xs text-gray-500">History of evaluations and recommendations from the assigned editor.</p>
+                            <h3 class="text-lg font-bold text-gray-900">Editor's Recommendations</h3>
+                            <p class="text-xs text-gray-500">History of evaluations and recommendations from the assigned editor for all cycles.</p>
                         </div>
 
                         <div class="space-y-4">
-                            @forelse($editorFeedbacks->sortByDesc('created_at') as $feedback)
-                                <div class="p-4 border rounded-xl {{ $loop->first ? 'border-l-4 border-l-indigo-500 bg-indigo-50/30' : 'bg-gray-50' }}">
-                                    
-                                    <div class="flex justify-between items-center mb-3 border-b border-gray-200 pb-3">
+                            @php
+                                // Seksyon ng Editor recommendations na naka-filter sa round
+                                $editorFeedbacks = $manuscript->feedbacks
+                                    ->where('role_type', 'editor')
+                                    ->where('round', $round)
+                                    ->sortByDesc('created_at');
+                            @endphp
+
+                            @forelse($editorFeedbacks as $feedback)
+                                <div class="p-4 border rounded-xl bg-gray-50 space-y-3">
+                                    <div class="flex justify-between items-center mb-2 border-b border-gray-200 pb-2">
                                         <div class="flex items-center space-x-2">
-                                            <span class="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Recommended Action:</span>
-                                            <span class="px-3 py-1 text-[11px] font-extrabold uppercase rounded-md {{ $feedback->recommendation === 'accept' ? 'bg-emerald-100 text-emerald-800' : ($feedback->recommendation === 'decline' ? 'bg-red-100 text-red-800' : 'bg-orange-100 text-orange-800') }}">
+                                            <span class="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Action:</span>
+                                            <span class="px-2.5 py-1 text-[10px] font-extrabold uppercase rounded-md {{ $feedback->recommendation === 'accept' ? 'bg-emerald-100 text-emerald-800' : 'bg-orange-100 text-orange-800' }}">
                                                 {{ str_replace('_', ' ', $feedback->recommendation) }}
                                             </span>
+                                            <span class="text-[10px] bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded font-bold">Round {{ $feedback->round ?? 1 }}</span>
                                         </div>
                                         
-                                        <span class="text-xs font-semibold text-gray-500 flex items-center">
-                                            <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                        <span class="text-xs font-semibold text-gray-500">
                                             {{ \Carbon\Carbon::parse($feedback->created_at)->format('M d, Y - h:i A') }}
                                         </span>
                                     </div>
 
                                     <div>
-                                        <span class="text-xs font-bold text-gray-500 uppercase">Editor Notes / Summary:</span>
-                                        <p class="text-sm text-gray-800 mt-1.5 bg-white p-3 rounded-lg border border-gray-200 whitespace-pre-line">{{ $feedback->remarks }}</p>
+                                        <span class="text-xs font-bold text-gray-500 uppercase">Editor Notes:</span>
+                                        <p class="text-sm text-gray-800 mt-1 bg-white p-3 rounded-lg border border-gray-200 whitespace-pre-line">{{ $feedback->remarks }}</p>
                                     </div>
                                 </div>
                             @empty
@@ -266,7 +297,7 @@
                         </div>
 
                         <div class="space-y-3">
-                            @forelse($manuscript->reviews as $review)
+                            @forelse($roundReviews as $review)
                                 <div class="p-4 bg-white rounded-xl border border-gray-200 space-y-3 shadow-sm">
                                     <div class="flex justify-between items-center font-bold text-sm text-gray-800 border-b border-gray-100 pb-2">
                                         <span>{{ $review->reviewer->name ?? (($review->reviewer->first_name ?? '') . ' ' . ($review->reviewer->last_name ?? '')) }}</span>
@@ -325,27 +356,36 @@
 
                     <!-- Action Buttons Card -->
                     <div class="bg-white p-6 shadow sm:rounded-lg space-y-4 sticky top-6">
-                        <h3 class="text-lg font-bold text-gray-900 border-b pb-3">Final Decision Actions</h3>
-                        
+                        <h3 class="text-lg font-bold text-gray-900 border-b pb-3">Decision Actions</h3>
+
                         <!-- Accept Button -->
-                        <button @if($isFinalCompleted) disabled @else @click="openAcceptModal = true" @endif type="button" class="w-full flex items-center justify-center space-x-2 py-3 px-4 border border-emerald-600 {{ $isFinalCompleted ? 'bg-emerald-50 text-emerald-400 opacity-60 cursor-not-allowed' : 'text-emerald-700 bg-white hover:bg-emerald-50' }} rounded-xl font-bold text-sm shadow-sm transition">
+                        <button @if($isDecisionLocked) disabled @else @click="openAcceptModal = true" @endif type="button" class="w-full flex items-center justify-center space-x-2 py-3 px-4 border border-emerald-600 {{ $isDecisionLocked ? 'bg-emerald-50 text-emerald-400 opacity-60 cursor-not-allowed' : 'text-emerald-700 bg-white hover:bg-emerald-50' }} rounded-xl font-bold text-sm shadow-sm transition">
                             <span>Accept for Production</span>
                         </button>
 
                         <!-- Minor Revision Button -->
-                        <button @click="revisionType = 'minor_revision'; openRevisionModal = true" type="button" class="w-full flex items-center justify-center space-x-2 py-3 px-4 border border-blue-600 text-blue-700 bg-white hover:bg-blue-50 rounded-xl font-bold text-sm shadow-sm transition">
+                        <button @if($isDecisionLocked) disabled @else @click="revisionType = 'minor_revision'; openRevisionModal = true" @endif type="button" class="w-full flex items-center justify-center space-x-2 py-3 px-4 border border-blue-600 {{ $isDecisionLocked ? 'bg-blue-50 text-blue-400 opacity-60 cursor-not-allowed' : 'text-blue-700 bg-white hover:bg-blue-50' }} rounded-xl font-bold text-sm shadow-sm transition">
                             <span>Minor Revision</span>
                         </button>
 
                         <!-- Major Revision Button -->
-                        <button @click="revisionType = 'major_revision'; openRevisionModal = true" type="button" class="w-full flex items-center justify-center space-x-2 py-3 px-4 border border-purple-600 text-purple-700 bg-white hover:bg-purple-50 rounded-xl font-bold text-sm shadow-sm transition">
+                        <button @if($isDecisionLocked) disabled @else @click="revisionType = 'major_revision'; openRevisionModal = true" @endif type="button" class="w-full flex items-center justify-center space-x-2 py-3 px-4 border border-purple-600 {{ $isDecisionLocked ? 'bg-purple-50 text-purple-400 opacity-60 cursor-not-allowed' : 'text-purple-700 bg-white hover:bg-purple-50' }} rounded-xl font-bold text-sm shadow-sm transition">
                             <span>Major Revision</span>
                         </button>
 
                         <!-- Reject Button -->
-                        <button @click="openRejectModal = true" type="button" class="w-full flex items-center justify-center space-x-2 py-3 px-4 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold text-sm shadow-sm transition">
+                        <button @if($isDecisionLocked) disabled @else @click="openRejectModal = true" @endif type="button" class="w-full flex items-center justify-center space-x-2 py-3 px-4 {{ $isDecisionLocked ? 'bg-red-200 text-white opacity-60 cursor-not-allowed' : 'bg-red-600 hover:bg-red-700 text-white' }} rounded-xl font-bold text-sm shadow-sm transition">
                             <span>Reject Manuscript</span>
                         </button>
+
+                        @if($isDecisionLocked)
+                            <div class="bg-emerald-50 border border-emerald-200 p-4 rounded-xl space-y-2 text-center mt-2">
+                                <span class="px-3 py-1 text-xs font-bold rounded-full bg-emerald-100 text-emerald-800 uppercase">
+                                    Decision Finalized
+                                </span>
+                                <p class="text-xs text-emerald-700 mt-2">A final decision has already been recorded for this round or this is a past review round.</p>
+                            </div>
+                        @endif
                     </div>
 
                 </div>

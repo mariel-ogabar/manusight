@@ -13,7 +13,8 @@ class ManuscriptFile extends Model
         'file_type', 
         'pdf_preview_path',
         'original_name',
-        'version'
+        'version',
+        'round_assigned'
         ];
 
     public function manuscript()
