@@ -184,32 +184,63 @@ class AuthorWorkflowController extends Controller
             'remarks'  => 'nullable|string|max:2000',
         ]);
 
-        $manuscript->update([
-            'copyediting_substage' => 'author_responded',
-        ]);
+        $isApproval = $request->decision === 'approve';
 
         $manuscript->feedbacks()->create([
             'user_id'        => Auth::id(),
             'role_type'      => 'author',
             'stage'          => 'copyediting_review',
             'remarks'        => $request->remarks,
-            'recommendation' => $request->decision === 'approve' ? 'author_approved' : 'author_needs_revision',
+            'recommendation' => $isApproval ? 'author_approved' : 'author_needs_revision',
+        ]);
+
+        // Author approval is the final sign-off on a file the TWG
+        // Coordinator already cleared before forwarding it. Re-routing
+        // that back to the Coordinator for a second approval click
+        // would just be a rubber stamp, so we skip straight to
+        // Typesetting & Layout Review here. "Needs revision" still
+        // requires the Coordinator's judgment call (send back to the
+        // Copyeditor vs. something else), so that path is unchanged.
+        if ($isApproval) {
+            $manuscript->update([
+                'copyediting_substage' => 'completed',
+                'production_stage'     => 'typesetting_layout_review',
+                'typesetting_substage' => 'awaiting_typesetter',
+            ]);
+
+            if ($manuscript->journal && $manuscript->journal->twgCoordinator) {
+                $manuscript->journal->twgCoordinator->notify(new ManuscriptNotification(
+                    "Author approved the copyedited manuscript ({$manuscript->reference_no}). It has moved directly to Typesetting & Layout Review.",
+                    route('twg.manuscripts.stage', [$manuscript, 'typesetting_layout_review'])
+                ));
+            }
+
+            if ($manuscript->assignedTypesetter) {
+                $manuscript->assignedTypesetter->notify(new ManuscriptNotification(
+                    "Manuscript {$manuscript->reference_no} has passed copyediting review and is ready for typesetting and layout review.",
+                    route('twg.manuscripts.stage', [$manuscript, 'typesetting_layout_review'])
+                ));
+            }
+
+            return redirect()
+                ->route('author.manuscripts.stage', [$manuscript, 'copyediting_review'])
+                ->with('success', 'Thanks for approving! The manuscript has moved on to Typesetting & Layout Review.');
+        }
+
+        $manuscript->update([
+            'copyediting_substage' => 'author_responded',
         ]);
 
         if ($manuscript->journal && $manuscript->journal->twgCoordinator) {
             $manuscript->journal->twgCoordinator->notify(new ManuscriptNotification(
-                $request->decision === 'approve'
-                    ? "Author approved the copyedited manuscript ({$manuscript->reference_no}). Ready for your final review."
-                    : "Author requested revisions on manuscript ({$manuscript->reference_no}). Please review their feedback.",
+                "Author requested revisions on manuscript ({$manuscript->reference_no}). Please review their feedback.",
                 route('twg.manuscripts.stage', [$manuscript, 'copyediting_review'])
             ));
         }
 
         return redirect()
             ->route('author.manuscripts.stage', [$manuscript, 'copyediting_review'])
-            ->with('success', $request->decision === 'approve'
-                ? "Thanks! We've let the TWG Coordinator know you approved the copyedited manuscript."
-                : 'Your revision request has been sent to the TWG Coordinator.');
+            ->with('success', 'Your revision request has been sent to the TWG Coordinator.');
     }
 
     public function storeAgreement(Request $request, Manuscript $manuscript)

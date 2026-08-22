@@ -47,6 +47,18 @@ class TwgController extends Controller
         'completed'           => 'Completed',
     ];
 
+    /**
+     * Typesetting & Layout Review is TWG-internal — Typesetter and
+     * Coordinator only, no Author leg (layout isn't the Author's call).
+     */
+    public const TYPESETTING_SUBSTAGES = [
+        'awaiting_typesetter' => 'Awaiting Typesetter',
+        'in_review'           => 'In Progress',
+        'returned_to_twg'     => 'Returned to TWG Coordinator',
+        'approved'            => 'Approved',
+        'completed'           => 'Completed',
+    ];
+
 
     /**
      * TWG Coordinator Dashboard
@@ -438,6 +450,39 @@ class TwgController extends Controller
             ->sortByDesc('created_at')
             ->first();
 
+        // Typesetting sub-stage tracking — same pattern as copyediting,
+        // minus the Author leg.
+        $typesettingSubstage = $manuscript->typesetting_substage ?? 'awaiting_typesetter';
+
+        $typesettingSubstageLabel = self::TYPESETTING_SUBSTAGES[$typesettingSubstage]
+            ?? 'Awaiting Typesetter';
+
+        $isAssignedTypesetter = $isAssignedProductionMember &&
+            $user->id === $manuscript->assigned_typesetter_id;
+
+        $typesettingHistory = $manuscript->feedbacks
+            ->where('role_type', 'twg')
+            ->where('stage', 'typesetting_review')
+            ->sortByDesc('created_at')
+            ->values();
+
+        // The final copyedited file — what the Typesetter downloads to
+        // start their work.
+        $copyeditedFileForTypesetting = $manuscript->getLatestFile('copyedited');
+
+        // Latest file the Typesetter uploaded and passed along for the
+        // TWG Coordinator's typesetting review.
+        $typesetFile = $manuscript->getLatestFile('typeset');
+
+        // Most recent note the Typesetter left when marking the
+        // manuscript "ready" (start_review) — shown to the Coordinator.
+        $typesetterNote = $manuscript->feedbacks
+            ->where('role_type', 'twg')
+            ->where('stage', 'typesetting_review')
+            ->where('recommendation', 'start_review')
+            ->sortByDesc('created_at')
+            ->first();
+
         $stage = $stage ?? 'twg_role_assignment';
 
         $viewName = 'twg.workflow.' .
@@ -482,7 +527,14 @@ class TwgController extends Controller
                 'copyeditingHistory',
                 'copyeditedFile',
                 'copyeditorNote',
-                'authorFeedback'
+                'authorFeedback',
+                'typesettingSubstage',
+                'typesettingSubstageLabel',
+                'isAssignedTypesetter',
+                'typesettingHistory',
+                'copyeditedFileForTypesetting',
+                'typesetFile',
+                'typesetterNote'
             )
         );
     }
@@ -738,6 +790,7 @@ class TwgController extends Controller
             $manuscript->update([
                 'copyediting_substage' => 'completed',
                 'production_stage'     => 'typesetting_layout_review',
+                'typesetting_substage' => 'awaiting_typesetter',
             ]);
 
             if ($manuscript->assignedTypesetter) {
@@ -871,6 +924,7 @@ class TwgController extends Controller
         $manuscript->update([
             'production_stage'      => 'copyediting_review',
             'copyediting_substage'  => 'awaiting_copyeditor',
+            'typesetting_substage'  => null,
         ]);
 
         if ($manuscript->assignedCopyeditor) {
@@ -904,43 +958,143 @@ class TwgController extends Controller
         Request $request,
         Manuscript $manuscript
     ) {
+        /** @var User $user */
+        $user = Auth::user();
+
+        $isCoordinator = $manuscript->journal &&
+            $manuscript->journal->twg_coordinator_id === $user->id;
+
+        $isAssignedTypesetter = $user->id === $manuscript->assigned_typesetter_id;
+
+        $currentSubstage = $manuscript->typesetting_substage ?? 'awaiting_typesetter';
+
+        // Typesetting & Layout Review — same shape as Copyediting Review,
+        // minus the Author leg (layout isn't the Author's call):
+        // awaiting_typesetter -> in_review -> approved -> completed
+        // (returned_to_twg loops back to awaiting_typesetter)
+        //
+        // action => [required current substage(s), next substage, who can act]
+        $transitions = [
+            'start_review'  => ['awaiting_typesetter', 'in_review', 'typesetter'],
+            'return_to_twg' => ['in_review', 'returned_to_twg', 'coordinator'],
+            'approve'       => ['in_review', 'approved', 'coordinator'],
+        ];
+
         $request->validate([
-            'recommendation' => 'required|in:approve,revision',
-            'remarks'        => 'nullable|string',
+            'action'          => 'required|in:start_review,return_to_twg,approve',
+            'remarks'         => 'nullable|string|max:2000',
+            'typeset_file'    => 'nullable|file|mimes:pdf,doc,docx|max:20480',
         ]);
+
+        $action = $request->action;
+        [$requiredSubstages, $nextSubstage, $actor] = $transitions[$action];
+        $allowedSubstages = explode(',', $requiredSubstages);
+
+        if (!in_array($currentSubstage, $allowedSubstages, true)) {
+            return redirect()
+                ->route('twg.manuscripts.stage', [$manuscript, 'typesetting_layout_review'])
+                ->with('error', 'That action is no longer available for the current typesetting status.');
+        }
+
+        if ($actor === 'typesetter' && !$isAssignedTypesetter) {
+            abort(403, 'Only the assigned Typesetter can perform this action.');
+        }
+
+        if ($actor === 'coordinator' && !$isCoordinator) {
+            abort(403, 'Only the TWG Coordinator can perform this action.');
+        }
+
+        // "return_to_twg" requires a reason — the Typesetter needs to know
+        // what to fix, same rule as Copyediting Review.
+        if ($action === 'return_to_twg' && !$request->filled('remarks')) {
+            return back()
+                ->withErrors(['remarks' => 'Please explain what needs to be revised before sending this back to the Typesetter.'])
+                ->withInput();
+        }
+
+        if ($action === 'start_review' && $request->hasFile('typeset_file')) {
+            $path = $request->file('typeset_file')->store('manuscripts/typeset', 'public');
+
+            $manuscript->files()->create([
+                'file_type'      => 'typeset',
+                'file_path'      => $path,
+                'original_name'  => $request->file('typeset_file')->getClientOriginalName(),
+                'version'        => ($manuscript->getLatestFile('typeset')?->version ?? 0) + 1,
+                'is_selected'    => true,
+            ]);
+        }
 
         $manuscript->feedbacks()->create([
             'user_id'        => Auth::id(),
             'role_type'      => 'twg',
+            'stage'          => 'typesetting_review',
             'remarks'        => $request->remarks,
-            'recommendation' => $request->recommendation,
+            'recommendation' => $action,
         ]);
 
-        if ($request->recommendation === 'approve') {
+        // "approved" is a transient status — immediately finalize the
+        // sub-stage and advance the manuscript to Final Proof Generation.
+        if ($nextSubstage === 'approved') {
 
             $manuscript->update([
-                'production_stage' =>
-                    'final_proof_generation',
+                'typesetting_substage' => 'completed',
+                'production_stage'     => 'final_proof_generation',
             ]);
 
-            /*
-             * Notify TWG Coordinator / responsible user
-             * that the manuscript is ready for final proof.
-             */
+            if ($manuscript->user) {
+                $manuscript->user->notify(
+                    new ManuscriptNotification(
+                        "Your manuscript {$manuscript->reference_no} has completed typesetting and layout review and has moved to Final Proof Generation.",
+                        route('author.manuscripts.stage', [$manuscript, 'typesetting_layout_review'])
+                    )
+                );
+            }
+
+            return redirect()
+                ->route('twg.manuscripts.stage', [$manuscript, 'typesetting_layout_review'])
+                ->with('success', 'Typesetting approved. Manuscript moved to Final Proof Generation.');
         }
 
-        return redirect()
-            ->route(
-                'twg.manuscripts.stage',
-                [
-                    $manuscript,
-                    $manuscript->production_stage
-                ]
-            )
-            ->with(
-                'success',
-                'Typesetting & layout review saved.'
+        // "returned_to_twg" is transient — loop straight back to
+        // awaiting_typesetter for another pass.
+        if ($nextSubstage === 'returned_to_twg') {
+            $nextSubstage = 'awaiting_typesetter';
+        }
+
+        $manuscript->update([
+            'typesetting_substage' => $nextSubstage,
+        ]);
+
+        if ($action === 'return_to_twg' && $manuscript->assignedTypesetter) {
+            $manuscript->assignedTypesetter->notify(
+                new ManuscriptNotification(
+                    "Manuscript {$manuscript->reference_no} was returned to you by the TWG Coordinator for typesetting revisions.",
+                    route('twg.manuscripts.stage', [$manuscript, 'typesetting_layout_review'])
+                )
             );
+        }
+
+        if ($action === 'start_review' && $manuscript->journal?->twgCoordinator) {
+            $manuscript->journal->twgCoordinator->notify(
+                new ManuscriptNotification(
+                    "Manuscript {$manuscript->reference_no} is ready for your typesetting review.",
+                    route('twg.manuscripts.stage', [$manuscript, 'typesetting_layout_review'])
+                )
+            );
+        }
+
+        $flashMessages = [
+            'start_review'  => 'Manuscript marked ready and forwarded to the TWG Coordinator for review.',
+        ];
+
+        $redirect = redirect()
+            ->route('twg.manuscripts.stage', [$manuscript, 'typesetting_layout_review']);
+
+        if (isset($flashMessages[$action])) {
+            $redirect->with('success', $flashMessages[$action]);
+        }
+
+        return $redirect;
     }
 
 
