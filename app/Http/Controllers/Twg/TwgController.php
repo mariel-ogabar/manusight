@@ -670,7 +670,18 @@ class TwgController extends Controller
             'start_review'           => ['awaiting_copyeditor', 'in_review', 'copyeditor'],
             'forward_to_author'      => ['in_review,author_responded', 'pending_author', 'coordinator'],
             'return_to_twg'          => ['in_review,author_responded', 'returned_to_twg', 'coordinator'],
-            'approve'                => ['in_review,author_responded', 'approved', 'coordinator'],
+            // Deliberately NOT reachable from 'in_review': the Coordinator
+            // can no longer approve a manuscript straight into Typesetting
+            // without the Author ever seeing the copyedited file. The only
+            // way into 'approved' is from 'author_responded' — i.e. after
+            // the Author has been forwarded the file and responded. Since
+            // author_responded is itself only reachable via the Author's
+            // "needs revision" (their "approve" already short-circuits to
+            // completed on its own, see AuthorWorkflowController), every
+            // Coordinator "approve" from here is by definition an override
+            // of an explicit revision request — which is why remarks are
+            // mandatory below.
+            'approve'                => ['author_responded', 'approved', 'coordinator'],
         ];
 
         $action = $request->action;

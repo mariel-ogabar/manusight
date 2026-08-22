@@ -403,10 +403,14 @@
                                 <span>Forward to Author</span>
                             </button>
 
-                            <!-- Approve -->
-                            <button type="button" @click="openApproveModal = true" class="w-full flex items-center justify-center space-x-2 py-3 px-4 bg-indigo-900 hover:bg-indigo-950 text-white rounded-xl font-bold text-sm shadow-sm transition {{ $authorApproved ? 'ring-2 ring-indigo-200' : '' }}">
-                                <span>Approve</span>
-                            </button>
+                            <!-- Approve — only reachable once the Author has responded.
+                                 The Coordinator can no longer approve straight from
+                                 'in_review'; the Author must see the file first. -->
+                            @if($copyeditingSubstage === 'author_responded')
+                                <button type="button" @click="openApproveModal = true" class="w-full flex items-center justify-center space-x-2 py-3 px-4 bg-indigo-900 hover:bg-indigo-950 text-white rounded-xl font-bold text-sm shadow-sm transition {{ $authorApproved ? 'ring-2 ring-indigo-200' : '' }}">
+                                    <span>Approve</span>
+                                </button>
+                            @endif
 
                             <p class="text-[11px] text-gray-400 leading-snug pt-1">
                                 "Return to TWG" sends the manuscript back to the assigned Copyeditor with your notes — it will not reach the Author.
@@ -614,13 +618,16 @@
             </div>
         </div>
 
-        @if($isCoordinator && in_array($copyeditingSubstage, ['in_review', 'author_responded'], true))
+        @if($isCoordinator && $copyeditingSubstage === 'author_responded')
             @php
-                // Same condition the controller checks server-side: this is
-                // an override, not a routine approval, only when the Author
-                // explicitly asked for revisions and the Coordinator is
-                // approving anyway.
-                $isOverridingAuthorRevisionRequest = $copyeditingSubstage === 'author_responded' && !$authorApproved;
+                // Same condition the controller checks server-side. Now that
+                // "approve" only fires from author_responded — which itself
+                // is only reachable via the Author's "needs revision" — this
+                // is effectively always true in the current flow. Kept as an
+                // explicit check (rather than assumed) so this stays correct
+                // if the legacy author_approved-at-author_responded state is
+                // ever encountered on older data.
+                $isOverridingAuthorRevisionRequest = !$authorApproved;
             @endphp
             <!-- ================= APPROVE MODAL ================= -->
             <div x-show="openApproveModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 flex items-center justify-center p-4">
