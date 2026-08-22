@@ -741,6 +741,27 @@ class TwgController extends Controller
                 );
             }
 
+            // Keep the Author informed regardless of which path led here —
+            // previously they were only notified when *they* were the one
+            // who approved (see AuthorWorkflowController). If the
+            // Coordinator approves directly, or overrides an explicit
+            // "needs revision" from the Author, the Author still deserves
+            // to know their manuscript moved forward — and, in the
+            // override case specifically, why the Coordinator proceeded
+            // despite their request.
+            if ($manuscript->user) {
+                $authorMessage = $isOverridingAuthorRevisionRequest
+                    ? "The TWG Coordinator has completed copyediting review for your manuscript {$manuscript->reference_no}, which has moved to Typesetting & Layout Review. Regarding your revision request: {$request->remarks}"
+                    : "Your manuscript {$manuscript->reference_no} has completed copyediting review and has moved to Typesetting & Layout Review.";
+
+                $manuscript->user->notify(
+                    new ManuscriptNotification(
+                        $authorMessage,
+                        route('author.manuscripts.stage', [$manuscript, 'copyediting_review'])
+                    )
+                );
+            }
+
             return redirect()
                 ->route('twg.manuscripts.stage', [$manuscript, 'copyediting_review'])
                 ->with('success', 'Copyediting approved. Manuscript moved to Typesetting & Layout Review.');
