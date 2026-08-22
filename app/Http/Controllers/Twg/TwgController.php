@@ -407,6 +407,28 @@ class TwgController extends Controller
             ->sortByDesc('created_at')
             ->values();
 
+        // Latest file the Copyeditor uploaded and passed along for
+        // the TWG Coordinator's copyediting review.
+        $copyeditedFile = $manuscript->getLatestFile('copyedited');
+
+        // Most recent note the Copyeditor left when marking the
+        // manuscript "ready" (start_review) — shown to the Coordinator.
+        $copyeditorNote = $manuscript->feedbacks
+            ->where('role_type', 'twg')
+            ->where('stage', 'copyediting_review')
+            ->where('recommendation', 'start_review')
+            ->sortByDesc('created_at')
+            ->first();
+
+        // The Author's most recent response (approve / needs revision)
+        // to the copyedited file forwarded to them — shown to the
+        // Coordinator once the manuscript comes back as author_responded.
+        $authorFeedback = $manuscript->feedbacks
+            ->where('role_type', 'author')
+            ->where('stage', 'copyediting_review')
+            ->sortByDesc('created_at')
+            ->first();
+
         $stage = $stage ?? 'twg_role_assignment';
 
         $viewName = 'twg.workflow.' .
@@ -448,7 +470,10 @@ class TwgController extends Controller
                 'copyeditingSubstage',
                 'copyeditingSubstageLabel',
                 'isAssignedCopyeditor',
-                'copyeditingHistory'
+                'copyeditingHistory',
+                'copyeditedFile',
+                'copyeditorNote',
+                'authorFeedback'
             )
         );
     }
@@ -577,8 +602,11 @@ class TwgController extends Controller
      * author_responded -> approved -> completed (production stage
      * advances to typesetting_layout_review)
      *
-     * returned_to_twg loops back to awaiting_copyeditor once the
-     * TWG Coordinator reassigns the manuscript.
+     * Once the Copyeditor marks the manuscript "ready" (in_review),
+     * the TWG Coordinator reviews the passed-along file and decides
+     * whether to forward it to the Author (pending_author) or return
+     * it to the Copyeditor with notes (returned_to_twg — a transient
+     * status that resolves straight back to awaiting_copyeditor).
      */
     public function submitCopyeditingReview(
         Request $request,
@@ -588,8 +616,9 @@ class TwgController extends Controller
         $user = Auth::user();
 
         $request->validate([
-            'action'  => 'required|in:start_review,send_to_author,mark_author_responded,return_to_twg,reassign_to_copyeditor,approve',
-            'remarks' => 'nullable|string|max:2000',
+            'action'          => 'required|in:start_review,forward_to_author,return_to_twg,approve',
+            'remarks'         => 'nullable|string|max:2000',
+            'copyedited_file' => 'nullable|file|mimes:pdf,doc,docx|max:20480',
         ]);
 
         $isCoordinator = $manuscript->journal &&
@@ -600,13 +629,15 @@ class TwgController extends Controller
         $currentSubstage = $manuscript->copyediting_substage ?? 'awaiting_copyeditor';
 
         // action => [required current substage(s), next substage, who can act]
+        // Note: "who can act" is enforced below via the Spatie roles already
+        // gating the /twg route group (twg_coordinator|twg_member), narrowed
+        // per-action to the specific assigned Copyeditor or the journal's
+        // TWG Coordinator.
         $transitions = [
             'start_review'           => ['awaiting_copyeditor', 'in_review', 'copyeditor'],
-            'send_to_author'         => ['in_review', 'pending_author', 'copyeditor'],
-            'mark_author_responded'  => ['pending_author', 'author_responded', 'copyeditor'],
-            'return_to_twg'          => ['in_review,author_responded', 'returned_to_twg', 'copyeditor'],
-            'reassign_to_copyeditor' => ['returned_to_twg', 'awaiting_copyeditor', 'coordinator'],
-            'approve'                => ['in_review,author_responded', 'approved', 'copyeditor'],
+            'forward_to_author'      => ['in_review,author_responded', 'pending_author', 'coordinator'],
+            'return_to_twg'          => ['in_review,author_responded', 'returned_to_twg', 'coordinator'],
+            'approve'                => ['in_review,author_responded', 'approved', 'coordinator'],
         ];
 
         $action = $request->action;
@@ -625,6 +656,23 @@ class TwgController extends Controller
 
         if ($actor === 'coordinator' && !$isCoordinator) {
             abort(403, 'Only the TWG Coordinator can perform this action.');
+        }
+
+        // Optional file upload — e.g. the Copyeditor's working file
+        // attached when marking the manuscript as ready.
+        if ($request->hasFile('copyedited_file')) {
+            $uploadedFile = $request->file('copyedited_file');
+
+            $nextVersion = $manuscript->files()
+                ->where('file_type', 'copyedited')
+                ->max('version');
+
+            $manuscript->files()->create([
+                'file_path'     => $uploadedFile->store('manuscripts/copyediting', 'public'),
+                'file_type'     => 'copyedited',
+                'original_name' => $uploadedFile->getClientOriginalName(),
+                'version'       => ($nextVersion ?? 0) + 1,
+            ]);
         }
 
         $manuscript->feedbacks()->create([
@@ -665,28 +713,49 @@ class TwgController extends Controller
                 ->with('success', 'Copyediting approved. Manuscript moved to Typesetting & Layout Review.');
         }
 
-        // Notify whichever party needs to act next.
-        if ($nextSubstage === 'returned_to_twg' && $manuscript->journal?->twgCoordinator) {
-            $manuscript->journal->twgCoordinator->notify(
+        // "returned_to_twg" is also transient — the Coordinator's notes
+        // go straight back to the assigned Copyeditor for another pass.
+        if ($nextSubstage === 'returned_to_twg') {
+
+            $manuscript->update([
+                'copyediting_substage' => 'awaiting_copyeditor',
+            ]);
+
+            if ($manuscript->assignedCopyeditor) {
+                $manuscript->assignedCopyeditor->notify(
+                    new ManuscriptNotification(
+                        "Manuscript {$manuscript->reference_no} was returned by the TWG Coordinator with notes. Please review and resubmit.",
+                        route('twg.manuscripts.stage', [$manuscript, 'copyediting_review'])
+                    )
+                );
+            }
+
+            return redirect()
+                ->route('twg.manuscripts.stage', [$manuscript, 'copyediting_review'])
+                ->with('success', 'Manuscript returned to the Copyeditor with your notes.');
+        }
+
+        // Notify the Author once the Coordinator forwards the
+        // copyedited manuscript to them for review.
+        if ($nextSubstage === 'pending_author' && $manuscript->user) {
+            $manuscript->user->notify(
                 new ManuscriptNotification(
-                    "Manuscript {$manuscript->reference_no} was returned by the Copyeditor and needs your attention.",
-                    route('twg.manuscripts.stage', [$manuscript, 'copyediting_review'])
+                    "Your manuscript {$manuscript->reference_no} has been copyedited and forwarded to you for review.",
+                    route('author.manuscripts.stage', [$manuscript, 'copyediting_review'])
                 )
             );
         }
 
-        if ($nextSubstage === 'awaiting_copyeditor' && $manuscript->assignedCopyeditor) {
-            $manuscript->assignedCopyeditor->notify(
-                new ManuscriptNotification(
-                    "Manuscript {$manuscript->reference_no} has been reassigned to you for copyediting.",
-                    route('twg.manuscripts.stage', [$manuscript, 'copyediting_review'])
-                )
-            );
-        }
+        $successMessage = match($nextSubstage) {
+            'pending_author'   => 'Manuscript forwarded to the Author for review.',
+            'author_responded' => 'Manuscript marked as responded by the Author.',
+            'in_review'        => 'Manuscript marked as ready for copyediting review.',
+            default            => self::COPYEDITING_SUBSTAGES[$nextSubstage] . '.',
+        };
 
         return redirect()
             ->route('twg.manuscripts.stage', [$manuscript, 'copyediting_review'])
-            ->with('success', 'Copyediting status updated: ' . self::COPYEDITING_SUBSTAGES[$nextSubstage] . '.');
+            ->with('success', $successMessage);
     }
 
 
