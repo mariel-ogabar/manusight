@@ -5,7 +5,7 @@
         </h2>
     </x-slot>
 
-    <div class="py-6 px-4 sm:px-6 max-w-7xl mx-auto w-full" x-data="{ openForwardModal: false, openReturnModal: false, openApproveModal: false }">
+    <div class="py-6 px-4 sm:px-6 max-w-7xl mx-auto w-full" x-data="{ openForwardModal: false, openReturnModal: false, openApproveModal: false, openRevertModal: false }">
 
         <!-- Back to Dashboard -->
         <a href="{{ route('twg.dashboard') }}"
@@ -111,9 +111,18 @@
             />
 
             @if($statusMessage)
-                <div class="flex items-start gap-3 px-4 py-3 rounded-xl border text-sm font-medium {{ $statusBannerClasses }}">
-                    <span class="mt-0.5">ℹ️</span>
-                    <span>{{ $statusMessage }}</span>
+                <div class="flex items-start justify-between gap-3 px-4 py-3 rounded-xl border text-sm font-medium {{ $statusBannerClasses }}">
+                    <div class="flex items-start gap-3">
+                        <span class="mt-0.5">ℹ️</span>
+                        <span>{{ $statusMessage }}</span>
+                    </div>
+
+                    @if($isCoordinator && $manuscript->production_stage === 'typesetting_layout_review' && in_array($copyeditingSubstage, ['approved', 'completed'], true))
+                        <button @click="openRevertModal = true"
+                                class="shrink-0 whitespace-nowrap text-xs font-bold text-red-700 hover:text-red-900 underline underline-offset-2">
+                            Spotted an issue? Send back to Copyediting
+                        </button>
+                    @endif
                 </div>
             @endif
 
@@ -374,6 +383,9 @@
                             @if($copyeditingSubstage === 'author_responded')
                                 <div class="p-3 rounded-xl border text-xs font-medium {{ $authorApproved ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-amber-50 border-amber-200 text-amber-800' }}">
                                     @if($authorApproved)
+                                        {{-- Legacy state: manuscripts approved by the Author before this
+                                             workflow shortcut existed still land here. New approvals go
+                                             straight to Typesetting without stopping for a second sign-off. --}}
                                         The Author approved this file. You can Approve to send it to Typesetting, or Return to TWG if you'd still like changes made.
                                     @else
                                         The Author requested revisions (see their comments above). Return to TWG to send this back to the Copyeditor with their notes.
@@ -603,6 +615,13 @@
         </div>
 
         @if($isCoordinator && in_array($copyeditingSubstage, ['in_review', 'author_responded'], true))
+            @php
+                // Same condition the controller checks server-side: this is
+                // an override, not a routine approval, only when the Author
+                // explicitly asked for revisions and the Coordinator is
+                // approving anyway.
+                $isOverridingAuthorRevisionRequest = $copyeditingSubstage === 'author_responded' && !$authorApproved;
+            @endphp
             <!-- ================= APPROVE MODAL ================= -->
             <div x-show="openApproveModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 flex items-center justify-center p-4">
                 <div @click.away="openApproveModal = false" class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
@@ -615,18 +634,61 @@
                         @csrf
                         <input type="hidden" name="action" value="approve">
 
-                        <p class="text-sm text-gray-600">
-                            This completes the copyediting stage and moves the manuscript forward to Typesetting &amp; Layout Review.
-                        </p>
+                        @if($isOverridingAuthorRevisionRequest)
+                            <div class="p-3 rounded-xl border bg-amber-50 border-amber-200 text-amber-800 text-sm font-medium">
+                                The Author asked for revisions on this file. Approving now overrides that request and sends it straight to Typesetting.
+                            </div>
+                        @else
+                            <p class="text-sm text-gray-600">
+                                This completes the copyediting stage and moves the manuscript forward to Typesetting &amp; Layout Review.
+                            </p>
+                        @endif
 
                         <div>
-                            <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Notes (optional)</label>
-                            <textarea name="remarks" rows="3" maxlength="2000" class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500" placeholder="Any closing notes for the record..."></textarea>
+                            <label class="block text-xs font-bold text-gray-700 uppercase mb-1">
+                                {{ $isOverridingAuthorRevisionRequest ? "Why are you approving over the Author's revision request?" : 'Notes (optional)' }}
+                                @if($isOverridingAuthorRevisionRequest)
+                                    <span class="text-red-500">*</span>
+                                @endif
+                            </label>
+                            <textarea name="remarks" rows="3" maxlength="2000" {{ $isOverridingAuthorRevisionRequest ? 'required' : '' }} class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500" placeholder="{{ $isOverridingAuthorRevisionRequest ? "Explain why this can proceed despite the Author's request..." : 'Any closing notes for the record...' }}"></textarea>
                         </div>
 
                         <div class="flex justify-end space-x-2 pt-2 border-t">
                             <button type="button" @click="openApproveModal = false" class="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-xl text-xs font-bold hover:bg-gray-50 transition">Cancel</button>
                             <button type="submit" class="px-5 py-2 bg-indigo-900 hover:bg-indigo-950 text-white rounded-xl text-xs font-bold shadow-md">Approve &amp; Move to Typesetting</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endif
+
+        @if($isCoordinator && $manuscript->production_stage === 'typesetting_layout_review' && in_array($copyeditingSubstage, ['approved', 'completed'], true))
+            <!-- ================= REVERT TO COPYEDITING MODAL ================= -->
+            <div x-show="openRevertModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 flex items-center justify-center p-4">
+                <div @click.away="openRevertModal = false" class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+                    <div class="flex justify-between items-center border-b pb-3">
+                        <h3 class="text-lg font-bold text-red-800">Send Back to Copyediting</h3>
+                        <button @click="openRevertModal = false" class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 border border-gray-300 text-gray-600 hover:bg-gray-200 hover:text-gray-800 transition">✕</button>
+                    </div>
+
+                    <form action="{{ route('twg.manuscripts.revert-to-copyediting', $manuscript) }}" method="POST" class="space-y-4">
+                        @csrf
+
+                        <p class="text-sm text-gray-600">
+                            This pulls the manuscript out of Typesetting &amp; Layout Review and sends it back to
+                            {{ $manuscript->assignedCopyeditor->first_name ?? 'the assigned Copyeditor' }} for another pass.
+                            Only available while it's still waiting in Typesetting &mdash; once the Typesetter approves it forward, this option disappears.
+                        </p>
+
+                        <div>
+                            <label class="block text-xs font-bold text-gray-700 uppercase mb-1">What needs another look? <span class="text-red-500">*</span></label>
+                            <textarea name="remarks" rows="4" required class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-red-500 focus:border-red-500" placeholder="Describe what was missed or needs revising..."></textarea>
+                        </div>
+
+                        <div class="flex justify-end space-x-2 pt-2 border-t">
+                            <button type="button" @click="openRevertModal = false" class="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-xl text-xs font-bold hover:bg-gray-50 transition">Cancel</button>
+                            <button type="submit" class="px-5 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold shadow-md">Confirm &amp; Send Back</button>
                         </div>
                     </form>
                 </div>

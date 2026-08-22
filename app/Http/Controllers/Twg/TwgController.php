@@ -27,6 +27,15 @@ class TwgController extends Controller
      *
      * returned_to_twg loops back to awaiting_copyeditor once the
      * TWG Coordinator reassigns the manuscript.
+     *
+     * Note: if the Author approves, the flow short-circuits straight
+     * from pending_author to completed (see AuthorWorkflowController::
+     * submitCopyeditingReview) — the Coordinator already cleared the
+     * file before forwarding it, so a second approval is skipped.
+     * author_responded is now only reached when the Author requests
+     * revisions, at which point the Coordinator still decides whether
+     * to send it back to the Copyeditor, forward it to the Author
+     * again, or approve it anyway.
      */
     public const COPYEDITING_SUBSTAGES = [
         'awaiting_copyeditor' => 'Awaiting Copyeditor',
@@ -615,18 +624,42 @@ class TwgController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
-        $request->validate([
-            'action'          => 'required|in:start_review,forward_to_author,return_to_twg,approve',
-            'remarks'         => 'nullable|string|max:2000',
-            'copyedited_file' => 'nullable|file|mimes:pdf,doc,docx|max:20480',
-        ]);
-
         $isCoordinator = $manuscript->journal &&
             $manuscript->journal->twg_coordinator_id === $user->id;
 
         $isAssignedCopyeditor = $user->id === $manuscript->assigned_copyeditor_id;
 
         $currentSubstage = $manuscript->copyediting_substage ?? 'awaiting_copyeditor';
+
+        // The Author's most recent response, if any — used below to detect
+        // whether an "approve" would be overriding an explicit "needs
+        // revision" from the Author rather than just closing out a routine
+        // review. Same lookup TwgController::show() uses to render it.
+        $authorFeedback = $manuscript->feedbacks
+            ->where('role_type', 'author')
+            ->where('stage', 'copyediting_review')
+            ->sortByDesc('created_at')
+            ->first();
+
+        // Mirrors the required_if pattern already used for the EIC's TWG
+        // Endorsement decision (see EicDashboardController::submitEndorsement):
+        // the routine path stays optional, but overriding an explicit
+        // contested signal — here, the Author's "needs revision" — requires
+        // a justification on record.
+        $isOverridingAuthorRevisionRequest =
+            $request->action === 'approve' &&
+            $currentSubstage === 'author_responded' &&
+            $authorFeedback?->recommendation === 'author_needs_revision';
+
+        $request->validate([
+            'action'          => 'required|in:start_review,forward_to_author,return_to_twg,approve',
+            'remarks'         => $isOverridingAuthorRevisionRequest
+                ? 'required|string|max:2000'
+                : 'nullable|string|max:2000',
+            'copyedited_file' => 'nullable|file|mimes:pdf,doc,docx|max:20480',
+        ], [
+            'remarks.required' => 'The Author asked for revisions on this manuscript — please explain why you\'re approving it anyway before it moves to Typesetting.',
+        ]);
 
         // action => [required current substage(s), next substage, who can act]
         // Note: "who can act" is enforced below via the Spatie roles already
@@ -756,6 +789,79 @@ class TwgController extends Controller
         return redirect()
             ->route('twg.manuscripts.stage', [$manuscript, 'copyediting_review'])
             ->with('success', $successMessage);
+    }
+
+
+    /**
+     * Pull a manuscript back from Typesetting & Layout Review into
+     * Copyediting Review.
+     *
+     * Safety valve for the Author auto-approval fast path: since an
+     * Author "approve" skips the Coordinator's second sign-off and
+     * jumps straight to Typesetting, the Coordinator needs a way to
+     * catch something they (or the Author) missed before it reaches
+     * Final Proof Generation. Only available while the manuscript is
+     * still sitting in Typesetting & Layout Review — once the
+     * Typesetter has approved it forward, this door closes.
+     */
+    public function revertToCopyediting(
+        Request $request,
+        Manuscript $manuscript
+    ) {
+        /** @var User $user */
+        $user = Auth::user();
+
+        $isCoordinator = $manuscript->journal &&
+            $manuscript->journal->twg_coordinator_id === $user->id;
+
+        if (!$isCoordinator) {
+            abort(403, 'Only the TWG Coordinator can perform this action.');
+        }
+
+        if ($manuscript->production_stage !== 'typesetting_layout_review') {
+            return redirect()
+                ->route('twg.manuscripts.stage', [$manuscript, 'copyediting_review'])
+                ->with('error', 'This manuscript is no longer in Typesetting & Layout Review, so it can no longer be pulled back.');
+        }
+
+        $request->validate([
+            'remarks' => 'required|string|max:2000',
+        ]);
+
+        $manuscript->feedbacks()->create([
+            'user_id'        => Auth::id(),
+            'role_type'      => 'twg',
+            'stage'          => 'copyediting_review',
+            'remarks'        => $request->remarks,
+            'recommendation' => 'reverted_to_copyediting',
+        ]);
+
+        $manuscript->update([
+            'production_stage'      => 'copyediting_review',
+            'copyediting_substage'  => 'awaiting_copyeditor',
+        ]);
+
+        if ($manuscript->assignedCopyeditor) {
+            $manuscript->assignedCopyeditor->notify(
+                new ManuscriptNotification(
+                    "Manuscript {$manuscript->reference_no} was pulled back from Typesetting & Layout Review for further copyediting revisions. See the Coordinator's notes.",
+                    route('twg.manuscripts.stage', [$manuscript, 'copyediting_review'])
+                )
+            );
+        }
+
+        if ($manuscript->assignedTypesetter) {
+            $manuscript->assignedTypesetter->notify(
+                new ManuscriptNotification(
+                    "Manuscript {$manuscript->reference_no} was pulled back to Copyediting Review and is no longer ready for typesetting.",
+                    route('twg.manuscripts.stage', [$manuscript, 'copyediting_review'])
+                )
+            );
+        }
+
+        return redirect()
+            ->route('twg.manuscripts.stage', [$manuscript, 'copyediting_review'])
+            ->with('success', 'Manuscript pulled back to Copyediting Review and sent to the Copyeditor for revision.');
     }
 
 
