@@ -363,14 +363,11 @@ class TwgController extends Controller
             $manuscript->journal &&
             $manuscript->journal->twg_coordinator_id === $user->id;
 
-        // Computed once here, reused for both the access gates below and
-        // the view data further down — previously these were recomputed
-        // twice under different variable names, once for permission
-        // checks and again for the Blade view.
-        $isAssignedCopyeditor = $user->id === $manuscript->assigned_copyeditor_id;
-        $isAssignedTypesetter = $user->id === $manuscript->assigned_typesetter_id;
-
-        $isAssignedProductionMember = $isAssignedCopyeditor || $isAssignedTypesetter;
+        $isAssignedProductionMember =
+            in_array($user->id, [
+                $manuscript->assigned_copyeditor_id,
+                $manuscript->assigned_typesetter_id,
+            ], true);
 
         if (!$isCoordinatorForJournal && !$isAssignedProductionMember && !$user->hasRole('eic')) {
             abort(
@@ -378,52 +375,7 @@ class TwgController extends Controller
                 'Unauthorized access to this manuscript workflow.'
             );
         }
-
-        // Stage-specific gate: a TWG Member only sees the production stage(s)
-        // they're actually assigned to on THIS manuscript. Coordinator and EIC
-        // are exempt — they can see every stage. This is separate from the
-        // manuscript-level check above, which only confirms the user belongs
-        // on this manuscript in *some* capacity, not which stage they're
-        // allowed to view. Without this, an assigned Copyeditor could open
-        // the Typesetting & Layout Review URL directly (and vice versa).
-        if (!$isCoordinatorForJournal && !$user->hasRole('eic')) {
-            $stageLabels = [
-                'copyediting_review'        => 'Copyediting Review',
-                'typesetting_layout_review' => 'Typesetting & Layout Review',
-            ];
-
-            $stageBlocked = match ($stage) {
-                'copyediting_review'        => !$isAssignedCopyeditor,
-                'typesetting_layout_review' => !$isAssignedTypesetter,
-                default                     => false,
-            };
-
-            if ($stageBlocked) {
-                $deniedStageLabel = $stageLabels[$stage] ?? 'that stage';
-                $errorMessage = "You don't have permission to access the {$deniedStageLabel} stage for this manuscript.";
-
-                // Send them to a stage they DO have access to, rather than a bare 403,
-                // since this is normal in-app navigation (e.g. a stale bookmark or
-                // sidebar link), not necessarily an attempt to bypass anything.
-                $fallbackStage = $isAssignedCopyeditor
-                    ? 'copyediting_review'
-                    : ($isAssignedTypesetter ? 'typesetting_layout_review' : null);
-
-                if ($fallbackStage) {
-                    return redirect()
-                        ->route('twg.manuscripts.stage', [$manuscript, $fallbackStage])
-                        ->with('error', $errorMessage);
-                }
-
-                // No production role at all on this manuscript (edge case —
-                // shouldn't normally be reachable given the guard above, but
-                // handled gracefully rather than a bare 403 page).
-                return redirect()
-                    ->route('twg.dashboard')
-                    ->with('error', $errorMessage);
-            }
-        }
-
+        
         $manuscript->load([
             'journal',
             'user',
@@ -467,6 +419,9 @@ class TwgController extends Controller
         $copyeditingSubstageLabel = self::COPYEDITING_SUBSTAGES[$copyeditingSubstage]
             ?? 'Awaiting Copyeditor';
 
+        $isAssignedCopyeditor = $isAssignedProductionMember &&
+            $user->id === $manuscript->assigned_copyeditor_id;
+
         $copyeditingHistory = $manuscript->feedbacks
             ->where('role_type', 'twg')
             ->where('stage', 'copyediting_review')
@@ -502,6 +457,9 @@ class TwgController extends Controller
         $typesettingSubstageLabel = self::TYPESETTING_SUBSTAGES[$typesettingSubstage]
             ?? 'Awaiting Typesetter';
 
+        $isAssignedTypesetter = $isAssignedProductionMember &&
+            $user->id === $manuscript->assigned_typesetter_id;
+
         $typesettingHistory = $manuscript->feedbacks
             ->where('role_type', 'twg')
             ->where('stage', 'typesetting_review')
@@ -522,6 +480,17 @@ class TwgController extends Controller
             ->where('role_type', 'twg')
             ->where('stage', 'typesetting_review')
             ->where('recommendation', 'start_review')
+            ->sortByDesc('created_at')
+            ->first();
+
+        // Final Proof Generation — the finished proof, once the
+        // Coordinator has uploaded it, plus any note left at that time.
+        $finalProofFile = $manuscript->getLatestFile('final_proof');
+
+        $finalProofNote = $manuscript->feedbacks
+            ->where('role_type', 'twg')
+            ->where('stage', 'final_proof_generation')
+            ->where('recommendation', 'generated')
             ->sortByDesc('created_at')
             ->first();
 
@@ -576,7 +545,9 @@ class TwgController extends Controller
                 'typesettingHistory',
                 'copyeditedFileForTypesetting',
                 'typesetFile',
-                'typesetterNote'
+                'typesetterNote',
+                'finalProofFile',
+                'finalProofNote'
             )
         );
     }
@@ -1142,44 +1113,74 @@ class TwgController extends Controller
 
     /**
      * Upload / Generate Final Proof.
+     *
+     * Terminal, single-step action for this stage — no sub-stage
+     * machinery like Copyediting/Typesetting Review. Coordinator
+     * uploads the camera-ready PDF and the manuscript advances
+     * straight to Ready for Publication.
      */
     public function generateFinalProof(
         Request $request,
         Manuscript $manuscript
     ) {
+        /** @var User $user */
+        $user = Auth::user();
+
+        $isCoordinator = $manuscript->journal &&
+            $manuscript->journal->twg_coordinator_id === $user->id;
+
+        if (!$isCoordinator) {
+            abort(403, 'Only the TWG Coordinator can generate the final proof.');
+        }
+
+        if ($manuscript->production_stage !== 'final_proof_generation') {
+            return redirect()
+                ->route('twg.manuscripts.stage', [$manuscript, 'final_proof_generation'])
+                ->with('error', 'This manuscript is not currently awaiting final proof generation.');
+        }
+
         $request->validate([
-            'proof_file' =>
-                'required|file|mimes:pdf|max:20480',
+            'proof_file' => 'required|file|mimes:pdf|max:20480',
+            'remarks'    => 'nullable|string|max:2000',
         ]);
 
-        $path = $request->file('proof_file')
-            ->store(
-                'manuscripts/proofs',
-                'public'
-            );
+        $uploadedFile = $request->file('proof_file');
+
+        $nextVersion = $manuscript->files()
+            ->where('file_type', 'final_proof')
+            ->max('version');
 
         $manuscript->files()->create([
-            'file_type' => 'final_proof',
-            'file_path' => $path,
-            'version'   => 1,
+            'file_type'     => 'final_proof',
+            'file_path'     => $uploadedFile->store('manuscripts/proofs', 'public'),
+            'original_name' => $uploadedFile->getClientOriginalName(),
+            'version'       => ($nextVersion ?? 0) + 1,
+            'is_selected'   => true,
+        ]);
+
+        $manuscript->feedbacks()->create([
+            'user_id'        => Auth::id(),
+            'role_type'      => 'twg',
+            'stage'          => 'final_proof_generation',
+            'remarks'        => $request->remarks,
+            'recommendation' => 'generated',
         ]);
 
         $manuscript->update([
-            'production_stage' =>
-                'ready_for_publication',
+            'production_stage' => 'ready_for_publication',
         ]);
 
-        return redirect()
-            ->route(
-                'twg.manuscripts.stage',
-                [
-                    $manuscript,
-                    'ready_for_publication'
-                ]
-            )
-            ->with(
-                'success',
-                'Final proof generated. Manuscript is ready for publication.'
+        if ($manuscript->user) {
+            $manuscript->user->notify(
+                new ManuscriptNotification(
+                    "The final proof for your manuscript {$manuscript->reference_no} has been generated. It is now ready for publication.",
+                    route('author.manuscripts.stage', [$manuscript, 'final_proof_generation'])
+                )
             );
+        }
+
+        return redirect()
+            ->route('twg.manuscripts.stage', [$manuscript, 'ready_for_publication'])
+            ->with('success', 'Final proof generated. Manuscript is ready for publication.');
     }
 }
