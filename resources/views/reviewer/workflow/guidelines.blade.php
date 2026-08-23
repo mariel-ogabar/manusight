@@ -18,13 +18,8 @@
 
             <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
                 <h3 class="text-lg font-bold text-gray-900 border-b pb-3">Peer Review Guidelines & Instructions</h3>
-                <div class="prose text-xs text-gray-700 space-y-3 leading-relaxed">
-                    <p>Thank you for agreeing to review this manuscript. Please keep the following guidelines in mind:</p>
-                    <ul class="list-disc pl-5 space-y-2">
-                        <li><strong>Confidentiality:</strong> Treat the manuscript and associated files as confidential documents.</li>
-                        <li><strong>Constructive Critique:</strong> Provide objective, professional, and constructive feedback to help improve the quality of the work.</li>
-                        <li><strong>Timeliness:</strong> Submit your evaluation on or before the review due date (<strong>{{ isset($pivotData->review_due_date) ? \Carbon\Carbon::parse($pivotData->review_due_date)->format('M j, Y') : 'N/A' }}</strong>).</li>
-                    </ul>
+                <div class="prose text-xs text-gray-700 space-y-3 leading-relaxed max-w-none">
+                    {!! $manuscript->journal->reviewer_guidelines ?? '<p class="text-gray-500">No reviewer guidelines have been provided for this journal.</p>' !!}
                 </div>
 
                 <div class="pt-4 flex justify-end">
