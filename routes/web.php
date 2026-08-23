@@ -75,6 +75,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [AuthorWorkflowController::class, 'show'])->name('manuscripts.stage');
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}/{round?}', [AuthorWorkflowController::class, 'show'])->name('manuscripts.stage');
         Route::post('/manuscripts/{manuscript}/agreement', [AuthorWorkflowController::class, 'storeAgreement'])->name('manuscripts.agreement.store');
+        Route::post('/manuscripts/{manuscript}/copyediting-review', [AuthorWorkflowController::class, 'submitCopyeditingReview'])->name('manuscripts.copyediting-review.store');
         Route::post('/manuscripts/{manuscript}/upload-revision', [ManuscriptController::class, 'storeRevision'])->name('manuscripts.upload-revision');
     });
 
@@ -168,6 +169,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->name('manuscripts.typesetting-review');
         Route::post('/manuscripts/{manuscript}/final-proof', [TwgController::class, 'generateFinalProof'])
             ->name('manuscripts.final-proof');
+        Route::post('/manuscripts/{manuscript}/revert-to-copyediting', [TwgController::class, 'revertToCopyediting'])
+            ->name('manuscripts.revert-to-copyediting');
     });
 
     Route::middleware(['role:twg_coordinator'])->prefix('twg')->name('twg.')->group(function () {

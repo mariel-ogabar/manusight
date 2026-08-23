@@ -17,6 +17,14 @@ class AuthorWorkflowController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
+        // The tracker's "Production" step links to stage=production;
+        // internally we route that straight to the Copyediting Review
+        // view (the only production sub-stage the Author interacts with
+        // for now).
+        if ($stage === 'production') {
+            $stage = 'copyediting_review';
+        }
+
         $latestEicFeedback = $manuscript->feedbacks->where('role_type', 'eic')->sortByDesc('created_at')->first();
         $isApproved = $latestEicFeedback && $latestEicFeedback->recommendation === 'approve' && $manuscript->stage === 'initial_assessment';
 
@@ -26,6 +34,12 @@ class AuthorWorkflowController extends Controller
             // Kung revision ang nasa database, peer_review ang i-load sa URL para sa iisang blade
             if ($defaultStage === 'revision') {
                 $defaultStage = 'peer_review';
+            }
+
+            // Kung production ang nasa database, copyediting_review muna
+            // ang i-load (production sub-stage view para sa Author).
+            if ($defaultStage === 'production') {
+                $defaultStage = 'copyediting_review';
             }
 
             return redirect()->route('author.manuscripts.stage', ['manuscript' => $manuscript->id, 'stage' => $defaultStage]);
@@ -41,6 +55,7 @@ class AuthorWorkflowController extends Controller
             'peer_review' => 3,
             'revision' => 3, 
             'production' => 5,
+            'copyediting_review' => 5,
             'publication' => 6,
         ];
 
@@ -81,6 +96,8 @@ class AuthorWorkflowController extends Controller
             $viewName = "author.workflow.agreement"; 
         } elseif ($stage === 'peer_review' || $stage === 'revision') {
             $viewName = "author.workflow.peer-review";
+        } elseif ($stage === 'copyediting_review') {
+            $viewName = "author.workflow.copyediting-review";
         } else {
             $viewName = "author.workflow.{$stage}";
         }
@@ -89,7 +106,141 @@ class AuthorWorkflowController extends Controller
             $viewName = "author.workflow.initial-assessment";
         }
 
-        return view($viewName, compact('manuscript', 'stage', 'round', 'currentRound', 'revisionFiles'));
+        // Extra data para sa Copyediting Review stage lamang.
+        $copyeditedFile = null;
+        $copyeditingSubstage = null;
+        $forwardFeedback = null;
+        $authorFeedbackHistory = collect();
+
+        if ($stage === 'copyediting_review') {
+            $copyeditedFile = $manuscript->getLatestFile('copyedited');
+            $copyeditingSubstage = $manuscript->copyediting_substage ?? 'awaiting_copyeditor';
+
+            // Notes the TWG Coordinator left when forwarding to the Author.
+            $forwardFeedback = $manuscript->feedbacks
+                ->where('role_type', 'twg')
+                ->where('stage', 'copyediting_review')
+                ->where('recommendation', 'forward_to_author')
+                ->sortByDesc('created_at')
+                ->first();
+
+            // The Author's own past responses (approve / needs revision).
+            $authorFeedbackHistory = $manuscript->feedbacks
+                ->where('role_type', 'author')
+                ->where('stage', 'copyediting_review')
+                ->sortByDesc('created_at')
+                ->values();
+        }
+
+        return view($viewName, compact(
+            'manuscript',
+            'stage',
+            'round',
+            'currentRound',
+            'revisionFiles',
+            'copyeditedFile',
+            'copyeditingSubstage',
+            'forwardFeedback',
+            'authorFeedbackHistory'
+        ));
+    }
+
+    /**
+     * Author's decision on the copyedited manuscript forwarded to
+     * them by the TWG Coordinator: approve it, or flag it as
+     * needing further revision. Either way this hands the manuscript
+     * back to the TWG Coordinator (pending_author -> author_responded)
+     * for their final review/approval.
+     */
+    public function submitCopyeditingReview(Request $request, Manuscript $manuscript)
+    {
+        if ($manuscript->user_id !== Auth::id()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $currentSubstage = $manuscript->copyediting_substage ?? null;
+
+        if ($currentSubstage !== 'pending_author') {
+            $message = match(true) {
+                $currentSubstage === 'author_responded' =>
+                    'You have already submitted your response for this manuscript. It is now with the TWG Coordinator for review.',
+                $currentSubstage === 'awaiting_copyeditor' =>
+                    'This manuscript has been sent back to the Copyeditor for further revision and is no longer awaiting your response.',
+                $currentSubstage === 'in_review' =>
+                    'This manuscript is currently under review by the TWG Coordinator and is not yet awaiting your response.',
+                in_array($currentSubstage, ['approved', 'completed'], true) =>
+                    'This manuscript has already been approved and has moved forward to Typesetting & Layout Review.',
+                default =>
+                    'This manuscript is not currently awaiting your response.',
+            };
+
+            return redirect()
+                ->route('author.manuscripts.stage', [$manuscript, 'copyediting_review'])
+                ->with('error', $message);
+        }
+
+        $request->validate([
+            'decision' => 'required|in:approve,needs_revision',
+            'remarks'  => 'nullable|string|max:2000',
+        ]);
+
+        $isApproval = $request->decision === 'approve';
+
+        $manuscript->feedbacks()->create([
+            'user_id'        => Auth::id(),
+            'role_type'      => 'author',
+            'stage'          => 'copyediting_review',
+            'remarks'        => $request->remarks,
+            'recommendation' => $isApproval ? 'author_approved' : 'author_needs_revision',
+        ]);
+
+        // Author approval is the final sign-off on a file the TWG
+        // Coordinator already cleared before forwarding it. Re-routing
+        // that back to the Coordinator for a second approval click
+        // would just be a rubber stamp, so we skip straight to
+        // Typesetting & Layout Review here. "Needs revision" still
+        // requires the Coordinator's judgment call (send back to the
+        // Copyeditor vs. something else), so that path is unchanged.
+        if ($isApproval) {
+            $manuscript->update([
+                'copyediting_substage' => 'completed',
+                'production_stage'     => 'typesetting_layout_review',
+                'typesetting_substage' => 'awaiting_typesetter',
+            ]);
+
+            if ($manuscript->journal && $manuscript->journal->twgCoordinator) {
+                $manuscript->journal->twgCoordinator->notify(new ManuscriptNotification(
+                    "Author approved the copyedited manuscript ({$manuscript->reference_no}). It has moved directly to Typesetting & Layout Review.",
+                    route('twg.manuscripts.stage', [$manuscript, 'typesetting_layout_review'])
+                ));
+            }
+
+            if ($manuscript->assignedTypesetter) {
+                $manuscript->assignedTypesetter->notify(new ManuscriptNotification(
+                    "Manuscript {$manuscript->reference_no} has passed copyediting review and is ready for typesetting and layout review.",
+                    route('twg.manuscripts.stage', [$manuscript, 'typesetting_layout_review'])
+                ));
+            }
+
+            return redirect()
+                ->route('author.manuscripts.stage', [$manuscript, 'copyediting_review'])
+                ->with('success', 'Thanks for approving! The manuscript has moved on to Typesetting & Layout Review.');
+        }
+
+        $manuscript->update([
+            'copyediting_substage' => 'author_responded',
+        ]);
+
+        if ($manuscript->journal && $manuscript->journal->twgCoordinator) {
+            $manuscript->journal->twgCoordinator->notify(new ManuscriptNotification(
+                "Author requested revisions on manuscript ({$manuscript->reference_no}). Please review their feedback.",
+                route('twg.manuscripts.stage', [$manuscript, 'copyediting_review'])
+            ));
+        }
+
+        return redirect()
+            ->route('author.manuscripts.stage', [$manuscript, 'copyediting_review'])
+            ->with('success', 'Your revision request has been sent to the TWG Coordinator.');
     }
 
     public function storeAgreement(Request $request, Manuscript $manuscript)

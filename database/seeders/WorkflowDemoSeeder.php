@@ -492,6 +492,7 @@ class WorkflowDemoSeeder extends Seeder
             'assigned_copyeditor_id' => $this->twgCopyeditor->id,
             'assigned_typesetter_id' => $this->twgTypesetter->id,
             'production_stage' => 'copyediting_review',
+            'copyediting_substage' => 'in_review',
         ]);
 
         ManuscriptIssue::create([
@@ -524,6 +525,7 @@ class WorkflowDemoSeeder extends Seeder
             'assigned_copyeditor_id' => $this->twgCopyeditor->id,
             'assigned_typesetter_id' => $this->twgTypesetter->id,
             'production_stage' => 'typesetting_layout_review',
+            'copyediting_substage' => 'completed',
         ]);
 
         $manuscript->feedbacks()->create([
@@ -553,6 +555,7 @@ class WorkflowDemoSeeder extends Seeder
             'assigned_copyeditor_id' => $this->twgCopyeditor->id,
             'assigned_typesetter_id' => $this->twgTypesetter->id,
             'production_stage' => 'final_proof_generation',
+            'copyediting_substage' => 'completed',
         ]);
 
         $manuscript->feedbacks()->create([
@@ -591,6 +594,7 @@ class WorkflowDemoSeeder extends Seeder
             'assigned_copyeditor_id' => $this->twgCopyeditor->id,
             'assigned_typesetter_id' => $this->twgTypesetter->id,
             'production_stage' => 'ready_for_publication',
+            'copyediting_substage' => 'completed',
         ]);
 
         $manuscript->feedbacks()->create([
@@ -637,6 +641,7 @@ class WorkflowDemoSeeder extends Seeder
             'assigned_copyeditor_id' => $this->twgCopyeditor->id,
             'assigned_typesetter_id' => $this->twgTypesetter->id,
             'production_stage' => 'ready_for_publication',
+            'copyediting_substage' => 'completed',
             'stage' => 'publication',
         ]);
 
