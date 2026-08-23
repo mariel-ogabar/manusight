@@ -28,19 +28,40 @@
         </a>
 
         @php
-            $isComplete = $manuscript->production_stage === 'ready_for_publication' || (bool) $finalProofFile;
+            $isComplete = $manuscript->production_stage === 'ready_for_publication';
 
-            $statusBannerClasses = $isComplete
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                : 'bg-cyan-50 border-cyan-200 text-cyan-800';
+            $substageBadgeColors = match($finalProofSubstage) {
+                'pending_author_review' => 'bg-amber-100 text-amber-800',
+                'needs_correction'      => 'bg-red-100 text-red-700',
+                'completed'             => 'bg-emerald-100 text-emerald-800',
+                default                 => 'bg-gray-100 text-gray-700',
+            };
+
+            $statusBannerClasses = match(true) {
+                $isComplete                                    => 'bg-emerald-50 border-emerald-200 text-emerald-800',
+                $finalProofSubstage === 'needs_correction'      => 'bg-red-50 border-red-200 text-red-800',
+                $finalProofSubstage === 'pending_author_review' => 'bg-amber-50 border-amber-200 text-amber-800',
+                default                                         => 'bg-cyan-50 border-cyan-200 text-cyan-800',
+            };
 
             $statusMessage = match(true) {
                 $isComplete && $isCoordinator =>
-                    'You generated the final proof for this manuscript. It has moved on to Ready for Publication.',
+                    'The Author approved the final proof. This manuscript has moved on to Ready for Publication.',
                 $isComplete =>
-                    'The final proof has been generated. This manuscript is ready for publication.',
+                    'You approved the final proof. This manuscript is ready for publication.',
+
+                $finalProofSubstage === 'needs_correction' && $isCoordinator =>
+                    'The Author flagged the proof as needing correction. Check their notes below, then upload a corrected version.',
+                $finalProofSubstage === 'needs_correction' =>
+                    'Thanks — we\'ve recorded your correction request. A corrected proof will be uploaded shortly.',
+
+                $finalProofSubstage === 'pending_author_review' && $isCoordinator =>
+                    'The proof is with the Author for review. You\'ll be notified once they respond.',
+                $finalProofSubstage === 'pending_author_review' =>
+                    'A final proof is ready for your review. Please check it for typos or formatting issues.',
+
                 $isCoordinator =>
-                    'Typesetting is complete. Review the typeset manuscript below, then upload the camera-ready final proof to move this manuscript to Ready for Publication.',
+                    'Typesetting is complete. Review the typeset manuscript below, then upload the camera-ready final proof for the Author\'s review.',
                 default =>
                     'This manuscript is with the TWG Coordinator for final proof generation.',
             };
@@ -123,11 +144,16 @@
                     <!-- FINAL PROOF — the Coordinator's generated camera-ready file, once it exists -->
                     @if($finalProofFile)
                         <div class="bg-white p-6 shadow sm:rounded-lg space-y-4 border-l-4 border-emerald-600">
-                            <div class="border-b pb-3">
-                                <h3 class="text-lg font-bold text-gray-900">Final Proof</h3>
-                                <p class="text-xs text-gray-500">
-                                    The camera-ready proof generated for this manuscript.
-                                </p>
+                            <div class="border-b pb-3 flex items-center justify-between">
+                                <div>
+                                    <h3 class="text-lg font-bold text-gray-900">Final Proof</h3>
+                                    <p class="text-xs text-gray-500">
+                                        The camera-ready proof generated for this manuscript.
+                                    </p>
+                                </div>
+                                <span class="px-3 py-1 rounded-full text-xs font-bold uppercase {{ $substageBadgeColors }}">
+                                    {{ $finalProofSubstageLabel }}
+                                </span>
                             </div>
 
                             <div class="p-4 border border-gray-200 rounded-lg flex items-center justify-between bg-gray-50/50">
@@ -159,14 +185,16 @@
                         </div>
                     @endif
 
-                    <!-- COORDINATOR: GENERATE FINAL PROOF -->
-                    @if($isCoordinator && $manuscript->production_stage === 'final_proof_generation')
+                    <!-- COORDINATOR: GENERATE / RE-GENERATE FINAL PROOF -->
+                    @if($isCoordinator && $manuscript->production_stage === 'final_proof_generation' && in_array($finalProofSubstage, [null, 'needs_correction'], true))
                         <div class="bg-white p-6 shadow sm:rounded-lg space-y-4 border-l-4 border-indigo-600">
 
                             <div class="border-b pb-3">
-                                <h3 class="text-lg font-bold text-gray-900">Generate Final Proof</h3>
+                                <h3 class="text-lg font-bold text-gray-900">
+                                    {{ $finalProofSubstage === 'needs_correction' ? 'Upload Corrected Proof' : 'Generate Final Proof' }}
+                                </h3>
                                 <p class="text-xs text-gray-500">
-                                    Upload the PDF. This finalizes the manuscript and moves it to Ready for Publication — this action cannot be undone from here.
+                                    Upload the camera-ready PDF. This sends it to the Author for their review — approval moves the manuscript to Ready for Publication.
                                 </p>
                             </div>
 
@@ -191,10 +219,43 @@
 
                                 <button type="submit"
                                     class="w-full py-3 px-4 bg-indigo-900 hover:bg-indigo-950 text-white rounded-xl font-bold text-sm shadow-sm transition">
-                                    Generate Final Proof &amp; Move to Publication
+                                    {{ $finalProofSubstage === 'needs_correction' ? 'Send Corrected Proof to Author' : 'Send Proof to Author for Review' }}
                                 </button>
                             </form>
 
+                        </div>
+                    @endif
+
+                    <!-- AUTHOR REVIEW HISTORY — visible to the Coordinator -->
+                    @if($isCoordinator && $finalProofAuthorHistory->isNotEmpty())
+                        <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
+                            <div class="border-b pb-3">
+                                <h3 class="text-lg font-bold text-gray-900">Author Review History</h3>
+                                <p class="text-xs text-gray-500">
+                                    The Author's past responses on the generated proof.
+                                </p>
+                            </div>
+
+                            <div class="space-y-4">
+                                @foreach($finalProofAuthorHistory as $entry)
+                                    @php
+                                        $isApprovalEntry = $entry->recommendation === 'author_approved';
+                                    @endphp
+                                    <div class="p-4 border rounded-xl {{ $isApprovalEntry ? 'bg-emerald-50/40 border-emerald-100' : 'bg-red-50/35 border-red-100' }} space-y-2">
+                                        <div class="flex justify-between items-center border-b {{ $isApprovalEntry ? 'border-emerald-100' : 'border-red-100' }} pb-2">
+                                            <span class="px-3 py-1 text-[11px] font-extrabold uppercase rounded-md {{ $isApprovalEntry ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700' }}">
+                                                {{ $isApprovalEntry ? 'Approved' : 'Needs Correction' }}
+                                            </span>
+                                            <span class="text-xs font-semibold text-gray-500">
+                                                {{ \Carbon\Carbon::parse($entry->created_at)->format('M d, Y - h:i A') }}
+                                            </span>
+                                        </div>
+                                        @if(!empty(trim($entry->remarks ?? '')))
+                                            <p class="text-sm text-gray-800 bg-white p-3 rounded-lg border border-gray-200 whitespace-pre-line">{{ $entry->remarks }}</p>
+                                        @endif
+                                    </div>
+                                @endforeach
+                            </div>
                         </div>
                     @endif
 
@@ -274,8 +335,8 @@
                                 <p class="font-bold text-gray-900 uppercase tracking-wide">
                                     Final Proof Generation
                                 </p>
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase {{ $isComplete ? 'bg-emerald-100 text-emerald-800' : 'bg-cyan-100 text-cyan-800' }}">
-                                    {{ $isComplete ? 'Completed' : 'In Progress' }}
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase {{ $substageBadgeColors }}">
+                                    {{ $finalProofSubstageLabel }}
                                 </span>
                             </div>
 

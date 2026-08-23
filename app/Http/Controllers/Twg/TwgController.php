@@ -59,6 +59,23 @@ class TwgController extends Controller
         'completed'           => 'Completed',
     ];
 
+    /**
+     * Final Proof Generation — Coordinator generates the camera-ready
+     * proof and the Author gets one review pass on it (typos/formatting
+     * only, not content). No Copyeditor/Typesetter equivalent here;
+     * the Coordinator is the only TWG-side actor.
+     *
+     * null -> pending_author_review (Coordinator uploads/re-uploads)
+     *   -> completed (Author approves — advances production_stage)
+     *   -> needs_correction (Author flags it; loops back to null once
+     *      the Coordinator re-uploads a corrected proof)
+     */
+    public const FINAL_PROOF_SUBSTAGES = [
+        'pending_author_review' => 'Pending Author Review',
+        'needs_correction'      => 'Needs Correction',
+        'completed'             => 'Completed',
+    ];
+
 
     /**
      * TWG Coordinator Dashboard
@@ -487,12 +504,34 @@ class TwgController extends Controller
         // Coordinator has uploaded it, plus any note left at that time.
         $finalProofFile = $manuscript->getLatestFile('final_proof');
 
+        $finalProofSubstage = $manuscript->final_proof_substage;
+
+        $finalProofSubstageLabel = self::FINAL_PROOF_SUBSTAGES[$finalProofSubstage]
+            ?? 'Not Yet Generated';
+
+        // Note the Coordinator left when generating/re-generating the proof.
         $finalProofNote = $manuscript->feedbacks
             ->where('role_type', 'twg')
             ->where('stage', 'final_proof_generation')
             ->where('recommendation', 'generated')
             ->sortByDesc('created_at')
             ->first();
+
+        // The Author's most recent decision (approve / needs_correction)
+        // on the generated proof.
+        $authorProofFeedback = $manuscript->feedbacks
+            ->where('role_type', 'author')
+            ->where('stage', 'final_proof_generation')
+            ->sortByDesc('created_at')
+            ->first();
+
+        // Full history of Author decisions on the proof, oldest last —
+        // shown to the Coordinator so corrections aren't lost from view.
+        $finalProofAuthorHistory = $manuscript->feedbacks
+            ->where('role_type', 'author')
+            ->where('stage', 'final_proof_generation')
+            ->sortByDesc('created_at')
+            ->values();
 
         $stage = $stage ?? 'twg_role_assignment';
 
@@ -547,7 +586,11 @@ class TwgController extends Controller
                 'typesetFile',
                 'typesetterNote',
                 'finalProofFile',
-                'finalProofNote'
+                'finalProofSubstage',
+                'finalProofSubstageLabel',
+                'finalProofNote',
+                'authorProofFeedback',
+                'finalProofAuthorHistory'
             )
         );
     }
@@ -1112,12 +1155,14 @@ class TwgController extends Controller
 
 
     /**
-     * Upload / Generate Final Proof.
+     * Coordinator: Upload / Re-upload the Final Proof.
      *
-     * Terminal, single-step action for this stage — no sub-stage
-     * machinery like Copyediting/Typesetting Review. Coordinator
-     * uploads the camera-ready PDF and the manuscript advances
-     * straight to Ready for Publication.
+     * Allowed when the stage hasn't started yet (no substage) or when
+     * the Author flagged the last proof as needing correction — either
+     * way this (re)generates the proof and sends it to the Author for
+     * their review pass. It does NOT advance production_stage on its
+     * own; that only happens once the Author approves (see
+     * AuthorWorkflowController::submitFinalProofReview).
      */
     public function generateFinalProof(
         Request $request,
@@ -1137,6 +1182,14 @@ class TwgController extends Controller
             return redirect()
                 ->route('twg.manuscripts.stage', [$manuscript, 'final_proof_generation'])
                 ->with('error', 'This manuscript is not currently awaiting final proof generation.');
+        }
+
+        $currentSubstage = $manuscript->final_proof_substage;
+
+        if (!in_array($currentSubstage, [null, 'needs_correction'], true)) {
+            return redirect()
+                ->route('twg.manuscripts.stage', [$manuscript, 'final_proof_generation'])
+                ->with('error', 'A proof has already been generated and is currently with the Author for review.');
         }
 
         $request->validate([
@@ -1167,20 +1220,24 @@ class TwgController extends Controller
         ]);
 
         $manuscript->update([
-            'production_stage' => 'ready_for_publication',
+            'final_proof_substage' => 'pending_author_review',
         ]);
 
         if ($manuscript->user) {
+            $message = $currentSubstage === 'needs_correction'
+                ? "A corrected final proof for your manuscript {$manuscript->reference_no} is ready for your review."
+                : "The final proof for your manuscript {$manuscript->reference_no} is ready for your review.";
+
             $manuscript->user->notify(
                 new ManuscriptNotification(
-                    "The final proof for your manuscript {$manuscript->reference_no} has been generated. It is now ready for publication.",
+                    $message,
                     route('author.manuscripts.stage', [$manuscript, 'final_proof_generation'])
                 )
             );
         }
 
         return redirect()
-            ->route('twg.manuscripts.stage', [$manuscript, 'ready_for_publication'])
-            ->with('success', 'Final proof generated. Manuscript is ready for publication.');
+            ->route('twg.manuscripts.stage', [$manuscript, 'final_proof_generation'])
+            ->with('success', 'Final proof sent to the Author for review.');
     }
 }

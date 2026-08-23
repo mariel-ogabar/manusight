@@ -22,6 +22,7 @@ class Manuscript extends Model
         'production_stage',
         'copyediting_substage',
         'typesetting_substage',
+        'final_proof_substage',
         'assigned_copyeditor_id',
         'assigned_typesetter_id',
         'current_round'
