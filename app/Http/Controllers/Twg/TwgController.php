@@ -363,11 +363,14 @@ class TwgController extends Controller
             $manuscript->journal &&
             $manuscript->journal->twg_coordinator_id === $user->id;
 
-        $isAssignedProductionMember =
-            in_array($user->id, [
-                $manuscript->assigned_copyeditor_id,
-                $manuscript->assigned_typesetter_id,
-            ], true);
+        // Computed once here, reused for both the access gates below and
+        // the view data further down — previously these were recomputed
+        // twice under different variable names, once for permission
+        // checks and again for the Blade view.
+        $isAssignedCopyeditor = $user->id === $manuscript->assigned_copyeditor_id;
+        $isAssignedTypesetter = $user->id === $manuscript->assigned_typesetter_id;
+
+        $isAssignedProductionMember = $isAssignedCopyeditor || $isAssignedTypesetter;
 
         if (!$isCoordinatorForJournal && !$isAssignedProductionMember && !$user->hasRole('eic')) {
             abort(
@@ -375,7 +378,52 @@ class TwgController extends Controller
                 'Unauthorized access to this manuscript workflow.'
             );
         }
-        
+
+        // Stage-specific gate: a TWG Member only sees the production stage(s)
+        // they're actually assigned to on THIS manuscript. Coordinator and EIC
+        // are exempt — they can see every stage. This is separate from the
+        // manuscript-level check above, which only confirms the user belongs
+        // on this manuscript in *some* capacity, not which stage they're
+        // allowed to view. Without this, an assigned Copyeditor could open
+        // the Typesetting & Layout Review URL directly (and vice versa).
+        if (!$isCoordinatorForJournal && !$user->hasRole('eic')) {
+            $stageLabels = [
+                'copyediting_review'        => 'Copyediting Review',
+                'typesetting_layout_review' => 'Typesetting & Layout Review',
+            ];
+
+            $stageBlocked = match ($stage) {
+                'copyediting_review'        => !$isAssignedCopyeditor,
+                'typesetting_layout_review' => !$isAssignedTypesetter,
+                default                     => false,
+            };
+
+            if ($stageBlocked) {
+                $deniedStageLabel = $stageLabels[$stage] ?? 'that stage';
+                $errorMessage = "You don't have permission to access the {$deniedStageLabel} stage for this manuscript.";
+
+                // Send them to a stage they DO have access to, rather than a bare 403,
+                // since this is normal in-app navigation (e.g. a stale bookmark or
+                // sidebar link), not necessarily an attempt to bypass anything.
+                $fallbackStage = $isAssignedCopyeditor
+                    ? 'copyediting_review'
+                    : ($isAssignedTypesetter ? 'typesetting_layout_review' : null);
+
+                if ($fallbackStage) {
+                    return redirect()
+                        ->route('twg.manuscripts.stage', [$manuscript, $fallbackStage])
+                        ->with('error', $errorMessage);
+                }
+
+                // No production role at all on this manuscript (edge case —
+                // shouldn't normally be reachable given the guard above, but
+                // handled gracefully rather than a bare 403 page).
+                return redirect()
+                    ->route('twg.dashboard')
+                    ->with('error', $errorMessage);
+            }
+        }
+
         $manuscript->load([
             'journal',
             'user',
@@ -419,9 +467,6 @@ class TwgController extends Controller
         $copyeditingSubstageLabel = self::COPYEDITING_SUBSTAGES[$copyeditingSubstage]
             ?? 'Awaiting Copyeditor';
 
-        $isAssignedCopyeditor = $isAssignedProductionMember &&
-            $user->id === $manuscript->assigned_copyeditor_id;
-
         $copyeditingHistory = $manuscript->feedbacks
             ->where('role_type', 'twg')
             ->where('stage', 'copyediting_review')
@@ -456,9 +501,6 @@ class TwgController extends Controller
 
         $typesettingSubstageLabel = self::TYPESETTING_SUBSTAGES[$typesettingSubstage]
             ?? 'Awaiting Typesetter';
-
-        $isAssignedTypesetter = $isAssignedProductionMember &&
-            $user->id === $manuscript->assigned_typesetter_id;
 
         $typesettingHistory = $manuscript->feedbacks
             ->where('role_type', 'twg')
