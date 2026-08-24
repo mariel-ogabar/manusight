@@ -136,7 +136,7 @@
                     <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
                         <div class="border-b pb-3">
                             <h3 class="text-lg font-bold text-gray-900">
-                                Manuscript File
+                                Manuscript File <span class="text-xs font-normal text-gray-400">(original — not the copyedited version)</span>
                             </h3>
                             <p class="text-xs text-gray-500">
                                 The file forwarded for production. Use this as the working copy for copyediting.
@@ -571,13 +571,25 @@
                     <button @click="openForwardModal = false" class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 border border-gray-300 text-gray-600 hover:bg-gray-200 hover:text-gray-800 transition">✕</button>
                 </div>
 
-                <form action="{{ route('twg.manuscripts.copyediting-review', $manuscript) }}" method="POST" class="space-y-4">
+                <form action="{{ route('twg.manuscripts.copyediting-review', $manuscript) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
                     @csrf
                     <input type="hidden" name="action" value="forward_to_author">
 
                     <p class="text-sm text-gray-600">
                         The copyedited file will be sent to {{ $manuscript->user->first_name ?? $manuscript->user->name ?? 'the Author' }} for review.
                     </p>
+
+                    <div class="space-y-2">
+                        <label class="block text-xs font-bold text-gray-700 uppercase">
+                            Replace File (Optional)
+                        </label>
+                        <p class="text-[11px] text-gray-400">Only needed if you want to swap in a different file than the one currently attached.</p>
+                        <input type="file" name="copyedited_file" accept=".pdf,.doc,.docx"
+                            class="block w-full text-sm text-gray-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100" />
+                        @error('copyedited_file')
+                            <p class="text-xs text-red-600 font-medium">{{ $message }}</p>
+                        @enderror
+                    </div>
 
                     <div>
                         <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Comment / Notes to Author (optional)</label>

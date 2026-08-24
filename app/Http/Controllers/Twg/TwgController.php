@@ -820,7 +820,11 @@ class TwgController extends Controller
         // Guard against forwarding a manuscript to the Author with no
         // copyedited file attached — e.g. manuscripts that reached
         // 'in_review' before the upload became required on start_review.
-        if ($action === 'forward_to_author' && !$manuscript->getLatestFile('copyedited')) {
+        // A file attached in this very request (via the "Replace File"
+        // field on the Forward to Author modal) also satisfies this.
+        if ($action === 'forward_to_author'
+            && !$request->hasFile('copyedited_file')
+            && !$manuscript->getLatestFile('copyedited')) {
             return redirect()
                 ->route('twg.manuscripts.stage', [$manuscript, 'copyediting_review'])
                 ->with('error', 'No copyedited file has been attached to this manuscript yet. Ask the assigned Copyeditor to upload one before forwarding it to the Author.');
