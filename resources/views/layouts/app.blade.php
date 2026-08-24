@@ -59,7 +59,9 @@
                         <div>
                             <h2 class="font-semibold text-sm">{{ $user ? $user->first_name . ' ' . $user->last_name : 'Guest' }}</h2>
                             <p class="text-xs text-blue-200 mt-0.5 capitalize">
-                                @if($user && $user->hasRole('eic'))
+                                @if($user && $user->hasRole('publication_director'))
+                                    Publication Director
+                                @elseif($user && $user->hasRole('eic'))
                                     Editor-in-Chief
                                 @elseif($user && $user->hasRole('twg_coordinator'))
                                     TWG Coordinator
@@ -82,7 +84,9 @@
                     @if(Auth::check())
                         @php $currentUser = Auth::user(); @endphp
 
-                        @if($currentUser->hasRole('eic'))
+                        @if($currentUser->hasRole('publication_director'))
+                            @include('layouts.publication-director-navigation')
+                        @elseif($currentUser->hasRole('eic'))
                             @include('layouts.eic-navigation')
                         @elseif($currentUser->hasAnyRole(['twg_coordinator', 'twg_member']))
                             @include('layouts.twg-navigation')

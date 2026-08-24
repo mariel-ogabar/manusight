@@ -10,7 +10,6 @@ use App\Mail\StaffInvitationMail;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Models\Permission;
@@ -27,13 +26,12 @@ class StaffInvitationController extends Controller
 
     public function index()
     {
-        // Siguraduhing existing ang 'deactivated' permission bago mag-load ang view
         Permission::firstOrCreate(['name' => 'deactivated']);
 
         $roles = Role::whereIn('name', self::STAFF_ROLES)->get();
         $staffMembers = User::role(self::STAFF_ROLES)->get();
 
-        return view('eic.staff.index', compact('roles', 'staffMembers'));
+        return view('publication-director.staff.index', compact('roles', 'staffMembers'));
     }
 
     public function store(Request $request)
@@ -60,7 +58,9 @@ class StaffInvitationController extends Controller
 
         Mail::to($user->email)->send(new StaffInvitationMail($user, $token));
 
-        return redirect()->route('eic.staff.index')->with('success', 'Staff member invited and email sent successfully!');
+        return redirect()
+            ->route('publication-director.staff.index')
+            ->with('success', 'Staff member invited and email sent successfully!');
     }
 
     public function update(Request $request, User $user)
@@ -71,32 +71,38 @@ class StaffInvitationController extends Controller
 
         $user->syncRoles([$request->role]);
 
-        return redirect()->route('eic.staff.index')->with('success', 'User role updated successfully.');
+        return redirect()
+            ->route('publication-director.staff.index')
+            ->with('success', 'User role updated successfully.');
     }
 
     public function create()
     {
         $roles = Role::whereIn('name', self::STAFF_ROLES)->get();
-        return view('eic.staff.create', compact('roles'));
+
+        return view('publication-director.staff.create', compact('roles'));
     }
 
     public function destroy(User $user)
     {
-        // Gumawa ng permission kung wala pa, at i-assign ito sa user para ma-markang deactivated
         Permission::firstOrCreate(['name' => 'deactivated']);
+
         $user->givePermissionTo('deactivated');
 
-        return redirect()->route('eic.staff.index')->with('success', 'User account deactivated successfully.');
+        return redirect()
+            ->route('publication-director.staff.index')
+            ->with('success', 'User account deactivated successfully.');
     }
 
     public function activate(User $user)
     {
-        // Alisin ang deactivated permission para ma-reactivate ang account
         if ($user->hasPermissionTo('deactivated')) {
             $user->revokePermissionTo('deactivated');
         }
 
-        return redirect()->route('eic.staff.index')->with('success', 'User account activated successfully.');
+        return redirect()
+            ->route('publication-director.staff.index')
+            ->with('success', 'User account activated successfully.');
     }
 
     public function showSetupForm(Request $request)
@@ -118,7 +124,9 @@ class StaffInvitationController extends Controller
         $user = User::where('email', $request->email)->first();
 
         if (!$user || !Password::tokenExists($user, $request->token)) {
-            return back()->withErrors(['email' => 'This password reset token is invalid or has expired.']);
+            return back()->withErrors([
+                'email' => 'This password reset token is invalid or has expired.'
+            ]);
         }
 
         $user->password = Hash::make($request->password);
@@ -129,6 +137,8 @@ class StaffInvitationController extends Controller
 
         event(new PasswordReset($user));
 
-        return redirect()->route('login')->with('success', 'Account activated successfully! You can now log in.');
+        return redirect()
+            ->route('login')
+            ->with('success', 'Account activated successfully! You can now log in.');
     }
 }

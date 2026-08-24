@@ -14,6 +14,7 @@ class RoleSeeder extends Seeder
     public function run(): void
     {
         $roles = [
+            'publication_director',
             'eic',
             'author',
             'reviewer',
