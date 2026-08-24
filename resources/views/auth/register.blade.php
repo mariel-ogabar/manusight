@@ -1,43 +1,11 @@
 <x-guest-layout>
 
-<style>
-    /* Force white background and border on focus and autofill */
-    input[type="text"],
-    input[type="email"],
-    input[type="password"] {
-        background-color: #ffffff !important;
-        color: #111827 !important;
-        border-color: #d1d5db !important;
-    }
-
-    input[type="text"]:focus,
-    input[type="email"]:focus,
-    input[type="password"]:focus {
-        background-color: #ffffff !important;
-        border-color: #9ca3af !important;
-        box-shadow: none !important;
-        outline: none !important;
-        --tw-ring-shadow: none !important;
-        --tw-ring-color: transparent !important;
-    }
-
-    /* Pwersahing tanggalin ang light blue background ng browser autofill */
-    input:-webkit-autofill,
-    input:-webkit-autofill:hover, 
-    input:-webkit-autofill:focus, 
-    input:-webkit-autofill:active {
-        -webkit-box-shadow: 0 0 0 1000px #ffffff inset !important;
-        -webkit-text-fill-color: #111827 !important;
-        transition: background-color 5000s ease-in-out 0s;
-    }
-</style>
-
-<div class="min-h-screen flex flex-col items-center justify-center bg-transparent py-10 px-4">
+<div class="min-h-screen flex flex-col items-center justify-center bg-white py-10 px-4">
 
     <img
         src="{{ asset('images/logo.png') }}"
         alt="Manusight Logo"
-        class="w-32 mb-1 object-contain">
+        class="w-32 mb-1">
 
     <h1 class="text-[#1F2B4D] text-4xl font-serif font-bold leading-none">
         Manusight
@@ -49,9 +17,9 @@
 
     <div class="relative">
 
-        <div class="absolute -inset-6 rounded-[35px] bg-black/10 blur-3xl pointer-events-none"></div>
+        <div class="absolute -inset-6 rounded-[35px] bg-blue-500/10 blur-3xl"></div>
 
-        <div class="relative w-[760px] backdrop-blur-md bg-white/75 rounded-3xl border border-white/40 p-10 shadow-[0_30px_80px_rgba(0,0,0,0.12)]">
+        <div class="relative w-[760px] bg-white rounded-3xl border border-blue-100 p-10 shadow-[0_30px_80px_rgba(37,99,235,0.18)]">
 
             <h2 class="text-3xl font-bold text-[#1F2B4D]">
                 Create Author Account
@@ -61,7 +29,7 @@
                 Register to submit and manage your manuscripts.
             </p>
 
-            <div class="mt-6 rounded-xl border border-blue-200/60 bg-blue-50/80 p-4 text-sm text-blue-700">
+            <div class="mt-6 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-700">
 
                 This registration form is intended for manuscript authors only.
                 Reviewer, Editor, and Editorial Staff accounts are created by the
@@ -155,32 +123,19 @@
 
                 </div>
 
-                <!-- Password Field na may Eye Icon -->
                 <div class="mt-6">
 
                     <x-input-label
                         for="password"
                         :value="__('Password *')" />
 
-                    <div class="relative mt-2">
-                        <x-text-input
-                            id="password"
-                            class="block w-full rounded-xl pr-12"
-                            type="password"
-                            name="password"
-                            required
-                            autocomplete="new-password" />
-
-                        <button
-                            type="button"
-                            onclick="togglePassword('password', 'eyeIconPassword')"
-                            class="absolute inset-y-0 right-4 flex items-center text-gray-400 hover:text-gray-600 focus:outline-none cursor-pointer">
-                            <svg id="eyeIconPassword" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" class="w-5 h-5">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0zm6.364 0C19.73 16.11 16.16 18.75 12 18.75S4.27 16.11 2.636 12C4.27 7.89 7.84 5.25 12 5.25S19.73 7.89 21.364 12z"/>
-                            </svg>
-                        </button>
-                    </div>
+                    <x-text-input
+                        id="password"
+                        class="block mt-2 w-full rounded-xl"
+                        type="password"
+                        name="password"
+                        required
+                        autocomplete="new-password" />
 
                     <x-input-error
                         :messages="$errors->get('password')"
@@ -188,32 +143,19 @@
 
                 </div>
 
-                <!-- Confirm Password Field na may Eye Icon din -->
                 <div class="mt-6">
 
                     <x-input-label
                         for="password_confirmation"
                         :value="__('Confirm Password *')" />
 
-                    <div class="relative mt-2">
-                        <x-text-input
-                            id="password_confirmation"
-                            class="block w-full rounded-xl pr-12"
-                            type="password"
-                            name="password_confirmation"
-                            required
-                            autocomplete="new-password" />
-
-                        <button
-                            type="button"
-                            onclick="togglePassword('password_confirmation', 'eyeIconConfirm')"
-                            class="absolute inset-y-0 right-4 flex items-center text-gray-400 hover:text-gray-600 focus:outline-none cursor-pointer">
-                            <svg id="eyeIconConfirm" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" class="w-5 h-5">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0zm6.364 0C19.73 16.11 16.16 18.75 12 18.75S4.27 16.11 2.636 12C4.27 7.89 7.84 5.25 12 5.25S19.73 7.89 21.364 12z"/>
-                            </svg>
-                        </button>
-                    </div>
+                    <x-text-input
+                        id="password_confirmation"
+                        class="block mt-2 w-full rounded-xl"
+                        type="password"
+                        name="password_confirmation"
+                        required
+                        autocomplete="new-password" />
 
                     <x-input-error
                         :messages="$errors->get('password_confirmation')"
@@ -223,7 +165,7 @@
 
                 <div class="mt-8">
 
-                    <label class="flex items-start cursor-pointer">
+                    <label class="flex items-start">
 
                         <input
                             type="checkbox"
@@ -270,7 +212,7 @@
 
                     <button
                         type="submit"
-                        class="w-full rounded-xl bg-[#1F2B4D] py-3 text-white font-semibold hover:bg-[#30466F] transition cursor-pointer">
+                        class="w-full rounded-xl bg-[#1F2B4D] py-3 text-white font-semibold hover:bg-[#30466F] transition">
 
                         Create Account
 
@@ -298,7 +240,7 @@
 
     </div>
 
-    <p class="mt-8 text-xs text-gray-500">
+    <p class="mt-8 text-xs text-gray-400">
         Authorized users only. Access is role-based.
     </p>
 
@@ -306,9 +248,9 @@
 
 <div
     id="termsModal"
-    class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+    class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60">
 
-    <div class="w-full max-w-[800px] max-h-[85vh] overflow-hidden rounded-3xl bg-white shadow-2xl flex flex-col">
+    <div class="w-[800px] max-h-[85vh] overflow-hidden rounded-3xl bg-white shadow-2xl">
 
         <div class="flex items-center justify-between border-b px-8 py-5">
 
@@ -318,7 +260,7 @@
 
             <button
                 onclick="closeTerms()"
-                class="text-3xl text-gray-500 hover:text-black cursor-pointer">
+                class="text-3xl text-gray-500 hover:text-black">
 
                 &times;
 
@@ -326,7 +268,7 @@
 
         </div>
 
-        <div class="flex-1 overflow-y-auto px-8 py-6">
+        <div class="h-[500px] overflow-y-auto px-8 py-6">
 
             <h3 class="text-lg font-semibold text-[#1F2B4D]">
                 1. Acceptance of Terms
@@ -386,7 +328,7 @@
 
             <button
                 onclick="closeTerms()"
-                class="rounded-xl bg-[#1F2B4D] px-6 py-2 text-white hover:bg-[#30466F] cursor-pointer">
+                class="rounded-xl bg-[#1F2B4D] px-6 py-2 text-white hover:bg-[#30466F]">
 
                 Back to Registration
 
@@ -400,9 +342,9 @@
 
 <div
     id="privacyModal"
-    class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+    class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60">
 
-    <div class="w-full max-w-[800px] max-h-[85vh] overflow-hidden rounded-3xl bg-white shadow-2xl flex flex-col">
+    <div class="w-[800px] max-h-[85vh] overflow-hidden rounded-3xl bg-white shadow-2xl">
 
         <div class="flex items-center justify-between border-b px-8 py-5">
 
@@ -412,7 +354,7 @@
 
             <button
                 onclick="closePrivacy()"
-                class="text-3xl text-gray-500 hover:text-black cursor-pointer">
+                class="text-3xl text-gray-500 hover:text-black">
 
                 &times;
 
@@ -420,7 +362,7 @@
 
         </div>
 
-        <div class="flex-1 overflow-y-auto px-8 py-6">
+        <div class="h-[500px] overflow-y-auto px-8 py-6">
 
             <h3 class="text-lg font-semibold text-[#1F2B4D]">
                 1. Information We Collect
@@ -485,7 +427,7 @@
 
             <button
                 onclick="closePrivacy()"
-                class="rounded-xl bg-[#1F2B4D] px-6 py-2 text-white hover:bg-[#30466F] cursor-pointer">
+                class="rounded-xl bg-[#1F2B4D] px-6 py-2 text-white hover:bg-[#30466F]">
 
                 Back to Registration
 
@@ -498,18 +440,6 @@
 </div>
 
 <script>
-
-function togglePassword(fieldId, iconId) {
-    const passwordField = document.getElementById(fieldId);
-    const icon = document.getElementById(iconId);
-    if (passwordField.type === "password") {
-        passwordField.type = "text";
-        icon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.542-7a10.05 10.05 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.542 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>`;
-    } else {
-        passwordField.type = "password";
-        icon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0zm6.364 0C19.73 16.11 16.16 18.75 12 18.75S4.27 16.11 2.636 12C4.27 7.89 7.84 5.25 12 5.25S19.73 7.89 21.364 12z"/>`;
-    }
-}
 
 function openTerms() {
     document.getElementById('termsModal').classList.remove('hidden');
@@ -532,6 +462,7 @@ function closePrivacy() {
 }
 
 window.addEventListener('click', function(e) {
+
     const termsModal = document.getElementById('termsModal');
     const privacyModal = document.getElementById('privacyModal');
 
@@ -542,13 +473,16 @@ window.addEventListener('click', function(e) {
     if (e.target === privacyModal) {
         closePrivacy();
     }
+
 });
 
 document.addEventListener('keydown', function(e) {
+
     if (e.key === 'Escape') {
         closeTerms();
         closePrivacy();
     }
+
 });
 
 </script>

@@ -254,12 +254,15 @@ class ManuscriptController extends Controller
 
         $currentStage = $manuscript->stage;
         
+        // Kung galing sa initial_assessment, mananatili sa initial_assessment.
+        // Kung galing sa revision (post-peer review), mananatili sa revision.
         $targetStage = ($currentStage === 'initial_assessment') ? 'initial_assessment' : 'revision';
 
         $manuscript->update([
             'stage' => $targetStage 
         ]);
 
+        // 🟢 FIX: Tukuyin kung saan ire-redirect si Author pagkatapos mag-upload
         $redirectRoute = ($targetStage === 'initial_assessment') ? 'initial_assessment' : 'peer_review';
 
 
@@ -288,16 +291,5 @@ class ManuscriptController extends Controller
             'manuscript' => $manuscript->id, 
             'stage' => $redirectRoute
         ])->with('success', 'Revision files uploaded successfully.');
-    }
-public function certificates(Manuscript $manuscript)
-    {
-        if ($manuscript->user_id !== Auth::id()) {
-            abort(403, 'Unauthorized action.');
-        }
-
-        // Dummy empty collection 
-        $certificates = collect(); 
-
-        return view('author.certificates', compact('manuscript', 'certificates'));
     }
 }
