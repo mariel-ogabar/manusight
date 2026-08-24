@@ -39,7 +39,7 @@ class JournalController extends Controller
         // 3. Create the Journal
         Journal::create($validated);
 
-        return redirect()->route('publication-director.journals.index')->with('success', 'Journal configured successfully!');
+        return redirect()->route('eic.journals.index')->with('success', 'Journal configured successfully!');
     }
 
     public function create()
@@ -48,18 +48,18 @@ class JournalController extends Controller
 
         $twgUsers = User::role('twg_coordinator')->get();
 
-        return view('publication-director.journals.create', compact('eicUsers', 'twgUsers'));
+        return view('eic.journals.create', compact('eicUsers', 'twgUsers'));
     }
 
     public function index()
     {
         $journals = Journal::all();
-        return view('publication-director.journals.index', compact('journals'));
+        return view('eic.journals.index', compact('journals'));
     }
 
     public function show(Journal $journal)
     {
-        return view('publication-director.journals.show', compact('journal'));
+        return view('eic.journals.show', compact('journal'));
     }
 
     public function edit(Journal $journal)
@@ -68,7 +68,7 @@ class JournalController extends Controller
 
         $twgUsers = User::role('twg_coordinator')->get();
 
-        return view('publication-director.journals.edit', compact('journal', 'eicUsers', 'twgUsers'));
+        return view('eic.journals.edit', compact('journal', 'eicUsers', 'twgUsers'));
     }
 
     public function update(Request $request, Journal $journal)
@@ -101,6 +101,6 @@ class JournalController extends Controller
         }
 
         $journal->update($validated);
-        return redirect()->route('publication-director.journals.index')->with('success', 'Journal updated successfully!');
+        return redirect()->route('eic.journals.index')->with('success', 'Journal updated successfully!');
     }
 }

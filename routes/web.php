@@ -9,7 +9,6 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ManuscriptAnnotationController;
 
 use App\Http\Controllers\Admin\JournalController;
-use App\Http\Controllers\Admin\PublicationDirectorDashboardController;
 use App\Http\Controllers\Admin\StaffInvitationController;
 use App\Http\Controllers\Admin\EicDashboardController;
 use App\Http\Controllers\Admin\SystemStatisticsController;
@@ -81,29 +80,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/manuscripts/{manuscript}/upload-revision', [ManuscriptController::class, 'storeRevision'])->name('manuscripts.upload-revision');
     });
 
-    // PUBLICATION DIRECTOR ROUTES
-    Route::middleware(['role:publication_director'])->prefix('publication-director')->name('publication-director.')->group(function () {
-
-        // Dashboard
-        Route::get('/dashboard', [PublicationDirectorDashboardController::class, 'index'])->name('dashboard');
-
-        // Journal Management
-        Route::get('/journals', [JournalController::class, 'index'])->name('journals.index');
-        Route::get('/journals/create', [JournalController::class, 'create'])->name('journals.create');
-        Route::post('/journals', [JournalController::class, 'store'])->name('journals.store');
-        Route::get('/journals/{journal}', [JournalController::class, 'show'])->name('journals.show');
-        Route::get('/journals/{journal}/edit', [JournalController::class, 'edit'])->name('journals.edit');
-        Route::put('/journals/{journal}', [JournalController::class, 'update'])->name('journals.update');
-
-        // User Management
-        Route::get('/staff', [StaffInvitationController::class, 'index'])->name('staff.index');
-        Route::get('/staff/create', [StaffInvitationController::class, 'create'])->name('staff.create');
-        Route::post('/invite-staff', [StaffInvitationController::class, 'store'])->name('invite');
-        Route::put('/staff/{user}', [StaffInvitationController::class, 'update'])->name('staff.update');
-        Route::put('/staff/{user}/activate', [StaffInvitationController::class, 'activate'])->name('staff.activate');
-        Route::delete('/staff/{user}', [StaffInvitationController::class, 'destroy'])->name('staff.destroy');
-});
-
 
     // EIC ROUTES 
     Route::middleware(['role:eic'])->prefix('eic')->name('eic.')->group(function ()  {
@@ -112,6 +88,22 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/dashboard', [EicDashboardController::class, 'index'])->name('dashboard');
         // EIC REPORTS
         Route::get('/reports', function () {return view('eic.reports');})->name('reports');
+
+        // Journal Management Routes
+        Route::get('/journals', [JournalController::class, 'index'])->name('journals.index');
+        Route::get('/journals/create', [JournalController::class, 'create'])->name('journals.create');
+        Route::post('/journals', [JournalController::class, 'store'])->name('journals.store');
+        Route::get('/journals/{journal}', [JournalController::class, 'show'])->name('journals.show');
+        Route::get('/journals/{journal}/edit', [JournalController::class, 'edit'])->name('journals.edit');
+        Route::put('/journals/{journal}', [JournalController::class, 'update'])->name('journals.update');
+
+        // Staff Management Routes
+        Route::get('/staff', [StaffInvitationController::class, 'index'])->name('staff.index');
+        Route::get('/staff/create', [StaffInvitationController::class, 'create'])->name('staff.create');
+        Route::post('/invite-staff', [StaffInvitationController::class, 'store'])->name('invite');
+        Route::put('/staff/{user}', [StaffInvitationController::class, 'update'])->name('staff.update');
+        Route::put('/staff/{user}/activate', [StaffInvitationController::class, 'activate'])->name('staff.activate');
+        Route::delete('/staff/{user}', [StaffInvitationController::class, 'destroy'])->name('staff.destroy');
 
         // EDITORIAL WORKFLOW
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}/{round?}', [EicDashboardController::class, 'show'])->name('manuscripts.stage');

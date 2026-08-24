@@ -63,7 +63,6 @@ class User extends Authenticatable
     public function getDashboardRoute(): string
     {
          return match ($this->getRoleNames()->first()) {
-             'publication_director' => 'publication-director.dashboard',
              'eic'                  => 'eic.dashboard',
              'editor'               => 'editor.dashboard',
              'reviewer'             => 'reviewer.dashboard',
