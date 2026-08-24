@@ -244,7 +244,7 @@
                         </div>
                     @endif
 
-                    <!-- Section Editor's Recommendation History -->
+                    <!-- Editor's Recommendation History -->
                     <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
                         <div class="border-b pb-3">
                             <h3 class="text-lg font-bold text-gray-900">Editor's Recommendations</h3>
@@ -301,6 +301,13 @@
                                 <div class="p-4 bg-white rounded-xl border border-gray-200 space-y-3 shadow-sm">
                                     <div class="flex justify-between items-center font-bold text-sm text-gray-800 border-b border-gray-100 pb-2">
                                         <span>{{ $review->reviewer->name ?? (($review->reviewer->first_name ?? '') . ' ' . ($review->reviewer->last_name ?? '')) }}</span>
+
+                                        <!-- BUTTON PARA SA PARTIKULAR NA REVIEWER ANNOTATIONS -->
+                                        @if(isset($manuscript->files->first()->id))
+                                            <a href="{{ route('manuscripts.annotate', [$manuscript->id, $manuscript->files->first()->id]) }}?reviewer_id={{ $review->reviewer_id }}" class="inline-flex items-center space-x-1 text-xs font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg transition">
+                                                <span>🔍 View Reviewer's Annotations</span>
+                                            </a>
+                                        @endif
                                         <span class="px-2.5 py-1 text-xs rounded-md bg-indigo-100 text-indigo-700 uppercase">
                                             {{ str_replace('_', ' ', $review->recommendation ?? 'Pending') }}
                                         </span>

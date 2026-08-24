@@ -279,10 +279,23 @@
                             @php
                                 $reviewType = $review->pivot->review_type ?? 'Single Blind Review'; 
                                 $reviewerName = in_array($reviewType, ['Single Blind Review', 'Double Blind Review']) ? 'Reviewer ' . ($index + 1) : ($review->reviewer->name ?? 'Reviewer');
+                                
+                                $targetFile = $manuscript->files->where('round_assigned', $round)->first() ?? $manuscript->files->first();
                             @endphp
+                            
                             <div class="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
                                 <div class="bg-gray-50/80 px-4 py-3 border-b border-gray-200 flex justify-between items-center">
-                                    <span class="font-bold text-gray-900">{{ $reviewerName }}</span>
+                                    <div class="flex items-center space-x-3">
+                                        <span class="font-bold text-gray-900">{{ $reviewerName }}</span>
+                                        
+                                        <!-- BUTTON PARA SA PARTIKULAR NA REVIEWER ANNOTATIONS -->
+                                        @if($targetFile && $manuscript->feedbacks->where('role_type', 'eic')->where('round', $round)->isNotEmpty())
+                                            <a href="{{ route('manuscripts.annotate', [$manuscript->id, $targetFile->id]) }}?reviewer_id={{ $review->reviewer_id }}" class="inline-flex items-center space-x-1 text-[11px] font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 rounded-lg transition">
+                                                <span>🔍 View Reviewer's Annotations</span>
+                                            </a>
+                                        @endif
+                                    </div>
+
                                     <span class="text-[10px] bg-white px-2 py-0.5 rounded border font-semibold text-gray-500 uppercase tracking-wide">{{ $reviewType }}</span>
                                 </div>
                                 <div class="p-4 space-y-2">
