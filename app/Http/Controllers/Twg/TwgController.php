@@ -152,31 +152,6 @@ class TwgController extends Controller
     }
 
     /**
-     * Reset-then-select: clear is_selected on every file belonging to
-     * the manuscript, then mark the given file IDs selected with the
-     * current round stamped on them. This is the exact pattern
-     * EicDashboardController::assessInitial() uses for the EIC's file
-     * picker, and the one Editor::storePostRevisionAction() mirrors
-     * for the reviewer round picker — kept identical here so "which
-     * files are currently forwarded" means the same thing, and looks
-     * the same in the UI, at every stage of the pipeline. Passing an
-     * empty array just clears the selection.
-     */
-    private function syncSelectedFiles(Manuscript $manuscript, array $fileIds): void
-    {
-        $manuscript->files()->update(['is_selected' => false]);
-
-        if (empty($fileIds)) {
-            return;
-        }
-
-        $manuscript->files()->whereIn('id', $fileIds)->update([
-            'is_selected'    => true,
-            'round_assigned' => $manuscript->current_round ?? 1,
-        ]);
-    }
-
-    /**
      * TWG Coordinator Dashboard
      */
     public function index(Request $request)
@@ -881,10 +856,6 @@ class TwgController extends Controller
             'copyedited_file' => $request->action === 'start_review'
                 ? 'required|file|mimes:pdf,doc,docx|max:20480'
                 : 'nullable|file|mimes:pdf,doc,docx|max:20480',
-            // Checkbox picker on the Forward to Author modal — which of
-            // the manuscript's existing files to send along.
-            'selected_files'   => 'nullable|array',
-            'selected_files.*' => 'exists:manuscript_files,id',
         ], [
             'remarks.required' => 'The Author asked for revisions on this manuscript — please explain why you\'re approving it anyway before it moves to Typesetting.',
             'copyedited_file.required' => 'Please attach the copyedited file before marking this manuscript as ready — the Author won\'t be able to review it otherwise.',
@@ -932,15 +903,15 @@ class TwgController extends Controller
         }
 
         // Guard against forwarding a manuscript to the Author with no
-        // file selected at all — e.g. manuscripts that reached
+        // file to send at all — e.g. manuscripts that reached
         // 'in_review' before the upload became required on start_review.
-        // Satisfied by any of: a file checked below, a new file attached
-        // on this request, or a file that's already marked selected from
-        // an earlier round.
+        // The Author's view reads whatever is latest via
+        // getLatestFile('copyedited'), so this is satisfied by either an
+        // existing copyedited file or a new one attached on this request
+        // — no picker, no is_selected bookkeeping needed.
         if ($action === 'forward_to_author'
-            && empty($request->input('selected_files', []))
             && !$request->hasFile('copyedited_file')
-            && !$manuscript->files->where('is_selected', true)->count()) {
+            && !$manuscript->getLatestFile('copyedited')) {
             return redirect()
                 ->route('twg.manuscripts.stage', [$manuscript, 'copyediting_review'])
                 ->with('error', 'No copyedited file has been attached to this manuscript yet. Ask the assigned Copyeditor to upload one before forwarding it to the Author.');
@@ -949,35 +920,16 @@ class TwgController extends Controller
         // Optional file upload — e.g. the Copyeditor's working file
         // attached when marking the manuscript as ready, or a
         // last-minute replacement attached on the Forward to Author
-        // modal.
+        // modal. Either way it becomes the new latest 'copyedited'
+        // version, which is all getLatestFile('copyedited') needs to
+        // pick it up on the Author side automatically.
         if ($request->hasFile('copyedited_file')) {
-            $newFile = $this->storeVersionedFile(
+            $this->storeVersionedFile(
                 $manuscript,
                 $request->file('copyedited_file'),
                 'copyedited',
                 'manuscripts/copyediting'
             );
-        }
-
-        // Which files count as "currently forwarded" — same
-        // reset-then-select rule the EIC's Initial Assessment picker and
-        // the Editor's round-file picker use (see syncSelectedFiles()):
-        // whatever the Coordinator checks on the Forward to Author modal
-        // becomes the manuscript's selection, everything else is
-        // deselected. A file uploaded in this same request is folded
-        // into the selection automatically. If the Coordinator didn't
-        // touch the picker at all (no checkboxes, no new upload), the
-        // existing selection is left untouched.
-        if ($action === 'forward_to_author') {
-            $selectedFileIds = $request->input('selected_files', []);
-
-            if (isset($newFile)) {
-                $selectedFileIds[] = $newFile->id;
-            }
-
-            if (!empty($selectedFileIds)) {
-                $this->syncSelectedFiles($manuscript, $selectedFileIds);
-            }
         }
 
         $this->logFeedback($manuscript, 'copyediting_review', $request->remarks, $action);
