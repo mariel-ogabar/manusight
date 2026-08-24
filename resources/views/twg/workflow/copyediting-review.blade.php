@@ -363,6 +363,39 @@
 
                     </div>
 
+                    <!-- AUTHOR REVIEW HISTORY — visible to the Coordinator -->
+                    @if($isCoordinator && $authorFeedbackHistory->isNotEmpty())
+                        <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
+                            <div class="border-b pb-3">
+                                <h3 class="text-lg font-bold text-gray-900">Author Review History</h3>
+                                <p class="text-xs text-gray-500">
+                                    The Author's past responses on the copyedited file.
+                                </p>
+                            </div>
+
+                            <div class="space-y-4">
+                                @foreach($authorFeedbackHistory as $entry)
+                                    @php
+                                        $isApprovalEntry = $entry->recommendation === 'author_approved';
+                                    @endphp
+                                    <div class="p-4 border rounded-xl {{ $isApprovalEntry ? 'bg-emerald-50/40 border-emerald-100' : 'bg-amber-50/40 border-amber-100' }} space-y-2">
+                                        <div class="flex justify-between items-center border-b {{ $isApprovalEntry ? 'border-emerald-100' : 'border-amber-100' }} pb-2">
+                                            <span class="px-3 py-1 text-[11px] font-extrabold uppercase rounded-md {{ $isApprovalEntry ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700' }}">
+                                                {{ $isApprovalEntry ? 'Approved' : 'Needs Revision' }}
+                                            </span>
+                                            <span class="text-xs font-semibold text-gray-500">
+                                                {{ \Carbon\Carbon::parse($entry->created_at)->format('M d, Y - h:i A') }}
+                                            </span>
+                                        </div>
+                                        @if(!empty(trim($entry->remarks ?? '')))
+                                            <p class="text-sm text-gray-800 bg-white p-3 rounded-lg border border-gray-200 whitespace-pre-line">{{ $entry->remarks }}</p>
+                                        @endif
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+
                 </div>
 
 
@@ -576,14 +609,74 @@
                     <input type="hidden" name="action" value="forward_to_author">
 
                     <p class="text-sm text-gray-600">
-                        The copyedited file will be sent to {{ $manuscript->user->first_name ?? $manuscript->user->name ?? 'the Author' }} for review.
+                        The files checked below will be sent to {{ $manuscript->user->first_name ?? $manuscript->user->name ?? 'the Author' }} for review.
                     </p>
+
+                    <!-- File picker — same reset-then-select pattern as the EIC's
+                         Initial Assessment picker and the Editor's round-file
+                         picker: latest version of each file type pre-checked
+                         to the manuscript's current selection, older versions
+                         collapsed underneath. -->
+                    <div class="space-y-2">
+                        <label class="block text-xs font-bold text-gray-700 uppercase">Files to Forward</label>
+                        <div class="space-y-2 max-h-64 overflow-y-auto">
+                            @php
+                                $groupedFiles = $manuscript->files->groupBy('file_type');
+                            @endphp
+
+                            @forelse($groupedFiles as $type => $fileGroup)
+                                @php
+                                    $sortedFiles = $fileGroup->sortByDesc('version');
+                                    $latestFile = $sortedFiles->first();
+                                    $olderFiles = $sortedFiles->skip(1);
+                                @endphp
+
+                                <div class="space-y-2">
+                                    <div class="flex items-center justify-between p-2.5 bg-white rounded-lg border border-gray-200 shadow-sm">
+                                        <label class="flex items-center space-x-2.5 cursor-pointer flex-1">
+                                            <input type="checkbox" name="selected_files[]" value="{{ $latestFile->id }}"
+                                                @checked($latestFile->is_selected)
+                                                class="rounded border-gray-300 text-emerald-600 shadow-sm focus:ring-emerald-500 w-4 h-4">
+                                            <span class="text-xs font-bold text-gray-900">
+                                                {{ ucfirst(str_replace('_', ' ', $type)) }} - {{ $latestFile->original_name ?: basename($latestFile->file_path) }}
+                                                <span class="text-[10px] font-semibold text-emerald-700">(v{{ $latestFile->version }})</span>
+                                            </span>
+                                        </label>
+                                        <a href="{{ Storage::url($latestFile->file_path) }}" target="_blank" class="text-gray-400 hover:text-emerald-600 ml-2" title="Download">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                        </a>
+                                    </div>
+
+                                    @foreach($olderFiles as $oldFile)
+                                        <div class="ml-5 pl-3 border-l-2 border-gray-300 flex items-center justify-between py-1">
+                                            <label class="flex items-center space-x-2 cursor-pointer flex-1">
+                                                <input type="checkbox" name="selected_files[]" value="{{ $oldFile->id }}"
+                                                    @checked($oldFile->is_selected)
+                                                    class="rounded border-gray-300 text-emerald-600 shadow-sm focus:ring-emerald-500 w-3.5 h-3.5">
+                                                <span class="text-[11px] font-medium text-gray-700">
+                                                    {{ $oldFile->original_name ?: basename($oldFile->file_path) }} <span class="text-gray-400">(v{{ $oldFile->version }})</span>
+                                                </span>
+                                            </label>
+                                            <a href="{{ Storage::url($oldFile->file_path) }}" target="_blank" class="text-gray-400 hover:text-emerald-600 ml-2" title="Download">
+                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                            </a>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @empty
+                                <p class="text-center text-xs text-gray-500 py-4">No files available.</p>
+                            @endforelse
+                        </div>
+                        @error('selected_files')
+                            <p class="text-xs text-red-600 font-medium">{{ $message }}</p>
+                        @enderror
+                    </div>
 
                     <div class="space-y-2">
                         <label class="block text-xs font-bold text-gray-700 uppercase">
-                            Replace File (Optional)
+                            Attach a New File (Optional)
                         </label>
-                        <p class="text-[11px] text-gray-400">Only needed if you want to swap in a different file than the one currently attached.</p>
+                        <p class="text-[11px] text-gray-400">Uploading here adds a new copyedited version and checks it automatically — no need to also tick it above.</p>
                         <input type="file" name="copyedited_file" accept=".pdf,.doc,.docx"
                             class="block w-full text-sm text-gray-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100" />
                         @error('copyedited_file')
