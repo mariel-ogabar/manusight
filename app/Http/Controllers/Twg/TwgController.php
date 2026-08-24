@@ -610,6 +610,29 @@ class TwgController extends Controller
             ->sortByDesc('created_at')
             ->first();
 
+        // Full history of "start_review" notes the Typesetter has left
+        // across every round — mirrors $copyeditorNoteHistory above, same
+        // rationale: start_review fires again each time the manuscript
+        // loops back through awaiting_typesetter after a Return to
+        // Typesetter, and a note from an earlier round would otherwise be
+        // lost the moment a later round's note is left blank.
+        $typesetterNoteHistory = $manuscript->feedbacks
+            ->where('role_type', 'twg')
+            ->where('stage', 'typesetting_review')
+            ->where('recommendation', 'start_review')
+            ->sortByDesc('created_at')
+            ->values();
+
+        // The Coordinator's own note when approving typesetting — mirrors
+        // $copyeditingApprovalNote above, kept visible even after the
+        // manuscript moves on to Final Proof Generation.
+        $typesettingApprovalNote = $manuscript->feedbacks
+            ->where('role_type', 'twg')
+            ->where('stage', 'typesetting_review')
+            ->where('recommendation', 'approve')
+            ->sortByDesc('created_at')
+            ->first();
+
         // Final Proof Generation — the finished proof, once the
         // Coordinator has uploaded it, plus any note left at that time.
         $finalProofFile = $manuscript->getLatestFile('final_proof');
@@ -698,6 +721,8 @@ class TwgController extends Controller
                 'copyeditedFileForTypesetting',
                 'typesetFile',
                 'typesetterNote',
+                'typesetterNoteHistory',
+                'typesettingApprovalNote',
                 'finalProofFile',
                 'finalProofSubstage',
                 'finalProofSubstageLabel',
@@ -1121,6 +1146,58 @@ class TwgController extends Controller
         return redirect()
             ->route('twg.manuscripts.stage', [$manuscript, 'copyediting_review'])
             ->with('success', 'Manuscript pulled back to Copyediting Review and sent to the Copyeditor for revision.');
+    }
+
+
+    /**
+     * Pull a manuscript back from Final Proof Generation into
+     * Typesetting & Layout Review.
+     *
+     * Mirrors revertToCopyediting() above — same safety-valve rationale,
+     * one stage later: once the proof is generated the Author reviews
+     * it directly, so if a layout issue is spotted at that point the
+     * Coordinator needs a way to send it back to the Typesetter without
+     * it having ever gone through Typesetting review a second time.
+     * Only available while the manuscript is still sitting in Final
+     * Proof Generation — once the Author has approved the proof, this
+     * door closes the same way revertToCopyediting's does at Typesetting.
+     */
+    public function revertToTypesetting(
+        Request $request,
+        Manuscript $manuscript
+    ) {
+        $this->authorizeCoordinator($manuscript);
+
+        if ($manuscript->production_stage !== 'final_proof_generation') {
+            return redirect()
+                ->route('twg.manuscripts.stage', [$manuscript, 'typesetting_layout_review'])
+                ->with('error', 'This manuscript is no longer in Final Proof Generation, so it can no longer be pulled back.');
+        }
+
+        $request->validate([
+            'remarks' => 'required|string|max:2000',
+        ]);
+
+        $this->logFeedback($manuscript, 'typesetting_review', $request->remarks, 'reverted_to_typesetting');
+
+        $manuscript->update([
+            'production_stage'      => 'typesetting_layout_review',
+            'typesetting_substage'  => 'awaiting_typesetter',
+            'final_proof_substage'  => null,
+        ]);
+
+        if ($manuscript->assignedTypesetter) {
+            $manuscript->assignedTypesetter->notify(
+                new ManuscriptNotification(
+                    "Manuscript {$manuscript->reference_no} was pulled back from Final Proof Generation for further typesetting revisions. See the Coordinator's notes.",
+                    route('twg.manuscripts.stage', [$manuscript, 'typesetting_layout_review'])
+                )
+            );
+        }
+
+        return redirect()
+            ->route('twg.manuscripts.stage', [$manuscript, 'typesetting_layout_review'])
+            ->with('success', 'Manuscript pulled back to Typesetting & Layout Review and sent to the Typesetter for revision.');
     }
 
 

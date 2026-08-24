@@ -172,6 +172,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->name('manuscripts.final-proof');
         Route::post('/manuscripts/{manuscript}/revert-to-copyediting', [TwgController::class, 'revertToCopyediting'])
             ->name('manuscripts.revert-to-copyediting');
+        Route::post('/manuscripts/{manuscript}/revert-to-typesetting', [TwgController::class, 'revertToTypesetting'])
+            ->name('manuscripts.revert-to-typesetting');
     });
 
     Route::middleware(['role:twg_coordinator'])->prefix('twg')->name('twg.')->group(function () {

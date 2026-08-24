@@ -5,7 +5,7 @@
         </h2>
     </x-slot>
 
-    <div class="py-6 px-4 sm:px-6 max-w-7xl mx-auto w-full" x-data="{ openReturnModal: false, openApproveModal: false }">
+    <div class="py-6 px-4 sm:px-6 max-w-7xl mx-auto w-full" x-data="{ openReturnModal: false, openApproveModal: false, openRevertModal: false }">
 
         <!-- Back to Dashboard -->
         <a href="{{ route('twg.dashboard') }}"
@@ -99,9 +99,18 @@
             />
 
             @if($statusMessage)
-                <div class="flex items-start gap-3 px-4 py-3 rounded-xl border text-sm font-medium {{ $statusBannerClasses }}">
-                    <span class="mt-0.5">ℹ️</span>
-                    <span>{{ $statusMessage }}</span>
+                <div class="flex items-start justify-between gap-3 px-4 py-3 rounded-xl border text-sm font-medium {{ $statusBannerClasses }}">
+                    <div class="flex items-start gap-3">
+                        <span class="mt-0.5">ℹ️</span>
+                        <span>{{ $statusMessage }}</span>
+                    </div>
+
+                    @if($isCoordinator && $manuscript->production_stage === 'final_proof_generation' && in_array($typesettingSubstage, ['approved', 'completed'], true))
+                        <button @click="openRevertModal = true"
+                                class="shrink-0 whitespace-nowrap text-xs font-bold text-red-700 hover:text-red-900 underline underline-offset-2">
+                            Spotted an issue? Send back to Typesetting
+                        </button>
+                    @endif
                 </div>
             @endif
 
@@ -274,6 +283,57 @@
                                             : 'You have not returned this manuscript to the Typesetter yet.' }}
                                     </div>
                                 @endforelse
+                            </div>
+                        </div>
+                    @endif
+
+                    <!-- TYPESETTER NOTES HISTORY — visible to both the assigned
+                         Typesetter and the TWG Coordinator. start_review fires
+                         each round the manuscript passes through
+                         awaiting_typesetter, so this covers every round's note,
+                         not just the latest (mirrors "Copyeditor Notes" on the
+                         Copyediting Review page). -->
+                    @if(($isAssignedTypesetter || $isCoordinator) && $typesetterNoteHistory->where('remarks', '!=', null)->where('remarks', '!=', '')->isNotEmpty())
+                        <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
+                            <div class="border-b pb-3">
+                                <h3 class="text-lg font-bold text-gray-900">Typesetter Notes</h3>
+                                <p class="text-xs text-gray-500">Notes left across each round of typesetting.</p>
+                            </div>
+
+                            <div class="space-y-4">
+                                @foreach($typesetterNoteHistory as $entry)
+                                    @continue(empty(trim($entry->remarks ?? '')))
+                                    <div class="p-4 border rounded-xl bg-gray-50/60 border-gray-200 space-y-2">
+                                        <div class="flex justify-between items-center border-b border-gray-200 pb-2">
+                                            <span class="px-3 py-1 text-[11px] font-extrabold uppercase rounded-md bg-gray-200 text-gray-700">
+                                                Marked Ready
+                                            </span>
+                                            <span class="text-xs font-semibold text-gray-500">
+                                                {{ \Carbon\Carbon::parse($entry->created_at)->format('M d, Y - h:i A') }}
+                                            </span>
+                                        </div>
+                                        <p class="text-sm text-gray-800 bg-white p-3 rounded-lg border border-gray-200 whitespace-pre-line">{{ $entry->remarks }}</p>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+
+                    <!-- APPROVAL NOTES — the Coordinator's own note when they
+                         approved typesetting. Kept visible even after the
+                         substage moves past 'approved'/'completed', so it
+                         doesn't disappear once production advances to Final
+                         Proof Generation (mirrors "Approval Notes" on the
+                         Copyediting Review page). -->
+                    @if($isCoordinator && $typesettingApprovalNote && $typesettingApprovalNote->remarks)
+                        <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
+                            <div class="border-b pb-3">
+                                <h3 class="text-lg font-bold text-gray-900">Approval Notes</h3>
+                                <p class="text-xs text-gray-500">Your note when typesetting was approved and moved to Final Proof Generation.</p>
+                            </div>
+                            <div class="p-4 bg-indigo-50/60 border border-indigo-100 rounded-xl text-sm text-gray-800">
+                                <p class="whitespace-pre-line">{{ $typesettingApprovalNote->remarks }}</p>
+                                <p class="text-[11px] text-gray-400 mt-2">{{ \Carbon\Carbon::parse($typesettingApprovalNote->created_at)->format('M d, Y - h:i A') }}</p>
                             </div>
                         </div>
                     @endif
@@ -542,6 +602,38 @@
                         <div class="flex justify-end space-x-2 pt-2 border-t">
                             <button type="button" @click="openApproveModal = false" class="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-xl text-xs font-bold hover:bg-gray-50 transition">Cancel</button>
                             <button type="submit" class="px-5 py-2 bg-indigo-900 hover:bg-indigo-950 text-white rounded-xl text-xs font-bold shadow-md">Approve &amp; Move to Final Proof</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endif
+
+        @if($isCoordinator && $manuscript->production_stage === 'final_proof_generation' && in_array($typesettingSubstage, ['approved', 'completed'], true))
+            <!-- ================= REVERT TO TYPESETTING MODAL ================= -->
+            <div x-show="openRevertModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 flex items-center justify-center p-4">
+                <div @click.away="openRevertModal = false" class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+                    <div class="flex justify-between items-center border-b pb-3">
+                        <h3 class="text-lg font-bold text-red-800">Send Back to Typesetting</h3>
+                        <button @click="openRevertModal = false" class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 border border-gray-300 text-gray-600 hover:bg-gray-200 hover:text-gray-800 transition">✕</button>
+                    </div>
+
+                    <form action="{{ route('twg.manuscripts.revert-to-typesetting', $manuscript) }}" method="POST" class="space-y-4">
+                        @csrf
+
+                        <p class="text-sm text-gray-600">
+                            This pulls the manuscript out of Final Proof Generation and sends it back to
+                            {{ $manuscript->assignedTypesetter->first_name ?? 'the assigned Typesetter' }} for another pass.
+                            Only available while it's still waiting in Final Proof Generation &mdash; once the Author approves the proof, this option disappears.
+                        </p>
+
+                        <div>
+                            <label class="block text-xs font-bold text-gray-700 uppercase mb-1">What needs another look? <span class="text-red-500">*</span></label>
+                            <textarea name="remarks" rows="4" required class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-red-500 focus:border-red-500" placeholder="Describe what was missed or needs revising..."></textarea>
+                        </div>
+
+                        <div class="flex justify-end space-x-2 pt-2 border-t">
+                            <button type="button" @click="openRevertModal = false" class="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-xl text-xs font-bold hover:bg-gray-50 transition">Cancel</button>
+                            <button type="submit" class="px-5 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold shadow-md">Confirm &amp; Send Back</button>
                         </div>
                     </form>
                 </div>
