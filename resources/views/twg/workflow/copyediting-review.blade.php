@@ -181,7 +181,7 @@
                                     Copyeditor Actions
                                 </h3>
                                 <p class="text-xs text-gray-500">
-                                    Upload your copyedited file (optional), then mark this manuscript as ready.
+                                    Upload your copyedited file, then mark this manuscript as ready.
                                 </p>
                             </div>
 
@@ -194,10 +194,13 @@
 
                                 <div class="space-y-2">
                                     <label class="block text-xs font-bold text-gray-700 uppercase">
-                                        Upload File (Optional)
+                                        Upload File <span class="text-red-500">*</span>
                                     </label>
-                                    <input type="file" name="copyedited_file" accept=".pdf,.doc,.docx"
+                                    <input type="file" name="copyedited_file" accept=".pdf,.doc,.docx" required
                                         class="block w-full text-sm text-gray-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
+                                    @error('copyedited_file')
+                                        <p class="text-xs text-red-600 font-medium">{{ $message }}</p>
+                                    @enderror
                                 </div>
 
                                 <div>

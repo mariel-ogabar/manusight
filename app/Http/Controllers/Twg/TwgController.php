@@ -764,9 +764,16 @@ class TwgController extends Controller
             'remarks'         => $isOverridingAuthorRevisionRequest
                 ? 'required|string|max:2000'
                 : 'nullable|string|max:2000',
-            'copyedited_file' => 'nullable|file|mimes:pdf,doc,docx|max:20480',
+            // Required on start_review: this is the Copyeditor's only chance
+            // to attach the copyedited file — "Forward to Author" has no
+            // upload field of its own, so skipping this leaves the Author
+            // with nothing to review, silently.
+            'copyedited_file' => $request->action === 'start_review'
+                ? 'required|file|mimes:pdf,doc,docx|max:20480'
+                : 'nullable|file|mimes:pdf,doc,docx|max:20480',
         ], [
             'remarks.required' => 'The Author asked for revisions on this manuscript — please explain why you\'re approving it anyway before it moves to Typesetting.',
+            'copyedited_file.required' => 'Please attach the copyedited file before marking this manuscript as ready — the Author won\'t be able to review it otherwise.',
         ]);
 
         // action => [required current substage(s), next substage, who can act]
@@ -808,6 +815,15 @@ class TwgController extends Controller
 
         if ($actor === 'coordinator' && !$isCoordinator) {
             abort(403, 'Only the TWG Coordinator can perform this action.');
+        }
+
+        // Guard against forwarding a manuscript to the Author with no
+        // copyedited file attached — e.g. manuscripts that reached
+        // 'in_review' before the upload became required on start_review.
+        if ($action === 'forward_to_author' && !$manuscript->getLatestFile('copyedited')) {
+            return redirect()
+                ->route('twg.manuscripts.stage', [$manuscript, 'copyediting_review'])
+                ->with('error', 'No copyedited file has been attached to this manuscript yet. Ask the assigned Copyeditor to upload one before forwarding it to the Author.');
         }
 
         // Optional file upload — e.g. the Copyeditor's working file
