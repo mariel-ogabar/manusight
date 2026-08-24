@@ -123,8 +123,13 @@
                             <div class="flex items-center justify-between">
                                 <div class="flex items-center gap-2">
                                     <span class="px-2 py-0.5 rounded-full bg-blue-600 text-white font-bold text-[10px]">
-                                        {{ $review->reviewer->name ?? (($review->reviewer->first_name ?? '') . ' ' . ($review->reviewer->last_name ?? '')) }}
-                                    </span>
+                                        {{ $review->reviewer->name ?? (($review->reviewer->first_name ?? '') . ' ' . ($review->reviewer->last_name ?? '')) }} </span>
+                                     <!-- BUTTON PARA SA PARTIKULAR NA REVIEWER ANNOTATIONS -->
+                                        @if(isset($manuscript->files->first()->id))
+                                            <a href="{{ route('manuscripts.annotate', [$manuscript->id, $manuscript->files->first()->id]) }}?reviewer_id={{ $review->reviewer_id }}" class="inline-flex items-center space-x-1 text-xs font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg transition">
+                                                <span>🔍 View Reviewer's Annotations</span>
+                                            </a>
+                                        @endif
                                     <span class="text-[11px] text-gray-400">{{ $review->updated_at ? $review->updated_at->format('M j, Y - g:i A') : '' }}</span>
                                 </div>
                                 @php

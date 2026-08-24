@@ -20,6 +20,8 @@ class ManuscriptAnnotationController extends Controller
         $manuscript = Manuscript::with([
             'files',
             'user',
+            'feedbacks',
+            'reviews'
         ])->findOrFail($manuscriptId);
 
         $mainFile = ManuscriptFile::where(
@@ -29,11 +31,36 @@ class ManuscriptAnnotationController extends Controller
 
         $fileNameForUrl = $mainFile->original_name ?: basename($mainFile->file_path);
 
-        $annotations = ManuscriptAnnotation::with('user')
-            ->where('manuscript_id', $manuscript->id)
-            ->where('manuscript_file_id', $mainFile->id)
-            ->oldest()
-            ->get();
+        $user = Auth::user();
+        $isAuthor = $user && (
+            (method_exists($user, 'hasRole') && $user->hasRole('author')) || 
+            $manuscript->user_id === $user->id
+        );
+
+        $hasEicDecision = $manuscript->feedbacks
+            ->where('role_type', 'eic')
+            ->isNotEmpty();
+
+        if ($isAuthor && !$hasEicDecision) {
+            $annotations = collect(); 
+        } else {
+            $isReviewer = method_exists($user, 'hasRole') && $user->hasRole('reviewer');
+            $requestedReviewerId = request()->query('reviewer_id');
+
+            $query = ManuscriptAnnotation::with('user')
+                ->where('manuscript_id', $manuscript->id)
+                ->where('manuscript_file_id', $mainFile->id);
+
+            if ($isReviewer) {
+                // Kung reviewer ang tumitingin, strictly sarili niya lang
+                $query->where('user_id', $user->id);
+            } elseif ($requestedReviewerId) {
+                // Kung EIC o Author ang tumitingin at pinindot ang button ng specific reviewer
+                $query->where('user_id', $requestedReviewerId);
+            }
+
+            $annotations = $query->oldest()->get();
+        }
 
         return view('manuscripts.annotate', compact(
             'manuscript',
@@ -57,11 +84,8 @@ class ManuscriptAnnotationController extends Controller
     /**
      * Save an annotation for one specific file.
      */
-    public function store(
-        Request $request,
-        int $manuscriptId,
-        int $fileId
-    ): JsonResponse {
+    public function store(Request $request, int $manuscriptId, int $fileId): JsonResponse 
+    {
         $manuscript = Manuscript::findOrFail($manuscriptId);
 
         $mainFile = ManuscriptFile::where(
@@ -108,20 +132,37 @@ class ManuscriptAnnotationController extends Controller
     /**
      * Return annotations for one specific file.
      */
-    public function index(
-        int $manuscriptId,
-        int $fileId
-    ): JsonResponse {
-        $file = ManuscriptFile::where(
-            'manuscript_id',
-            $manuscriptId
-        )->findOrFail($fileId);
+    public function index(int $manuscriptId,int $fileId): JsonResponse 
+    {
+        $manuscript = Manuscript::with('feedbacks')->findOrFail($manuscriptId);
+        $file = ManuscriptFile::where('manuscript_id',$manuscriptId)->findOrFail($fileId);
 
-        $annotations = ManuscriptAnnotation::with('user')
+        $user = Auth::user();
+        $isAuthor = $user && (
+            (method_exists($user, 'hasRole') && $user->hasRole('author')) || 
+            $manuscript->user_id === $user->id
+        );
+       
+        $hasEicDecision = $manuscript->feedbacks->where('role_type', 'eic')->isNotEmpty();
+
+        if ($isAuthor && !$hasEicDecision) {
+            return response()->json([]);
+        }
+        
+        $isReviewer = method_exists($user, 'hasRole') && $user->hasRole('reviewer');
+        $requestedReviewerId = request()->query('reviewer_id');
+        
+        $query = ManuscriptAnnotation::with('user')
             ->where('manuscript_id', $manuscriptId)
-            ->where('manuscript_file_id', $file->id)
-            ->oldest()
-            ->get();
+            ->where('manuscript_file_id', $file->id);
+
+        if ($isReviewer) {
+            $query->where('user_id', $user->id);
+        } elseif ($requestedReviewerId) {
+            $query->where('user_id', $requestedReviewerId);
+        }
+
+        $annotations = $query->oldest()->get();
 
         return response()->json($annotations);
     }
