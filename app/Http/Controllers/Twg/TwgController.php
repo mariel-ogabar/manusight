@@ -1233,7 +1233,14 @@ class TwgController extends Controller
         $request->validate([
             'action'          => 'required|in:start_review,return_to_twg,approve',
             'remarks'         => 'nullable|string|max:2000',
-            'typeset_file'    => 'nullable|file|mimes:pdf,doc,docx|max:20480',
+            // Required on start_review: mirrors copyedited_file above — this
+            // is the Typesetter's only chance to attach the typeset file,
+            // and skipping it leaves the Coordinator with nothing to review.
+            'typeset_file'    => $request->action === 'start_review'
+                ? 'required|file|mimes:pdf,doc,docx|max:20480'
+                : 'nullable|file|mimes:pdf,doc,docx|max:20480',
+        ], [
+            'typeset_file.required' => 'Please attach the typeset file before marking this manuscript as ready — the TWG Coordinator won\'t have anything to review otherwise.',
         ]);
 
         $action = $request->action;

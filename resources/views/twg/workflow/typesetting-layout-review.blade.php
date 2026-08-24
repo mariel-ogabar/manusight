@@ -194,6 +194,30 @@
                         </div>
                     @endif
 
+                    <!-- TWG COORDINATOR: MANUSCRIPT READY FOR REVIEW — kept
+                         directly under Typeset Manuscript so "the file above"
+                         is spatially true and the action sits right next to
+                         what it's acting on, instead of after Return History
+                         and Typesetter Notes. -->
+                    @if($isCoordinator && $typesettingSubstage === 'in_review')
+                        <div class="bg-white p-6 shadow sm:rounded-lg space-y-4 border-l-4 border-indigo-600">
+
+                            <div class="border-b pb-3">
+                                <h3 class="text-lg font-bold text-gray-900">Manuscript is Ready for Typesetting Review</h3>
+                                <p class="text-xs text-gray-500">
+                                    @if($typesetFile)
+                                        The Typesetter has finished and passed along the file above. Review it, then approve or return it for revision.
+                                    @else
+                                        The Typesetter has marked this manuscript ready, but no file is attached. Check their note below, or return it to the Typesetter to attach one.
+                                    @endif
+                                    @if($typesetterNote && !empty(trim($typesetterNote->remarks ?? '')))
+                                        Their note for this round is in Typesetter Notes below.
+                                    @endif
+                                </p>
+                            </div>
+                        </div>
+                    @endif
+
                     <!-- COORDINATOR'S INSTRUCTION — given at role assignment time -->
                     @if($typesettingNote)
                         <div class="bg-white p-6 shadow sm:rounded-lg space-y-2">
@@ -209,7 +233,7 @@
                             <div class="border-b pb-3">
                                 <h3 class="text-lg font-bold text-gray-900">Typesetter Actions</h3>
                                 <p class="text-xs text-gray-500">
-                                    Upload your typeset file (optional), then mark this manuscript as ready.
+                                    Upload your typeset file, then mark this manuscript as ready.
                                 </p>
                             </div>
 
@@ -222,10 +246,13 @@
 
                                 <div class="space-y-2">
                                     <label class="block text-xs font-bold text-gray-700 uppercase">
-                                        Upload File (Optional)
+                                        Upload File <span class="text-red-500">*</span>
                                     </label>
-                                    <input type="file" name="typeset_file" accept=".pdf,.doc,.docx"
+                                    <input type="file" name="typeset_file" accept=".pdf,.doc,.docx" required
                                         class="block w-full text-sm text-gray-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
+                                    @error('typeset_file')
+                                        <p class="text-xs text-red-600 font-medium">{{ $message }}</p>
+                                    @enderror
                                 </div>
 
                                 <div>
@@ -339,24 +366,6 @@
                     @endif
 
                     <!-- TWG COORDINATOR: MANUSCRIPT READY FOR REVIEW -->
-                    @if($isCoordinator && $typesettingSubstage === 'in_review')
-                        <div class="bg-white p-6 shadow sm:rounded-lg space-y-4 border-l-4 border-indigo-600">
-
-                            <div class="border-b pb-3">
-                                <h3 class="text-lg font-bold text-gray-900">Manuscript is Ready for Typesetting Review</h3>
-                                <p class="text-xs text-gray-500">
-                                    The Typesetter has finished and passed along the file above. Review it, then approve or return it for revision.
-                                </p>
-                            </div>
-
-                            @if($typesetterNote && !empty(trim($typesetterNote->remarks ?? '')))
-                                <div>
-                                    <span class="text-xs font-bold text-gray-500 uppercase">Typesetter's Note:</span>
-                                    <p class="text-sm text-gray-800 mt-1 bg-white p-3 rounded-lg border border-gray-200 whitespace-pre-line">{{ $typesetterNote->remarks }}</p>
-                                </div>
-                            @endif
-                        </div>
-                    @endif
 
                     <!-- TYPESETTING DETAILS -->
                     <div class="bg-white p-6 shadow sm:rounded-lg space-y-5">
