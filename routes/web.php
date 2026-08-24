@@ -11,7 +11,6 @@ use App\Http\Controllers\ManuscriptAnnotationController;
 use App\Http\Controllers\Admin\JournalController;
 use App\Http\Controllers\Admin\StaffInvitationController;
 use App\Http\Controllers\Admin\EicDashboardController;
-use App\Http\Controllers\Admin\SystemStatisticsController;
 use App\Http\Controllers\Twg\TwgController;
 use App\Http\Controllers\Twg\IssueController; 
 
@@ -70,8 +69,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
    // Multi-stage workflow tracking and dynamic stage routing for author
     Route::middleware(['role:author'])->prefix('author')->name('author.')->group(function () {
-        Route::get('/manuscripts/{manuscript}/certificates', [ManuscriptController::class, 'certificates'])->name('manuscripts.certificates');
-        
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [AuthorWorkflowController::class, 'show'])->name('manuscripts.stage');
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}/{round?}', [AuthorWorkflowController::class, 'show'])->name('manuscripts.stage');
         Route::post('/manuscripts/{manuscript}/agreement', [AuthorWorkflowController::class, 'storeAgreement'])->name('manuscripts.agreement.store');
@@ -101,8 +98,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/staff', [StaffInvitationController::class, 'index'])->name('staff.index');
         Route::get('/staff/create', [StaffInvitationController::class, 'create'])->name('staff.create');
         Route::post('/invite-staff', [StaffInvitationController::class, 'store'])->name('invite');
-        Route::put('/staff/{user}', [StaffInvitationController::class, 'update'])->name('staff.update');
-        Route::put('/staff/{user}/activate', [StaffInvitationController::class, 'activate'])->name('staff.activate');
         Route::delete('/staff/{user}', [StaffInvitationController::class, 'destroy'])->name('staff.destroy');
 
         // EDITORIAL WORKFLOW
@@ -128,36 +123,27 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // EDITOR ROUTES
     Route::middleware(['role:editor'])->prefix('editor')->name('editor.')->group(function () {
         Route::get('/dashboard', [EditorController::class, 'index'])->name('dashboard');
-        Route::get('/manuscripts', [EditorController::class, 'manuscriptsIndex'])->name('manuscripts.index');
-        Route::get('/review-panel', [EditorController::class, 'reviewPanelEmpty'])->name('review-panel');
+        Route::get('/manuscripts', [EditorController::class, 'index'])->name('manuscripts.index');
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [EditorController::class, 'show'])->name('manuscripts.stage');
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}/{round?}', [EditorController::class, 'show'])->name('manuscripts.stage');
         Route::post('/manuscripts/{manuscript}/assign-reviewers', [EditorController::class, 'assignReviewers'])->name('manuscripts.assign-reviewers');
         Route::get('/manuscripts/{manuscript}/evaluation', [EditorController::class, 'showEvaluation'])->name('manuscripts.evaluation');
         Route::post('/manuscripts/{manuscript}/recommendation', [EditorController::class, 'storeRecommendation'])->name('manuscripts.recommendation');
         Route::post('/manuscripts/{manuscript}/post-revision', [EditorController::class, 'storePostRevisionAction'])->name('manuscripts.post-revision');
+<<<<<<< HEAD
         Route::get('/recommendations', [EditorController::class, 'recommendationsIndex'])->name('recommendations.index');
         Route::post('/manuscripts/{manuscript}/workflow/new-review-round', [EditorController::class, 'startNextReviewRound'])->name('manuscripts.new-review-round');
     });
 
    // TWG ROUTES
+=======
+    });
+
+    // TWG ROUTES
+>>>>>>> parent of 9755c40 (Update profile, navigation, and dashboard headers)
     Route::middleware(['role:twg_coordinator|twg_member'])->prefix('twg')->name('twg.')->group(function () {
         Route::get('/dashboard', [TwgController::class, 'index'])->name('dashboard');
-        
-        // Print & Distribution Route
-        Route::get('/print-distribution', [TwgController::class, 'printDistribution'])->name('print-distribution');
-        
-        // Copyeditor Dashboard Route
-        Route::get('/copyeditor-dashboard', [TwgController::class, 'copyeditorDashboard'])->name('copyeditor.dashboard');
-        
-        // Layout Artist Dashboard Route
-        Route::get('/layout-artist-dashboard', [TwgController::class, 'layoutArtistDashboard'])->name('layout-artist.dashboard');
-        
-        // Generic Switch Role Route for Sidebar Roles
-        Route::get('/switch-role/{role}', [TwgController::class, 'switchRole'])->name('switch-role');
-        
-        Route::get('/manuscripts', [TwgController::class, 'manuscriptsIndex'])->name('manuscripts.index');
-        
+        Route::get('/manuscripts', [TwgController::class, 'index'])->name('manuscripts.index');
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [TwgController::class, 'show'])
             ->name('manuscripts.stage');
         Route::get('/taskqueue', [TwgController::class, 'taskQueue'])->name('taskqueue');    
@@ -176,11 +162,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::middleware(['role:twg_coordinator'])->prefix('twg')->name('twg.')->group(function () {
         Route::get('/issues', [IssueController::class, 'index'])->name('issues.index');
-        Route::get('/issues/create', [IssueController::class, 'create'])->name('issues.create');
         Route::post('/manuscripts/{manuscript}/issues', [IssueController::class, 'store'])->name('issues.store');
         Route::patch('/issues/{issue}/status', [IssueController::class, 'updateStatus'])->name('issues.update-status');
     });
-    
+
     // NOTIFICATION ROUTES (Centralized)
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
     Route::post('/notifications/markAllAsRead', [NotificationController::class, 'markAllAsRead'])->name('notifications.read-all');
