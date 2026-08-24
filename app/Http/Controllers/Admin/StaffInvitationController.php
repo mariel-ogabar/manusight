@@ -10,6 +10,7 @@ use App\Mail\StaffInvitationMail;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Models\Permission;
@@ -29,6 +30,7 @@ class StaffInvitationController extends Controller
         Permission::firstOrCreate(['name' => 'deactivated']);
 
         $roles = Role::whereIn('name', self::STAFF_ROLES)->get();
+
         $staffMembers = User::role(self::STAFF_ROLES)->get();
 
         return view('publication-director.staff.index', compact('roles', 'staffMembers'));
@@ -41,7 +43,7 @@ class StaffInvitationController extends Controller
             'middle_initial' => 'nullable|string|max:5',
             'last_name' => 'required|string|max:100',
             'email' => 'required|email|unique:users,email',
-            'role' => ['required', 'string'],
+            'role' => ['required', 'string', Rule::in(self::STAFF_ROLES)],
         ]);
 
         $user = User::create([
