@@ -363,6 +363,38 @@
 
                     </div>
 
+                    <!-- COPYEDITOR NOTES HISTORY — visible to the Coordinator.
+                         start_review fires each round the manuscript passes
+                         through awaiting_copyeditor, so this covers every
+                         round's note, not just the latest (which the inline
+                         "Note from Copyeditor" above only shows, and only
+                         when it isn't blank). -->
+                    @if($isCoordinator && $copyeditorNoteHistory->where('remarks', '!=', null)->where('remarks', '!=', '')->isNotEmpty())
+                        <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
+                            <div class="border-b pb-3">
+                                <h3 class="text-lg font-bold text-gray-900">Copyeditor Notes</h3>
+                                <p class="text-xs text-gray-500">Notes Carlo left across each round of copyediting.</p>
+                            </div>
+
+                            <div class="space-y-4">
+                                @foreach($copyeditorNoteHistory as $entry)
+                                    @continue(empty(trim($entry->remarks ?? '')))
+                                    <div class="p-4 border rounded-xl bg-gray-50/60 border-gray-200 space-y-2">
+                                        <div class="flex justify-between items-center border-b border-gray-200 pb-2">
+                                            <span class="px-3 py-1 text-[11px] font-extrabold uppercase rounded-md bg-gray-200 text-gray-700">
+                                                Marked Ready
+                                            </span>
+                                            <span class="text-xs font-semibold text-gray-500">
+                                                {{ \Carbon\Carbon::parse($entry->created_at)->format('M d, Y - h:i A') }}
+                                            </span>
+                                        </div>
+                                        <p class="text-sm text-gray-800 bg-white p-3 rounded-lg border border-gray-200 whitespace-pre-line">{{ $entry->remarks }}</p>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+
                     <!-- AUTHOR REVIEW HISTORY — visible to the Coordinator -->
                     @if($isCoordinator && $authorFeedbackHistory->isNotEmpty())
                         <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
@@ -396,6 +428,24 @@
                         </div>
                     @endif
 
+                    <!-- APPROVAL NOTES — the Coordinator's own note when
+                         they approved copyediting. Kept visible even after
+                         the substage moves past 'approved'/'completed', so
+                         it doesn't disappear the moment production advances
+                         — this is the durable record of the decision. -->
+                    @if($isCoordinator && $copyeditingApprovalNote && $copyeditingApprovalNote->remarks)
+                        <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
+                            <div class="border-b pb-3">
+                                <h3 class="text-lg font-bold text-gray-900">Approval Notes</h3>
+                                <p class="text-xs text-gray-500">Your note when copyediting was approved and moved to Typesetting.</p>
+                            </div>
+                            <div class="p-4 bg-indigo-50/60 border border-indigo-100 rounded-xl text-sm text-gray-800">
+                                <p class="whitespace-pre-line">{{ $copyeditingApprovalNote->remarks }}</p>
+                                <p class="text-[11px] text-gray-400 mt-2">{{ \Carbon\Carbon::parse($copyeditingApprovalNote->created_at)->format('M d, Y - h:i A') }}</p>
+                            </div>
+                        </div>
+                    @endif
+
                 </div>
 
 
@@ -424,8 +474,12 @@
                                              straight to Typesetting without stopping for a second sign-off. --}}
                                         The Author approved this file. You can Approve to send it to Typesetting, or Return to TWG if you'd still like changes made.
                                     @else
-                                        The Author requested revisions (see their comments above). Return to TWG to send this back to the Copyeditor with their notes.
+                                        The Author requested revisions (see their comments above). You can Forward to Author again for their sign-off, or Approve now to send this fixed version straight to Typesetting without a second Author review.
                                     @endif
+                                </div>
+                            @elseif($copyeditingSubstage === 'in_review')
+                                <div class="p-3 rounded-xl border text-xs font-medium bg-amber-50 border-amber-200 text-amber-800">
+                                    Approving now sends this straight to Typesetting without the Author reviewing this file. Use Forward to Author instead if you'd like their sign-off first.
                                 </div>
                             @endif
 
@@ -439,14 +493,13 @@
                                 <span>Forward to Author</span>
                             </button>
 
-                            <!-- Approve — only reachable once the Author has responded.
-                                 The Coordinator can no longer approve straight from
-                                 'in_review'; the Author must see the file first. -->
-                            @if($copyeditingSubstage === 'author_responded')
-                                <button type="button" @click="openApproveModal = true" class="w-full flex items-center justify-center space-x-2 py-3 px-4 bg-indigo-900 hover:bg-indigo-950 text-white rounded-xl font-bold text-sm shadow-sm transition {{ $authorApproved ? 'ring-2 ring-indigo-200' : '' }}">
-                                    <span>Approve</span>
-                                </button>
-                            @endif
+                            <!-- Approve — reachable from 'author_responded' (normal path)
+                                 and 'in_review' (Coordinator sign-off without routing back
+                                 through the Author again). Either way the modal below makes
+                                 clear when this is overriding/skipping an Author review. -->
+                            <button type="button" @click="openApproveModal = true" class="w-full flex items-center justify-center space-x-2 py-3 px-4 bg-indigo-900 hover:bg-indigo-950 text-white rounded-xl font-bold text-sm shadow-sm transition {{ $authorApproved ? 'ring-2 ring-indigo-200' : '' }}">
+                                <span>Approve</span>
+                            </button>
 
                             <p class="text-[11px] text-gray-400 leading-snug pt-1">
                                 "Return to TWG" sends the manuscript back to the assigned Copyeditor with your notes — it will not reach the Author.
@@ -709,16 +762,14 @@
             </div>
         </div>
 
-        @if($isCoordinator && $copyeditingSubstage === 'author_responded')
+        @if($isCoordinator && in_array($copyeditingSubstage, ['author_responded', 'in_review'], true))
             @php
-                // Same condition the controller checks server-side. Now that
-                // "approve" only fires from author_responded — which itself
-                // is only reachable via the Author's "needs revision" — this
-                // is effectively always true in the current flow. Kept as an
-                // explicit check (rather than assumed) so this stays correct
-                // if the legacy author_approved-at-author_responded state is
-                // ever encountered on older data.
-                $isOverridingAuthorRevisionRequest = !$authorApproved;
+                // Same condition the controller checks server-side (see
+                // submitCopyeditingReview()): approving from 'in_review'
+                // always counts as an override — the Author hasn't seen
+                // this file — and so does approving from 'author_responded'
+                // unless the Author's own reply was already an approval.
+                $isOverridingAuthorRevisionRequest = $copyeditingSubstage === 'in_review' || !$authorApproved;
             @endphp
             <!-- ================= APPROVE MODAL ================= -->
             <div x-show="openApproveModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 flex items-center justify-center p-4">

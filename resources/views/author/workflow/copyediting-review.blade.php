@@ -109,6 +109,22 @@
                 </div>
             @endif
 
+            <!-- APPROVAL NOTES — the Coordinator's note when they approved
+                 copyediting, most relevant when it overrode a "needs
+                 revision" the Author had asked for. -->
+            @if($copyeditingApprovalNote && $copyeditingApprovalNote->remarks)
+                <div class="bg-white p-6 shadow sm:rounded-lg space-y-3 border border-gray-100">
+                    <div class="border-b pb-3">
+                        <h3 class="text-lg font-bold text-gray-900">TWG Coordinator's Approval Note</h3>
+                        <p class="text-xs text-gray-500">Left when the Coordinator approved copyediting and moved this to typesetting.</p>
+                    </div>
+                    <div class="p-4 bg-indigo-50/60 border border-indigo-100 rounded-xl text-sm text-gray-800">
+                        <p class="whitespace-pre-line">{{ $copyeditingApprovalNote->remarks }}</p>
+                        <p class="text-[11px] text-gray-400 mt-2">{{ \Carbon\Carbon::parse($copyeditingApprovalNote->created_at)->format('M d, Y - h:i A') }}</p>
+                    </div>
+                </div>
+            @endif
+
             <!-- AUTHOR DECISION (pending_author only) -->
             @if($substage === 'pending_author')
                 <div class="bg-white p-6 shadow sm:rounded-lg space-y-4 border-l-4 border-sky-500">

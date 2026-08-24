@@ -532,6 +532,20 @@ class TwgController extends Controller
             ->sortByDesc('created_at')
             ->first();
 
+        // Full history of "start_review" notes the Copyeditor has left
+        // across every round (start_review fires again each time the
+        // manuscript loops back through awaiting_copyeditor after a
+        // Return to TWG). Notes on earlier rounds would otherwise vanish
+        // from view the moment a later round's note is empty — same gap
+        // $authorFeedbackHistory and $copyeditingApprovalNote close for
+        // the Author/Coordinator side.
+        $copyeditorNoteHistory = $manuscript->feedbacks
+            ->where('role_type', 'twg')
+            ->where('stage', 'copyediting_review')
+            ->where('recommendation', 'start_review')
+            ->sortByDesc('created_at')
+            ->values();
+
         // The Author's most recent response (approve / needs revision)
         // to the copyedited file forwarded to them — shown to the
         // Coordinator once the manuscript comes back as author_responded.
@@ -550,6 +564,18 @@ class TwgController extends Controller
             ->where('stage', 'copyediting_review')
             ->sortByDesc('created_at')
             ->values();
+
+        // The Coordinator's own note when approving copyediting — kept
+        // visible here even after the manuscript moves on to Typesetting,
+        // since it's the one durable record of why an override happened
+        // (see $isOverridingAuthorRevisionRequest in
+        // submitCopyeditingReview()).
+        $copyeditingApprovalNote = $manuscript->feedbacks
+            ->where('role_type', 'twg')
+            ->where('stage', 'copyediting_review')
+            ->where('recommendation', 'approve')
+            ->sortByDesc('created_at')
+            ->first();
 
         // Typesetting sub-stage tracking — same pattern as copyediting,
         // minus the Author leg.
@@ -661,8 +687,10 @@ class TwgController extends Controller
                 'copyeditingHistory',
                 'copyeditedFile',
                 'copyeditorNote',
+                'copyeditorNoteHistory',
                 'authorFeedback',
                 'authorFeedbackHistory',
+                'copyeditingApprovalNote',
                 'typesettingSubstage',
                 'typesettingSubstageLabel',
                 'isAssignedTypesetter',
@@ -837,12 +865,19 @@ class TwgController extends Controller
         // Mirrors the required_if pattern already used for the EIC's TWG
         // Endorsement decision (see EicDashboardController::submitEndorsement):
         // the routine path stays optional, but overriding an explicit
-        // contested signal — here, the Author's "needs revision" — requires
-        // a justification on record.
+        // contested signal requires a justification on record. Two cases
+        // count as an override: approving from 'author_responded' when the
+        // Author's reply was "needs revision", and approving straight from
+        // 'in_review' — which by definition skips showing the Author the
+        // current copyedited file at all (either they asked for changes
+        // last round and this is the fixed version going out unseen, or
+        // the manuscript never went to them in the first place).
         $isOverridingAuthorRevisionRequest =
             $request->action === 'approve' &&
-            $currentSubstage === 'author_responded' &&
-            $authorFeedback?->recommendation === 'author_needs_revision';
+            (
+                $currentSubstage === 'in_review'
+                || ($currentSubstage === 'author_responded' && $authorFeedback?->recommendation === 'author_needs_revision')
+            );
 
         $request->validate([
             'action'          => 'required|in:start_review,forward_to_author,return_to_twg,approve',
@@ -870,18 +905,15 @@ class TwgController extends Controller
             'start_review'           => ['awaiting_copyeditor', 'in_review', 'copyeditor'],
             'forward_to_author'      => ['in_review,author_responded', 'pending_author', 'coordinator'],
             'return_to_twg'          => ['in_review,author_responded', 'returned_to_twg', 'coordinator'],
-            // Deliberately NOT reachable from 'in_review': the Coordinator
-            // can no longer approve a manuscript straight into Typesetting
-            // without the Author ever seeing the copyedited file. The only
-            // way into 'approved' is from 'author_responded' — i.e. after
-            // the Author has been forwarded the file and responded. Since
-            // author_responded is itself only reachable via the Author's
-            // "needs revision" (their "approve" already short-circuits to
-            // completed on its own, see AuthorWorkflowController), every
-            // Coordinator "approve" from here is by definition an override
-            // of an explicit revision request — which is why remarks are
-            // mandatory below.
-            'approve'                => ['author_responded', 'approved', 'coordinator'],
+            // Reachable from both 'author_responded' (normal path — after
+            // the Author has seen and responded to the file) and 'in_review'
+            // (Coordinator sign-off without sending back to the Author
+            // again, e.g. for a minor fix after a revision round). The
+            // 'in_review' path is always treated as an override — see
+            // $isOverridingAuthorRevisionRequest above — since it means
+            // the Author never confirmed the current file, so remarks are
+            // mandatory there too.
+            'approve'                => ['author_responded,in_review', 'approved', 'coordinator'],
         ];
 
         $action = $request->action;
