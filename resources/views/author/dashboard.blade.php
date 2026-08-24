@@ -243,7 +243,6 @@
                 </div>
             </div>
         </div>
-    </div>
 
     <!-- Success Modal for Submission -->
     @if(session('success'))
