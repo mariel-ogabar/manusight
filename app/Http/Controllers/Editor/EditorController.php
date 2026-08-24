@@ -48,6 +48,45 @@ class EditorController extends Controller
             'acceptedCount'
         ));
     }
+
+    public function manuscriptsIndex(Request $request)
+    {
+        /** @var User $user */
+        $user = Auth::user();
+
+        $query = $user->editorAssignedManuscripts()->with(['journal', 'user', 'feedbacks'])->latest();
+
+        if ($request->filled('search')) {
+            $search = $request->input('search');
+            $query->where(function($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                  ->orWhere('reference_no', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('stage')) {
+            $query->where('stage', $request->input('stage'));
+        }
+
+        $list = $query->get();
+
+        return view('editor.index', compact('list'));
+    }
+
+    public function reviewPanelEmpty()
+    {
+        /** @var User $user */
+        $user = Auth::user();
+        
+        $latestManuscript = $user->editorAssignedManuscripts()->latest()->first();
+
+        if ($latestManuscript) {
+            return redirect()->route('editor.manuscripts.stage', [$latestManuscript->id, 'editor_recommendation']);
+        }
+
+        return view('editor.workflow.empty-panel');
+    }
+
     public function show(Manuscript $manuscript, $stage = null, $round = null)
     {
         /** @var User $user */
@@ -89,12 +128,12 @@ class EditorController extends Controller
 
             if ($stage === 'editor_recommendation' && !$hasReviewers && !$hasSubmittedReviews) {
                 return redirect()->route('editor.manuscripts.stage', [$manuscript, 'reviewer_assignment', $round])
-                                 ->with('error', 'This stage is locked until reviewers are assigned or reviews are submitted.');
+                               ->with('error', 'This stage is locked until reviewers are assigned or reviews are submitted.');
             }
 
             if ($stage === 'revision' && !$isEicRequestedRevision && $manuscript->stage !== 'revision') {
                 return redirect()->route('editor.manuscripts.stage', [$manuscript, 'reviewer_assignment', $round])
-                                 ->with('error', 'Revision stage is currently locked.');
+                               ->with('error', 'Revision stage is currently locked.');
             }
         } elseif ($isPastRound && !$isAcceptedForProduction) {
             $roundHasReviewers = $manuscript->reviewers()->wherePivot('round', $round)->exists();
@@ -104,7 +143,7 @@ class EditorController extends Controller
             if ($stage === 'revision' && !$roundHasFeedback && !$roundHasReviews) {
                 $fallback = $roundHasReviewers ? 'editor_recommendation' : 'reviewer_assignment';
                 return redirect()->route('editor.manuscripts.stage', [$manuscript, $fallback, $round])
-                                 ->with('error', 'This stage was not reached in Round ' . $round);
+                               ->with('error', 'This stage was not reached in Round ' . $round);
             }
         }
 
@@ -137,7 +176,6 @@ class EditorController extends Controller
         $manuscriptKeywords = $manuscript->keywords->pluck('keyword')->toArray();
 
         return User::role('reviewer')
-
         ->with(['reviewerExpertises'])
         ->get()
         ->map(function($reviewer) use ($manuscriptKeywords) {
@@ -148,7 +186,6 @@ class EditorController extends Controller
 
             $expertiseList = $reviewer->reviewerExpertises->pluck('expertise')->toArray();
             
-            // Algorithm: I-intersect ang keywords ng manuscript at expertise ng reviewer
             $matchedKeywords = array_intersect(
                 array_map('strtolower', $manuscriptKeywords), 
                 array_map('strtolower', $expertiseList)
@@ -156,7 +193,6 @@ class EditorController extends Controller
             
             $matchScore = count($matchedKeywords);
             
-            // Business Logic: RECOMMENDED kung tugma ang keywords at mababa ang active workload
             $reviewer->is_recommended = ($matchScore > 0 && $activeWorkload < 3);
             $reviewer->match_score = $matchScore;
             $reviewer->active_workload = $activeWorkload;
@@ -198,7 +234,6 @@ class EditorController extends Controller
                 ]
             );
 
-            // Magpadala ng notification sa reviewer
             $reviewer = User::find($reviewerId);
             if ($reviewer) {
                 $reviewer->notify(new ManuscriptNotification(
@@ -214,13 +249,45 @@ class EditorController extends Controller
 
     public function showEvaluation(Manuscript $manuscript)
     {
+        /** @var User $user */
+        $user = Auth::user();
+        if ($manuscript->assigned_editor_id !== $user->id && !$user->hasRole('eic')) {
+            abort(403, 'Unauthorized access to this manuscript evaluation.');
+        }
+
         $manuscript->load([
+            'journal',
+            'category',
+            'files',
             'reviews.reviewer',
             'reviews.attachments',
-            'files'
+            'user'
         ]);
 
-        return view('editor.workflow.evaluation', compact('manuscript'));
+        $assignedManuscriptsList = $user->editorAssignedManuscripts()->latest()->get();
+
+        return view('editor.workflow.evaluation', compact('manuscript', 'assignedManuscriptsList'));
+    }
+
+    public function recommendationsIndex()
+    {
+        /** @var User $user */
+        $user = Auth::user();
+
+        $recommendations = DB::table('editorial_feedbacks')
+            ->join('manuscripts', 'editorial_feedbacks.manuscript_id', '=', 'manuscripts.id')
+            ->leftJoin('users as authors', 'manuscripts.user_id', '=', 'authors.id')
+            ->where('editorial_feedbacks.user_id', $user->id)
+            ->select(
+                'editorial_feedbacks.*',
+                'manuscripts.title as manuscript_title',
+                'manuscripts.reference_no',
+                'manuscripts.stage as current_stage'
+            )
+            ->latest('editorial_feedbacks.created_at')
+            ->paginate(10);
+
+        return view('editor.recommendations', compact('recommendations'));
     }
 
     public function storeRecommendation(Request $request, Manuscript $manuscript)
@@ -232,12 +299,11 @@ class EditorController extends Controller
 
         $stageToSave = $request->input('feedback_stage');
 
-        // I-save sa editorial_feedbacks table gamit ang tamang columns mula sa database mo
         DB::table('editorial_feedbacks')->insert([
             'manuscript_id' => $manuscript->id,
             'user_id' => Auth::id(),
             'role_type' => 'editor',
-            'stage'          => $stageToSave, 
+            'stage' => $stageToSave, 
             'recommendation' => $request->editor_recommendation,
             'remarks' => $request->editor_comments,
             'round' => $manuscript->current_round,
@@ -248,7 +314,7 @@ class EditorController extends Controller
         $redirectRoute = $stageToSave === 'revision_recommendation' ? 'revision' : 'editor_recommendation';
 
         return redirect()->route('editor.manuscripts.stage', [$manuscript, $redirectRoute])
-                         ->with('success', 'Recommendation successfully submitted to the Editor-in-Chief.');
+                     ->with('success', 'Recommendation successfully submitted to the Editor-in-Chief.');
     }
 
     public function storePostRevisionAction(Request $request, Manuscript $manuscript)
@@ -267,22 +333,14 @@ class EditorController extends Controller
                 'selected_files.required' => 'Please select at least one file to proceed with the next round.'
             ]);
 
-            // 1. Kunin ang kasalukuyang round at dagdagan ng 1
             $currentRound = $manuscript->current_round ?? 1;
             $nextRound = $currentRound + 1;
 
-            // 2. I-update ang manuscript papunta sa bagong round at ibalik sa reviewer assignment
             $manuscript->update([
                 'stage' => 'peer_review',
                 'current_round' => $nextRound
             ]);
 
-            // 3. I-unselect muna ang lahat ng lumang selected files para sa bagong round
-            // $manuscript->files()->update(['is_selected' => false]);
-
-            // 4. Kopyahin ang row sa database gamit ang replicate() para sa bagong round
-            // Ang orihinal na row ay mananatili sa lumang round (kita pa rin sa revision files ng nakaraan),
-            // at ang bagong row naman ay magsisilbing "Files for Review" para sa bagong round.
             foreach ($request->selected_files as $fileId) {
                 $originalFile = \App\Models\ManuscriptFile::find($fileId);
                 if ($originalFile) {
@@ -293,7 +351,6 @@ class EditorController extends Controller
                 }
             }
 
-            // 4. I-save ang feedback record para sa bagong round
             DB::table('editorial_feedbacks')->insert([
                 'manuscript_id' => $manuscript->id,
                 'user_id' => Auth::id(),
@@ -313,15 +370,12 @@ class EditorController extends Controller
 
     public function startNextReviewRound(Request $request, Manuscript $manuscript)
     {
-        // 1. Dagdagan ang current round ng manuscript ng 1
         $manuscript->increment('current_round');
 
-        // 2. I-update ang stage ng manuscript pabalik sa Reviewer Assignment para sa bagong round
         $manuscript->update([
             'stage' => 'peer_review'
         ]);
 
-        // 3. Mag-save ng feedback para i-record ang pagsisimula ng bagong round gamit ang bagong round column
         EditorialFeedback::create([
             'manuscript_id' => $manuscript->id,
             'user_id' => Auth::id(),
