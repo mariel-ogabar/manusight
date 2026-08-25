@@ -20,7 +20,8 @@ class EditorialFeedback extends Model
         'file_path',
         'recommendation',
         'deadline',
-        'round'
+        'round',
+        'include_annotations',
     ];
 
     public function manuscript()

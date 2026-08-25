@@ -15,7 +15,7 @@ class ManuscriptAnnotationController extends Controller
     /**
      * Show the annotation page for one specific file.
      */
-    public function show(int $manuscriptId,int $fileId): View 
+    public function show(int $manuscriptId,int $fileId, Request $request): View 
     {
         $manuscript = Manuscript::with([
             'files',
@@ -45,18 +45,18 @@ class ManuscriptAnnotationController extends Controller
             $annotations = collect(); 
         } else {
             $isReviewer = method_exists($user, 'hasRole') && $user->hasRole('reviewer');
-            $requestedReviewerId = request()->query('reviewer_id');
 
             $query = ManuscriptAnnotation::with('user')
                 ->where('manuscript_id', $manuscript->id)
                 ->where('manuscript_file_id', $mainFile->id);
 
+            // Kung Reviewer ang nag-a-access, sarili lang niyang annotations ang makikita niya
             if ($isReviewer) {
-                // Kung reviewer ang tumitingin, strictly sarili niya lang
                 $query->where('user_id', $user->id);
-            } elseif ($requestedReviewerId) {
-                // Kung EIC o Author ang tumitingin at pinindot ang button ng specific reviewer
-                $query->where('user_id', $requestedReviewerId);
+            } 
+            // Kung may tiyak na reviewer_id na ipinasa sa URL (galing sa button ng EIC/Editor/Author)
+            elseif ($request->has('reviewer_id')) {
+                $query->where('user_id', $request->reviewer_id);
             }
 
             $annotations = $query->oldest()->get();

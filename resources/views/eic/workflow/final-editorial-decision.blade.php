@@ -45,8 +45,15 @@
             ->where('round', $round)
             ->sortByDesc('created_at');
 
+        $latestEditorFeedback = $editorFeedbacks->first();
+
         // 4. Reviewer Reports Summary (Round Filtered)
         $roundReviews = $manuscript->reviews->where('round', $round);
+
+        // Target file para sa reviewer annotations link
+        $targetFile = $manuscript->files->where('round_assigned', $round)->where('file_type', 'manuscript')->first() 
+            ?? $manuscript->files->where('file_type', 'manuscript')->first() 
+            ?? $manuscript->files->first();
     @endphp
 
     <div class="py-6 px-4 sm:px-6 max-w-7xl mx-auto w-full" x-data="{ openAcceptModal: false, openRevisionModal: false, openRejectModal: false, revisionType: 'minor_revision' }">
@@ -248,12 +255,11 @@
                     <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
                         <div class="border-b pb-3">
                             <h3 class="text-lg font-bold text-gray-900">Editor's Recommendations</h3>
-                            <p class="text-xs text-gray-500">History of evaluations and recommendations from the assigned editor for all cycles.</p>
+                            <p class="text-xs text-gray-500">History of evaluations and recommendations from the assigned editor.</p>
                         </div>
 
                         <div class="space-y-4">
                             @php
-                                // Seksyon ng Editor recommendations na naka-filter sa round
                                 $editorFeedbacks = $manuscript->feedbacks
                                     ->where('role_type', 'editor')
                                     ->where('round', $round)
@@ -289,11 +295,11 @@
                         </div>
                     </div>
 
-                    <!-- 3. REVIEWER REPORTS SUMMARY -->
+                    <!-- 3. REVIEWER REPORTS -->
                     <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
                         <div class="border-b pb-3">
-                            <h3 class="text-lg font-bold text-gray-900">Reviewer Reports Summary</h3>
-                            <p class="text-xs text-gray-500">Evaluations and feedback submitted by assigned reviewers. (These are automatically forwarded to the author upon your decision).</p>
+                            <h3 class="text-lg font-bold text-gray-900">Reviewer Reports</h3>
+                            <p class="text-xs text-gray-500">Reviewers' comments and decision recommendation.</p>
                         </div>
 
                         <div class="space-y-3">
@@ -303,9 +309,9 @@
                                         <span>{{ $review->reviewer->name ?? (($review->reviewer->first_name ?? '') . ' ' . ($review->reviewer->last_name ?? '')) }}</span>
 
                                         <!-- BUTTON PARA SA PARTIKULAR NA REVIEWER ANNOTATIONS -->
-                                        @if(isset($manuscript->files->first()->id))
-                                            <a href="{{ route('manuscripts.annotate', [$manuscript->id, $manuscript->files->first()->id]) }}?reviewer_id={{ $review->reviewer_id }}" class="inline-flex items-center space-x-1 text-xs font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg transition">
-                                                <span>🔍 View Reviewer's Annotations</span>
+                                        @if($targetFile)
+                                            <a href="{{ route('manuscripts.annotate', [$manuscript->id, $targetFile->id]) }}?reviewer_id={{ $review->reviewer_id }}" class="inline-flex items-center space-x-1 text-[11px] font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 rounded-lg transition shadow-2xs">
+                                                <span>🔍 View Annotations</span>
                                             </a>
                                         @endif
                                         <span class="px-2.5 py-1 text-xs rounded-md bg-indigo-100 text-indigo-700 uppercase">
@@ -318,7 +324,7 @@
                                         <div class="bg-amber-50 p-3 rounded-lg border border-amber-100">
                                             <p class="font-bold text-amber-900 mb-1 flex items-center">
                                                 <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                                                Comments to Editor (Confidential)
+                                                Comments to Editor
                                             </p>
                                             <p class="text-gray-800">{{ $review->comments_to_editor ?: 'No confidential comments provided.' }}</p>
                                         </div>
@@ -400,12 +406,12 @@
             </div>
         </div>
 
-        <!-- ================= ACCEPT MODAL (PROCEED TO PRODUCTION) ================= -->
-        <div x-show="openAcceptModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 flex items-center justify-center p-4">
-            <div @click.away="openAcceptModal = false" class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-4">
-                <div class="flex justify-between items-center border-b pb-3">
+        <!-- ================= ACCEPT MODAL (FIXED TOP SPACING) ================= -->
+        <div x-show="openAcceptModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 flex items-start justify-center pt-20 pb-10 px-4">
+            <div @click.away="openAcceptModal = false" class="bg-white rounded-2xl max-w-4xl w-full p-6 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto relative">
+                <div class="flex justify-between items-center border-b pb-3 sticky top-0 bg-white z-10 pt-1">
                     <h3 class="text-lg font-bold text-gray-900">Accept & Proceed to Production</h3>
-                    <button @click="openAcceptModal = false" class="text-gray-400 hover:text-gray-600">✕</button>
+                    <button @click="openAcceptModal = false" class="text-gray-400 hover:text-gray-600 font-bold text-lg">✕</button>
                 </div>
 
                 <form action="{{ route('eic.manuscripts.final-decision', $manuscript) }}" method="POST" class="space-y-5">
@@ -413,18 +419,21 @@
                     <input type="hidden" name="decision" value="accept">
 
                     <div>
-                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Decision Letter / Notes to Author *</label>
-                        <textarea name="remarks" rows="4" required class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-emerald-500 focus:border-emerald-500" placeholder="Congratulate the author and provide final notes..."></textarea>
+                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Decision Letter *</label>
+                        <textarea name="remarks" rows="12" required class="w-full border-gray-300 rounded-xl shadow-sm text-sm font-mono leading-relaxed focus:ring-emerald-500 focus:border-emerald-500" ></textarea>
                     </div>
 
-                    <!-- 🟢 BAGO: Mas malinaw na pagpili ng files -->
+                    <div class="flex items-center space-x-2 bg-gray-50 p-3 rounded-xl border">
+                        <input type="checkbox" name="include_annotations" value="1" id="acceptAnnot" class="rounded border-gray-300 text-indigo-600 w-4 h-4 shadow-sm" checked>
+                        <label for="acceptAnnot" class="text-xs font-semibold text-gray-700 cursor-pointer">
+                            Include reviewer annotations.
+                        </label>
+                    </div>
+
                     <div>
-                        <label class="block text-sm font-bold text-gray-900 mb-2">Select Latest Files for Production *</label>
-                        <p class="text-xs text-gray-500 mb-3">Please choose the final, revised files (e.g., v2, v3) that will be forwarded to the publication team.</p>
-                        
+                        <label class="block text-sm font-bold text-gray-900 mb-2">Select Files for Production *</label>
                         <div class="space-y-2 border border-gray-200 p-3 rounded-xl bg-gray-50 max-h-60 overflow-y-auto">
                             @php
-                                // Gruposin at i-sort ang files para madaling makita yung pinakabago
                                 $groupedFiles = $manuscript->files->sortByDesc('version')->groupBy('file_type');
                             @endphp
 
@@ -447,21 +456,21 @@
                         </div>
                     </div>
 
-                    <div class="flex justify-end space-x-2 pt-2 border-t">
+                    <div class="flex justify-end space-x-2 pt-2 border-t sticky bottom-0 bg-white pb-1">
                         <button type="button" @click="openAcceptModal = false" class="px-4 py-2 bg-gray-200 rounded-xl text-xs font-bold hover:bg-gray-300">Cancel</button>
-                        <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md">Confirm & Proceed</button>
+                        <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md">Send Decision Letter</button>
                     </div>
                 </form>
             </div>
         </div>
 
-        <!-- ================= REVISION MODAL ================= -->
-        <div x-show="openRevisionModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 flex items-center justify-center p-4">
-            <div @click.away="openRevisionModal = false" x-data="eicRevisionUpload()" class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-6 relative">
+        <!-- ================= REVISION MODAL (FIXED TOP SPACING) ================= -->
+        <div x-show="openRevisionModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 flex items-start justify-center pt-20 pb-10 px-4">
+            <div @click.away="openRevisionModal = false" x-data="eicRevisionUpload()" class="bg-white rounded-2xl max-w-4xl w-full p-6 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto relative">
                 
-                <div class="flex justify-between items-center border-b pb-4">
+                <div class="flex justify-between items-center border-b pb-3 sticky top-0 bg-white z-10 pt-1">
                     <h3 class="text-xl font-bold text-gray-900" x-text="revisionType === 'minor_revision' ? 'Request Minor Revision' : 'Request Major Revision'"></h3>
-                    <button @click="openRevisionModal = false" class="text-gray-400 hover:text-gray-600">✕</button>
+                    <button @click="openRevisionModal = false" class="text-gray-400 hover:text-gray-600 font-bold text-lg">✕</button>
                 </div>
 
                 <form id="revision-form" action="{{ route('eic.manuscripts.final-decision', $manuscript) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
@@ -469,8 +478,16 @@
                     <input type="hidden" name="decision" x-model="revisionType">
 
                     <div>
-                        <label class="block text-sm font-bold text-gray-900 mb-1">Notes to Author*</label>
-                        <textarea name="remarks" rows="4" required class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500" placeholder="Provide revision instructions for the author...">{{ $latestRevisionFeedback->remarks ?? '' }}</textarea>
+                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Decision Letter *</label>
+                        <textarea name="remarks" rows="12" required class="w-full border-gray-300 rounded-xl shadow-sm text-sm font-mono leading-relaxed focus:ring-indigo-500 focus:border-indigo-500"></textarea>
+                    </div>
+
+                    <!-- Checkbox para isama ang annotations -->
+                    <div class="flex items-center space-x-2 bg-gray-50 p-3 rounded-xl border">
+                        <input type="checkbox" name="include_annotations" value="1" id="revAnnot" class="rounded border-gray-300 text-indigo-600 w-4 h-4 shadow-sm" checked>
+                        <label for="revAnnot" class="text-xs font-semibold text-gray-700 cursor-pointer">
+                            Include reviewer annotations.
+                        </label>
                     </div>
 
                     <!-- File Selection Row -->
@@ -483,7 +500,6 @@
                                     Add
                                 </button>
                             </div>
-                            <p class="text-[10px] text-gray-500 mt-1.5">Upload annotated manuscripts or combined feedback documents.</p>
                         </div>
                     </div>
 
@@ -530,25 +546,24 @@
                     <!-- Hidden inputs for form submission -->
                     <div style="display:none;" x-ref="realInputs"></div>
 
-                    <div class="flex justify-end space-x-3 pt-4 border-t">
+                    <div class="flex justify-end space-x-3 pt-4 border-t sticky bottom-0 bg-white pb-1">
                         <button type="button" @click="openRevisionModal = false" class="px-5 py-2.5 bg-white border border-gray-300 rounded-xl text-gray-700 text-sm font-bold hover:bg-gray-50">
                             CANCEL
                         </button>
                         <button type="submit" class="px-6 py-2.5 bg-indigo-500 hover:bg-indigo-600 text-white rounded-xl text-sm font-bold shadow-md">
-                            Send Revision Request
+                            Send Decision Letter
                         </button>
                     </div>
                 </form>
-
             </div>
         </div>
 
         <!-- ================= REJECT MODAL ================= -->
-        <div x-show="openRejectModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 flex items-center justify-center p-4">
-            <div @click.away="openRejectModal = false" class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
-                <div class="flex justify-between items-center border-b pb-3">
+        <div x-show="openRejectModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 flex items-start justify-center pt-20 pb-10 px-4">
+            <div @click.away="openRejectModal = false" class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto relative">
+                <div class="flex justify-between items-center border-b pb-3 sticky top-0 bg-white z-10 pt-1">
                     <h3 class="text-lg font-bold text-red-600">Reject Manuscript</h3>
-                    <button @click="openRejectModal = false" class="text-gray-400 hover:text-gray-600">✕</button>
+                    <button @click="openRejectModal = false" class="text-gray-400 hover:text-gray-600 font-bold text-lg">✕</button>
                 </div>
 
                 <form action="{{ route('eic.manuscripts.final-decision', $manuscript) }}" method="POST" class="space-y-4">
@@ -557,10 +572,10 @@
 
                     <div>
                         <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Reason for Rejection *</label>
-                        <textarea name="remarks" rows="4" required placeholder="State reason..." class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-red-500 focus:border-red-500"></textarea>
+                        <textarea name="remarks" rows="6" required placeholder="State reason..." class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-red-500 focus:border-red-500"></textarea>
                     </div>
 
-                    <div class="flex justify-end space-x-2 pt-2 border-t">
+                    <div class="flex justify-end space-x-2 pt-2 border-t sticky bottom-0 bg-white pb-1">
                         <button type="button" @click="openRejectModal = false" class="px-4 py-2 bg-gray-200 rounded-xl text-xs font-bold">Cancel</button>
                         <button type="submit" class="px-5 py-2 bg-red-600 text-white rounded-xl text-xs font-bold shadow-md">Confirm Rejection</button>
                     </div>

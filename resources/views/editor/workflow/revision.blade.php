@@ -217,7 +217,7 @@
                     <div class="bg-white p-6 shadow sm:rounded-lg space-y-4 sticky top-6">
                         <div class="border-b pb-3">
                             <h3 class="text-lg font-bold text-gray-900">Decision Recommendation</h3>
-                            <p class="text-xs text-gray-500">Submit your recommendation to the EIC based on these revisions.</p>
+                            <p class="text-xs text-gray-500">Submit your recommendation to the EIC based on these revisions. Draft Decision Letter.</p>
                         </div>
 
                         @if($isAcceptedForProduction)

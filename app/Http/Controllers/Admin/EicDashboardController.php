@@ -201,8 +201,7 @@ class EicDashboardController extends Controller
             'selected_file_ids' => 'required_if:decision,accept|array',
             'deadline' => 'nullable|date',
             'revision_files.*' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
-            'include_reviews' => 'nullable|array',
-            'include_reviews.*' => 'exists:reviews,id',
+            'include_annotations' => 'nullable|boolean',
         ]);
 
         $filePaths = [];
@@ -233,6 +232,7 @@ class EicDashboardController extends Controller
             'remarks' => $remarks,
             'deadline' => $request->deadline,
             'round' => $manuscript->current_round,
+            'include_annotations' => $request->has('include_annotations'),
             'file_path' => !empty($request->selected_file_ids) ? json_encode($request->selected_file_ids) : (!empty($filePaths) ? json_encode($filePaths) : null),
             'created_at' => now(),
             'updated_at' => now(),

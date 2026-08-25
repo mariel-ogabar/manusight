@@ -15,7 +15,7 @@
             $backUrl = route('eic.manuscripts.stage', [$manuscript->id, $manuscript->stage]);
         }
         
-        $fileAnnotations = $mainFile ? $manuscript->annotations->where('manuscript_file_id', $mainFile->id) : collect();
+        $fileAnnotations = $annotations ?? collect();
     @endphp
 
     <div class="py-4 px-4 sm:px-6 max-w-[98%] mx-auto w-full" id="pdfViewerRoot" data-annotations='@json($fileAnnotations)' data-file-id="{{ $mainFile->id ?? '' }}" data-pdf-url="{{ $previewPdfUrl }}">

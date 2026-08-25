@@ -8,7 +8,7 @@
     <div class="py-6 px-4 sm:px-6 max-w-7xl mx-auto w-full" x-data="{ openUploadModal: false }">
     
     <a href="{{ route('dashboard') }}" class="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#11244E] transition-colors mb-4">
-        <svg xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)" class="w-3.5 h-3.5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
         </svg>
         Back to Dashboard
@@ -64,6 +64,11 @@
 
             // I-filter ang Reviewer Reports batay sa round
             $roundReviews = $manuscript->reviews->where('round', $round);
+
+            // Target file para sa annotations link
+            $targetFile = $manuscript->files->where('round_assigned', $round)->where('file_type', 'manuscript')->first() 
+                ?? $manuscript->files->where('file_type', 'manuscript')->first() 
+                ?? $manuscript->files->first();
         @endphp
 
         <!-- Status / Notice Banner -->
@@ -130,7 +135,7 @@
                 </div>
             </div>
 
-            <!-- 2. REVISION FILES SECTION (Lilitaw na anuman ang stage) -->
+            <!-- 2. REVISION FILES SECTION -->
             <div class="bg-white p-6 shadow sm:rounded-lg space-y-4 border border-gray-100">
                 <div class="border-b pb-3 flex justify-between items-center">
                     <div>
@@ -138,7 +143,6 @@
                         <p class="text-xs text-gray-500">List of all revised files submitted for this manuscript</p>
                     </div>
                     
-                    <!-- Lilitaw lamang ang upload button kung HINDI PA accepted -->
                     @if(!$isAccepted && $manuscript->stage !== 'production')
                         <button @click="openUploadModal = true" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md transition flex items-center space-x-1.5">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
@@ -181,7 +185,7 @@
                 </div>
             </div>
 
-            <!-- 3. EIC'S DECISION HISTORY -->
+            <!-- 3. EIC'S DECISION / FEEDBACK -->
             @php
                 $eicDecisions = $manuscript->feedbacks
                     ->where('role_type', 'eic')
@@ -193,32 +197,24 @@
             @if($eicDecisions->count() > 0)
                 <div class="bg-white p-6 shadow sm:rounded-lg space-y-4 border border-gray-100">
                     <div class="border-b pb-3">
-                        <h3 class="text-lg font-bold text-gray-900">EIC's Decision History</h3>
-                        <p class="text-xs text-gray-500">History of final editorial decisions and revision requests made for this manuscript.</p>
+                        <h3 class="text-lg font-bold text-gray-900">Editorial Decision</h3>
+                        <p class="text-xs text-gray-500">Official decision letter from Editorial Board.</p>
                     </div>
 
                     <div class="space-y-4">
-                        @forelse($eicDecisions as $eicFeedback)
+                        @foreach($eicDecisions as $eicFeedback)
                             @php
                                 $decType = str_replace('_', ' ', $eicFeedback->recommendation);
                             @endphp
-                            <div class="p-4 border rounded-xl bg-purple-50/30 border-purple-100 space-y-3">
+                            <div class="p-5 border rounded-xl bg-purple-50/30 border-purple-100 space-y-4">
                                 <div class="flex justify-between items-center border-b border-purple-100 pb-2">
                                     <span class="px-3 py-1 text-[11px] font-extrabold uppercase rounded-md bg-purple-100 text-purple-800">
                                         {{ $decType }}
                                     </span>
-                                    <span class="text-xs font-semibold text-gray-500 flex items-center">
-                                        <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                    <span class="text-xs font-semibold text-gray-500">
                                         {{ \Carbon\Carbon::parse($eicFeedback->created_at)->format('M d, Y - h:i A') }}
                                     </span>
                                 </div>
-
-                                @if(!empty(trim($eicFeedback->remarks)))
-                                    <div>
-                                        <span class="text-xs font-bold text-gray-500 uppercase">Notes / Decision Letter:</span>
-                                        <p class="text-sm text-gray-800 mt-1 bg-white p-3 rounded-lg border border-gray-200 whitespace-pre-line">{{ $eicFeedback->remarks }}</p>
-                                    </div>
-                                @endif
 
                                 @if($eicFeedback->deadline)
                                     <div>
@@ -227,16 +223,18 @@
                                     </div>
                                 @endif
 
+                                <div>
+                                    <span class="text-xs font-bold text-gray-500 uppercase">Decision Letter:</span>
+                                    <p class="text-sm text-gray-800 mt-1 bg-white p-4 rounded-xl border border-gray-200 whitespace-pre-line leading-relaxed">{{ $eicFeedback->remarks }}</p>
+                                </div>
+
                                 @if($eicFeedback->file_path)
                                     @php
                                         $decodedData = json_decode($eicFeedback->file_path, true);
                                         $fileItems = is_array($decodedData) ? $decodedData : [$eicFeedback->file_path];
-                                        
-                                        // Suriin kung ang laman ay mga ID (numeric) para sa production files
                                         $isIdList = !empty($fileItems) && ctype_digit((string)$fileItems[0]);
                                     @endphp
 
-                                    {{-- Kung hindi ito ID list (ibig sabihin ay tunay na file path mula sa revision), saka lamang ilalabas --}}
                                     @if(!$isIdList)
                                         <div class="pt-2 border-t border-purple-100">
                                             <span class="text-xs font-bold text-gray-500 uppercase block mb-1">Attached Files:</span>
@@ -250,65 +248,34 @@
                                         </div>
                                     @endif
                                 @endif
-                            </div>
-                        @endforeach
-                    </div>
-                </div>
-            @else
-                <div class="bg-white p-6 shadow sm:rounded-lg space-y-3 border border-gray-100">
-                    <div class="border-b pb-3">
-                        <h3 class="text-lg font-bold text-gray-900">EIC's Decision History</h3>
-                        <p class="text-xs text-gray-500">History of final editorial decisions</p>
-                    </div>
-                    <div class="p-6 text-center text-sm text-gray-500 bg-gray-50 rounded-xl border border-dashed border-gray-200">
-                        ⏳ No final decisions or revision requests issued by EIC yet.
-                    </div>
-                </div>
-            @endif
 
-            <!-- 3. REVIEWER REPORTS -->
-            @if($manuscript->reviews && $manuscript->reviews->count() > 0)
-                <div class="bg-white p-6 shadow sm:rounded-lg space-y-4 border border-gray-100">
-                    <div class="border-b pb-3">
-                        <h3 class="text-lg font-bold text-gray-900">Reviewer Reports</h3>
-                        <p class="text-xs text-gray-500">Evaluations and feedback submitted by reviewers</p>
-                    </div>
-                    
-                    <div class="space-y-3">
-                        @forelse($roundReviews as $index => $review)
-                            @php
-                                $reviewType = $review->pivot->review_type ?? 'Single Blind Review'; 
-                                $reviewerName = in_array($reviewType, ['Single Blind Review', 'Double Blind Review']) ? 'Reviewer ' . ($index + 1) : ($review->reviewer->name ?? 'Reviewer');
-                                
-                                $targetFile = $manuscript->files->where('round_assigned', $round)->first() ?? $manuscript->files->first();
-                            @endphp
-                            
-                            <div class="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
-                                <div class="bg-gray-50/80 px-4 py-3 border-b border-gray-200 flex justify-between items-center">
-                                    <div class="flex items-center space-x-3">
-                                        <span class="font-bold text-gray-900">{{ $reviewerName }}</span>
-                                        
-                                        <!-- BUTTON PARA SA PARTIKULAR NA REVIEWER ANNOTATIONS -->
-                                        @if($targetFile && $manuscript->feedbacks->where('role_type', 'eic')->where('round', $round)->isNotEmpty())
-                                            <a href="{{ route('manuscripts.annotate', [$manuscript->id, $targetFile->id]) }}?reviewer_id={{ $review->reviewer_id }}" class="inline-flex items-center space-x-1 text-[11px] font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 rounded-lg transition">
-                                                <span>🔍 View Reviewer's Annotations</span>
-                                            </a>
-                                        @endif
+                                <!-- 🟢 REVIEWERS' ANNOTATIONS SECTION (Lilitaw lamang kung pinayagan ni EIC) -->
+                                @if(isset($targetFile) && data_get($eicFeedback, 'include_annotations', false))
+                                    <div class="pt-3 border-t border-purple-100 space-y-2.5">
+                                        <h4 class="text-xs font-bold text-gray-700 uppercase tracking-wide">Reviewers' Annotations</h4>
+                                        <div class="space-y-2">
+                                            @forelse($roundReviews as $index => $review)
+                                                @php
+                                                    $reviewType = $review->pivot->review_type ?? 'Single Blind Review'; 
+                                                    $reviewerName = in_array($reviewType, ['Single Blind Review', 'Double Blind Review']) ? 'Reviewer ' . ($index + 1) : ($review->reviewer->name ?? 'Reviewer');
+                                                @endphp
+                                                <div class="flex items-center justify-between bg-white p-3 rounded-xl border border-purple-100 shadow-2xs">
+                                                    <span class="text-xs font-bold text-gray-800">{{ $reviewerName }}</span>
+                                                    <a href="{{ route('manuscripts.annotate', [$manuscript->id, $targetFile->id]) }}?reviewer_id={{ $review->reviewer_id }}" class="inline-flex items-center space-x-1 text-xs font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg transition">
+                                                        <span>🔍 View Annotation</span>
+                                                    </a>
+                                                </div>
+                                            @empty
+                                                <p class="text-xs text-gray-500 italic">No annotations available.</p>
+                                            @endforelse
+                                        </div>
                                     </div>
-
-                                    <span class="text-[10px] bg-white px-2 py-0.5 rounded border font-semibold text-gray-500 uppercase tracking-wide">{{ $reviewType }}</span>
-                                </div>
-                                <div class="p-4 space-y-2">
-                                    <h5 class="text-[#1E293B] font-bold text-sm">Comments to Author</h5>
-                                    <p class="text-sm text-gray-700 whitespace-pre-line leading-relaxed">{{ $review->comments_to_author_and_editor ?: 'No comments provided for the author.' }}</p>
-                                </div>
+                                @endif
                             </div>
                         @endforeach
                     </div>
                 </div>
             @endif
-        </div>
-    </div>
 
     <!-- ================= MODAL PARA SA PAG-UPLOAD NG REVISION ================= -->
     <div x-show="openUploadModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 flex items-center justify-center p-4">
