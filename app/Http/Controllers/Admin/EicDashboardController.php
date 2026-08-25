@@ -10,9 +10,11 @@ use Illuminate\Support\Facades\DB;
 use App\Models\EditorialFeedback;
 use Illuminate\Support\Facades\Auth;
 use App\Notifications\ManuscriptNotification;
+use App\Traits\ConvertsDocumentsToPdf;
 
 class EicDashboardController extends Controller
 {
+    use ConvertsDocumentsToPdf;
     public function index()
     {
         $manuscripts = Manuscript::with(['user', 'journal'])->latest()->get();
@@ -104,10 +106,31 @@ class EicDashboardController extends Controller
             default => 'initial_assessment',
         };
 
+        $filePath = null;
+        $pdfPreviewPath = null;
+
         // 1. I-save ang feedback gamit ang ating bagong editorial_feedbacks table
         $filePath = null;
+        $pdfPreviewPath = null;
+
         if ($request->hasFile('eic_feedback_file')) {
-            $filePath = $request->file('eic_feedback_file')->store("manuscripts/{$manuscript->id}/feedback", 'public');
+            $uploadedFile = $request->file('eic_feedback_file');
+            
+            $originalName = $uploadedFile->getClientOriginalName();
+            
+            $filePath = $uploadedFile->storeAs(
+                "manuscripts/{$manuscript->id}/feedback", 
+                time() . '_' . $originalName, 
+                'public'
+            );
+            
+            $extension = strtolower($uploadedFile->getClientOriginalExtension());
+
+            if ($extension === 'pdf') {
+                $pdfPreviewPath = $filePath;
+            } else {
+                $pdfPreviewPath = $this->convertToPdf($filePath, 'manuscripts/previews');
+            }
         }
 
         EditorialFeedback::create([
@@ -117,6 +140,7 @@ class EicDashboardController extends Controller
             'stage'    => 'initial_assessment',
             'remarks' => $request->remarks,
             'file_path' => $filePath,
+            'pdf_preview_path' => $pdfPreviewPath,
             'recommendation' => $request->decision,
             'deadline' => $request->deadline,
         ]);
@@ -205,10 +229,28 @@ class EicDashboardController extends Controller
         ]);
 
         $filePaths = [];
+        $pdfPreviewPaths = [];
+
         if ($request->hasFile('revision_files')) {
             foreach ($request->file('revision_files') as $file) {
-                $path = $file->store("manuscripts/{$manuscript->id}/revisions", 'public');
+                $originalName = $file->getClientOriginalName();
+                
+                // 🟢 I-store gamit ang orihinal na filename para hindi maging hash string
+                $path = $file->storeAs(
+                    "manuscripts/{$manuscript->id}/feedback", 
+                    time() . '_' . $originalName, 
+                    'public'
+                );
+                
                 $filePaths[] = $path;
+
+                // 🟢 I-convert sa PDF kung sakaling docx/doc para gumana ang preview
+                $extension = strtolower($file->getClientOriginalExtension());
+                if ($extension === 'pdf') {
+                    $pdfPreviewPaths[] = $path;
+                } else {
+                    $pdfPreviewPaths[] = $this->convertToPdf($path, 'manuscripts/previews');
+                }
             }
         }
 
@@ -234,6 +276,7 @@ class EicDashboardController extends Controller
             'round' => $manuscript->current_round,
             'include_annotations' => $request->has('include_annotations'),
             'file_path' => !empty($request->selected_file_ids) ? json_encode($request->selected_file_ids) : (!empty($filePaths) ? json_encode($filePaths) : null),
+            'pdf_preview_path' => !empty($pdfPreviewPaths) ? json_encode($pdfPreviewPaths) : null,
             'created_at' => now(),
             'updated_at' => now(),
         ]);

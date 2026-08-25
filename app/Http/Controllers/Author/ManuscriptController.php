@@ -17,6 +17,7 @@ use App\Traits\ConvertsDocumentsToPdf;
 class ManuscriptController extends Controller
 {
     use ConvertsDocumentsToPdf;
+
     public function store(Request $request)
     {
         // 1. Validate all step inputs with strict MIME types support
@@ -44,7 +45,7 @@ class ManuscriptController extends Controller
             $journal = Journal::findOrFail($request->journal_id);
 
             // Uses the EIC configuration: prefix + year + padded start number + count
-           $latestManuscript = Manuscript::where('journal_id', $journal->id)->latest('id')->first();
+            $latestManuscript = Manuscript::where('journal_id', $journal->id)->latest('id')->first();
             
             if ($latestManuscript && preg_match('/-(\d+)$/', $latestManuscript->reference_no, $matches)) {
                 $nextNumber = intval($matches[1]) + 1;
@@ -90,11 +91,18 @@ class ManuscriptController extends Controller
                 }
             }
 
-            // Helper function to handle upload, storage, and LibreOffice DOCX-to-PDF conversion
+            // Helper function para i-handle ang upload at PDF conversion
             $processFile = function($uploadedFile, $folder) {
                 $originalName = $uploadedFile->getClientOriginalName();
                 $originalPath = $uploadedFile->store($folder, 'public');
-                $pdfPreviewPath = $this->convertToPdf($originalPath, 'manuscripts/previews');
+                $extension = strtolower($uploadedFile->getClientOriginalExtension());
+                
+                $pdfPreviewPath = null;
+                if ($extension === 'pdf') {
+                    $pdfPreviewPath = $originalPath;
+                } else {
+                    $pdfPreviewPath = $this->convertToPdf($originalPath, 'manuscripts/previews');
+                }
 
                 return [
                     'file_path' => $originalPath,
@@ -103,8 +111,7 @@ class ManuscriptController extends Controller
                 ];
             };
 
-
-            // Save Main Manuscript File
+            // Save Main Manuscript File (Isang beses na lang dito)
             if ($request->hasFile('manuscript_file')) {
                 $fileData = $processFile($request->file('manuscript_file'), 'manuscripts');
                 $manuscript->files()->create([
@@ -253,18 +260,13 @@ class ManuscriptController extends Controller
         }
 
         $currentStage = $manuscript->stage;
-        
-        // Kung galing sa initial_assessment, mananatili sa initial_assessment.
-        // Kung galing sa revision (post-peer review), mananatili sa revision.
         $targetStage = ($currentStage === 'initial_assessment') ? 'initial_assessment' : 'revision';
 
         $manuscript->update([
             'stage' => $targetStage 
         ]);
 
-        // 🟢 FIX: Tukuyin kung saan ire-redirect si Author pagkatapos mag-upload
         $redirectRoute = ($targetStage === 'initial_assessment') ? 'initial_assessment' : 'peer_review';
-
 
         if ($request->filled('author_message')) {
             \App\Models\EditorialFeedback::create([

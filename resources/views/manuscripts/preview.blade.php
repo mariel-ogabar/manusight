@@ -3,7 +3,11 @@
         $previewPath = $mainFile ? ($mainFile->pdf_preview_path ?? $mainFile->file_path) : '';
         $fileNameForUrl = $mainFile ? ($mainFile->original_name ?? basename($mainFile->file_path)) : 'document.pdf';
 
-        if (isset($isReviewerAttachment) && $isReviewerAttachment) {
+        $isFeedback = request()->query('type') === 'feedback';
+
+        if ($isFeedback) {
+            $previewPdfUrl = $previewPath ? Storage::url($previewPath) : '';
+        } elseif (isset($isReviewerAttachment) && $isReviewerAttachment) {
             $previewPdfUrl = $mainFile ? route('reviewer.attachment.stream', ['attachment' => $mainFile->id, 'filename' => $fileNameForUrl]) : '';
         } else {
             $previewPdfUrl = $mainFile ? route('files.stream', ['file' => $mainFile->id, 'filename' => $fileNameForUrl]) : '';
@@ -47,9 +51,9 @@
                 </span>
             </div>
             
-            <!-- ACTIONS: Ipakita ang Annotate button kung hindi author (o kung Editor/EIC) -->
+            <!-- ACTIONS: Ipakita ang Annotate button kung hindi author -->
             <div class="flex items-center gap-2">
-                @if(!$user->hasRole('author') && !$isReviewerInvited && (!isset($isReviewerAttachment) || !$isReviewerAttachment))
+                @if($user->hasRole('reviewer') && !$isReviewerInvited && (!isset($isReviewerAttachment) || !$isReviewerAttachment) && !$isFeedback)
                     <a href="{{ route('manuscripts.annotate', [$manuscript->id, $mainFile->id]) }}" class="px-4 py-1.5 bg-[#11244E] hover:bg-indigo-900 text-white rounded-lg text-xs font-bold transition shadow-sm flex items-center gap-1.5">
                         ✏️ Open Annotate Mode
                     </a>
@@ -57,7 +61,7 @@
             </div>
         </div>
 
-        <!-- PDF VIEWER CONTAINER (Clean, walang annotations) -->
+        <!-- PDF VIEWER CONTAINER -->
         <div class="bg-white rounded-b-2xl shadow-xl overflow-hidden p-6 min-h-[80vh] border border-gray-200 flex justify-center">
             <iframe src="{{ $previewPdfUrl }}" class="w-full h-[75vh] rounded-lg border border-gray-200"></iframe>
         </div>

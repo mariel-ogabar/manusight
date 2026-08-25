@@ -18,6 +18,7 @@ class EditorialFeedback extends Model
         'stage',
         'remarks',
         'file_path',
+        'pdf_preview_path',
         'recommendation',
         'deadline',
         'round',
