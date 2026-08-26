@@ -22,7 +22,11 @@ class Journal extends Model
         'eic_id',
         'twg_coordinator_id',
     ];
- 
+
+    public function manuscripts()
+    {
+        return $this->hasMany(\App\Models\Manuscript::class);
+    }
     public function eic()
     {
         return $this->belongsTo(User::class, 'eic_id');

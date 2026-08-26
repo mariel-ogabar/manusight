@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\JournalController;
 use App\Http\Controllers\Admin\PublicationDirectorDashboardController;
 use App\Http\Controllers\Admin\StaffInvitationController;
 use App\Http\Controllers\Admin\EicDashboardController;
+use App\Http\Controllers\Eic\JournalController as EicJournalController;
 use App\Http\Controllers\Twg\TwgController;
 use App\Http\Controllers\Twg\IssueController; 
 
@@ -94,7 +95,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         // User Management
         Route::get('/staff', [StaffInvitationController::class, 'index'])->name('staff.index');
-        Route::get('/staff/create', [StaffInvitationController::class, 'create'])->name('staff.create');
         Route::post('/invite-staff', [StaffInvitationController::class, 'store'])->name('invite');
         Route::put('/staff/{user}', [StaffInvitationController::class, 'update'])->name('staff.update');
         Route::put('/staff/{user}/activate', [StaffInvitationController::class, 'activate'])->name('staff.activate');
@@ -109,6 +109,22 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/dashboard', [EicDashboardController::class, 'index'])->name('dashboard');
         // EIC REPORTS
         Route::get('/reports', function () {return view('eic.reports');})->name('reports');
+
+        // EIC JOURNAL SETTINGS
+        Route::get('/journals', [EicJournalController::class, 'index'])
+            ->name('journals.index');
+
+        Route::get('/journals/{journal}', [EicJournalController::class, 'show'])
+            ->name('journals.show');
+
+        Route::get('/journals/{journal}/edit', [EicJournalController::class, 'edit'])
+            ->name('journals.edit');
+
+        Route::put('/journals/{journal}', [EicJournalController::class, 'update'])
+            ->name('journals.update');
+
+        Route::get('/journals/{journal}/staff', [EicJournalController::class, 'staff'])
+            ->name('journals.staff');
 
         // EDITORIAL WORKFLOW
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}/{round?}', [EicDashboardController::class, 'show'])->name('manuscripts.stage');
