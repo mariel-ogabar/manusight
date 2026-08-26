@@ -435,6 +435,38 @@
                                             <p class="text-gray-800">{{ $review->comments_to_author_and_editor ?: 'No comments provided for the author.' }}</p>
                                         </div>
                                     </div>
+
+                                    <!-- Reviewer Attachments Section -->
+                                    @if(method_exists($review, 'attachments') && $review->attachments->count() > 0)
+                                        <div class="mt-3 pt-3 border-t border-gray-200 space-y-2">
+                                            <span class="text-[10px] font-bold text-gray-500 uppercase block">Reviewer Attachments:</span>
+                                            <div class="space-y-2">
+                                                @foreach($review->attachments as $att)
+                                                    <div class="p-2.5 border border-gray-200 rounded-lg flex items-center justify-between bg-white shadow-2xs">
+                                                        <div class="flex items-center space-x-2">
+                                                            <div class="text-indigo-600 bg-indigo-50 p-1.5 rounded-md">
+                                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                                                            </div>
+                                                            <span class="font-semibold text-gray-900 text-xs">{{ $att->original_name ?: basename($att->file_path) }}</span>
+                                                        </div>
+
+                                                        <!-- Preview at Download Icons -->
+                                                        <div class="flex items-center space-x-2.5">
+                                                            <a href="{{ route('manuscripts.preview', [$manuscript->id, $att->id]) }}?type=reviewer_attachment" class="text-gray-400 hover:text-indigo-600 transition" title="Preview File">
+                                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                                                </svg>
+                                                            </a>
+                                                            <a href="{{ Storage::url($att->file_path) }}" class="text-gray-400 hover:text-gray-600 transition" title="Download File">
+                                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                                            </a>
+                                                        </div>
+                                                    </div>
+                                                @endforeach
+                                            </div>
+                                        </div>
+                                    @endif
                                 </div>
                             @empty
                                 <div class="p-6 text-center text-sm text-gray-500 bg-gray-50 rounded-lg border border-dashed border-gray-300">

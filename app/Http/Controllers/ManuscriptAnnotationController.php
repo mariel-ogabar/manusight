@@ -76,6 +76,7 @@ class ManuscriptAnnotationController extends Controller
     public function preview(int $manuscriptId, int $fileId, Request $request): View
     {
         $manuscript = Manuscript::with(['files', 'user'])->findOrFail($manuscriptId);
+        $type = $request->query('type');
         
         if ($request->query('type') === 'feedback') {
             $feedback = \App\Models\EditorialFeedback::where('manuscript_id', $manuscript->id)->findOrFail($fileId);
@@ -98,8 +99,18 @@ class ManuscriptAnnotationController extends Controller
                 'pdf_preview_path' => $selectedPreview,
                 'original_name' => basename($selectedPath),
             ];
-        } else {
-            // Kung normal na manuscript o revision file
+        } 
+        elseif ($type === 'reviewer_attachment') {
+            $attachment = \App\Models\ReviewAttachment::findOrFail($fileId);
+
+            $mainFile = (object) [
+                'id' => $attachment->id,
+                'file_path' => $attachment->file_path,
+                'pdf_preview_path' => $attachment->pdf_preview_path ?? $attachment->file_path,
+                'original_name' => $attachment->original_name ?: basename($attachment->file_path),
+            ];
+        }
+        else {
             $mainFile = ManuscriptFile::where('manuscript_id', $manuscript->id)->findOrFail($fileId);
         }
 
