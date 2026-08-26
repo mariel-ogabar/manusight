@@ -136,7 +136,7 @@
                     <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
                         <div class="border-b pb-3">
                             <h3 class="text-lg font-bold text-gray-900">
-                                Manuscript File
+                                Manuscript File <span class="text-xs font-normal text-gray-400">(original — not the copyedited version)</span>
                             </h3>
                             <p class="text-xs text-gray-500">
                                 The file forwarded for production. Use this as the working copy for copyediting.
@@ -181,7 +181,7 @@
                                     Copyeditor Actions
                                 </h3>
                                 <p class="text-xs text-gray-500">
-                                    Upload your copyedited file (optional), then mark this manuscript as ready.
+                                    Upload your copyedited file, then mark this manuscript as ready.
                                 </p>
                             </div>
 
@@ -194,10 +194,13 @@
 
                                 <div class="space-y-2">
                                     <label class="block text-xs font-bold text-gray-700 uppercase">
-                                        Upload File (Optional)
+                                        Upload File <span class="text-red-500">*</span>
                                     </label>
-                                    <input type="file" name="copyedited_file" accept=".pdf,.doc,.docx"
+                                    <input type="file" name="copyedited_file" accept=".pdf,.doc,.docx" required
                                         class="block w-full text-sm text-gray-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
+                                    @error('copyedited_file')
+                                        <p class="text-xs text-red-600 font-medium">{{ $message }}</p>
+                                    @enderror
                                 </div>
 
                                 <div>
@@ -360,6 +363,89 @@
 
                     </div>
 
+                    <!-- COPYEDITOR NOTES HISTORY — visible to the Coordinator.
+                         start_review fires each round the manuscript passes
+                         through awaiting_copyeditor, so this covers every
+                         round's note, not just the latest (which the inline
+                         "Note from Copyeditor" above only shows, and only
+                         when it isn't blank). -->
+                    @if($isCoordinator && $copyeditorNoteHistory->where('remarks', '!=', null)->where('remarks', '!=', '')->isNotEmpty())
+                        <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
+                            <div class="border-b pb-3">
+                                <h3 class="text-lg font-bold text-gray-900">Copyeditor Notes</h3>
+                                <p class="text-xs text-gray-500">Notes Carlo left across each round of copyediting.</p>
+                            </div>
+
+                            <div class="space-y-4">
+                                @foreach($copyeditorNoteHistory as $entry)
+                                    @continue(empty(trim($entry->remarks ?? '')))
+                                    <div class="p-4 border rounded-xl bg-gray-50/60 border-gray-200 space-y-2">
+                                        <div class="flex justify-between items-center border-b border-gray-200 pb-2">
+                                            <span class="px-3 py-1 text-[11px] font-extrabold uppercase rounded-md bg-gray-200 text-gray-700">
+                                                Marked Ready
+                                            </span>
+                                            <span class="text-xs font-semibold text-gray-500">
+                                                {{ \Carbon\Carbon::parse($entry->created_at)->format('M d, Y - h:i A') }}
+                                            </span>
+                                        </div>
+                                        <p class="text-sm text-gray-800 bg-white p-3 rounded-lg border border-gray-200 whitespace-pre-line">{{ $entry->remarks }}</p>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+
+                    <!-- AUTHOR REVIEW HISTORY — visible to the Coordinator -->
+                    @if($isCoordinator && $authorFeedbackHistory->isNotEmpty())
+                        <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
+                            <div class="border-b pb-3">
+                                <h3 class="text-lg font-bold text-gray-900">Author Review History</h3>
+                                <p class="text-xs text-gray-500">
+                                    The Author's past responses on the copyedited file.
+                                </p>
+                            </div>
+
+                            <div class="space-y-4">
+                                @foreach($authorFeedbackHistory as $entry)
+                                    @php
+                                        $isApprovalEntry = $entry->recommendation === 'author_approved';
+                                    @endphp
+                                    <div class="p-4 border rounded-xl {{ $isApprovalEntry ? 'bg-emerald-50/40 border-emerald-100' : 'bg-amber-50/40 border-amber-100' }} space-y-2">
+                                        <div class="flex justify-between items-center border-b {{ $isApprovalEntry ? 'border-emerald-100' : 'border-amber-100' }} pb-2">
+                                            <span class="px-3 py-1 text-[11px] font-extrabold uppercase rounded-md {{ $isApprovalEntry ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700' }}">
+                                                {{ $isApprovalEntry ? 'Approved' : 'Needs Revision' }}
+                                            </span>
+                                            <span class="text-xs font-semibold text-gray-500">
+                                                {{ \Carbon\Carbon::parse($entry->created_at)->format('M d, Y - h:i A') }}
+                                            </span>
+                                        </div>
+                                        @if(!empty(trim($entry->remarks ?? '')))
+                                            <p class="text-sm text-gray-800 bg-white p-3 rounded-lg border border-gray-200 whitespace-pre-line">{{ $entry->remarks }}</p>
+                                        @endif
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+
+                    <!-- APPROVAL NOTES — the Coordinator's own note when
+                         they approved copyediting. Kept visible even after
+                         the substage moves past 'approved'/'completed', so
+                         it doesn't disappear the moment production advances
+                         — this is the durable record of the decision. -->
+                    @if($isCoordinator && $copyeditingApprovalNote && $copyeditingApprovalNote->remarks)
+                        <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
+                            <div class="border-b pb-3">
+                                <h3 class="text-lg font-bold text-gray-900">Approval Notes</h3>
+                                <p class="text-xs text-gray-500">Your note when copyediting was approved and moved to Typesetting.</p>
+                            </div>
+                            <div class="p-4 bg-indigo-50/60 border border-indigo-100 rounded-xl text-sm text-gray-800">
+                                <p class="whitespace-pre-line">{{ $copyeditingApprovalNote->remarks }}</p>
+                                <p class="text-[11px] text-gray-400 mt-2">{{ \Carbon\Carbon::parse($copyeditingApprovalNote->created_at)->format('M d, Y - h:i A') }}</p>
+                            </div>
+                        </div>
+                    @endif
+
                 </div>
 
 
@@ -388,8 +474,12 @@
                                              straight to Typesetting without stopping for a second sign-off. --}}
                                         The Author approved this file. You can Approve to send it to Typesetting, or Return to TWG if you'd still like changes made.
                                     @else
-                                        The Author requested revisions (see their comments above). Return to TWG to send this back to the Copyeditor with their notes.
+                                        The Author requested revisions (see their comments above). You can Forward to Author again for their sign-off, or Approve now to send this fixed version straight to Typesetting without a second Author review.
                                     @endif
+                                </div>
+                            @elseif($copyeditingSubstage === 'in_review')
+                                <div class="p-3 rounded-xl border text-xs font-medium bg-amber-50 border-amber-200 text-amber-800">
+                                    Approving now sends this straight to Typesetting without the Author reviewing this file. Use Forward to Author instead if you'd like their sign-off first.
                                 </div>
                             @endif
 
@@ -403,14 +493,13 @@
                                 <span>Forward to Author</span>
                             </button>
 
-                            <!-- Approve — only reachable once the Author has responded.
-                                 The Coordinator can no longer approve straight from
-                                 'in_review'; the Author must see the file first. -->
-                            @if($copyeditingSubstage === 'author_responded')
-                                <button type="button" @click="openApproveModal = true" class="w-full flex items-center justify-center space-x-2 py-3 px-4 bg-indigo-900 hover:bg-indigo-950 text-white rounded-xl font-bold text-sm shadow-sm transition {{ $authorApproved ? 'ring-2 ring-indigo-200' : '' }}">
-                                    <span>Approve</span>
-                                </button>
-                            @endif
+                            <!-- Approve — reachable from 'author_responded' (normal path)
+                                 and 'in_review' (Coordinator sign-off without routing back
+                                 through the Author again). Either way the modal below makes
+                                 clear when this is overriding/skipping an Author review. -->
+                            <button type="button" @click="openApproveModal = true" class="w-full flex items-center justify-center space-x-2 py-3 px-4 bg-indigo-900 hover:bg-indigo-950 text-white rounded-xl font-bold text-sm shadow-sm transition {{ $authorApproved ? 'ring-2 ring-indigo-200' : '' }}">
+                                <span>Approve</span>
+                            </button>
 
                             <p class="text-[11px] text-gray-400 leading-snug pt-1">
                                 "Return to TWG" sends the manuscript back to the assigned Copyeditor with your notes — it will not reach the Author.
@@ -568,13 +657,68 @@
                     <button @click="openForwardModal = false" class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 border border-gray-300 text-gray-600 hover:bg-gray-200 hover:text-gray-800 transition">✕</button>
                 </div>
 
-                <form action="{{ route('twg.manuscripts.copyediting-review', $manuscript) }}" method="POST" class="space-y-4">
+                <form action="{{ route('twg.manuscripts.copyediting-review', $manuscript) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
                     @csrf
                     <input type="hidden" name="action" value="forward_to_author">
 
                     <p class="text-sm text-gray-600">
-                        The copyedited file will be sent to {{ $manuscript->user->first_name ?? $manuscript->user->name ?? 'the Author' }} for review.
+                        This will be sent to {{ $manuscript->user->first_name ?? $manuscript->user->name ?? 'the Author' }} for review.
                     </p>
+
+                    <!-- Auto-fetched file — no picker needed. The Author's
+                         view reads the latest copyedited file directly
+                         (getLatestFile('copyedited')), so whatever's shown
+                         here is exactly what they'll see. Falls back to the
+                         production files from an earlier stage if the
+                         Copyeditor hasn't uploaded one yet, purely as a
+                         reference for the Coordinator — an upload below is
+                         still required in that case. -->
+                    <div class="space-y-2">
+                        <label class="block text-xs font-bold text-gray-700 uppercase">File to Forward</label>
+                        @if($copyeditedFile)
+                            <div class="flex items-center justify-between p-2.5 bg-emerald-50 rounded-lg border border-emerald-200 shadow-sm">
+                                <div class="flex items-center space-x-2.5">
+                                    <svg class="w-4 h-4 text-emerald-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                    <span class="text-xs font-bold text-gray-900">
+                                        {{ $copyeditedFile->original_name ?: basename($copyeditedFile->file_path) }}
+                                        <span class="text-[10px] font-semibold text-emerald-700">(v{{ $copyeditedFile->version }})</span>
+                                    </span>
+                                </div>
+                                <a href="{{ Storage::url($copyeditedFile->file_path) }}" target="_blank" class="text-gray-400 hover:text-emerald-600 ml-2" title="Download">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                </a>
+                            </div>
+                            <p class="text-[11px] text-gray-400">This is the latest copyedited file on record. Attach a new one below only if you need to replace it.</p>
+                        @else
+                            @if($productionFiles->count())
+                                <div class="space-y-1.5">
+                                    @foreach($productionFiles as $pFile)
+                                        <div class="flex items-center justify-between p-2 bg-gray-50 rounded-lg border border-gray-200">
+                                            <span class="text-[11px] font-medium text-gray-700">{{ $pFile->original_name ?: basename($pFile->file_path) }}</span>
+                                            <a href="{{ Storage::url($pFile->file_path) }}" target="_blank" class="text-gray-400 hover:text-emerald-600" title="Download">
+                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                            </a>
+                                        </div>
+                                    @endforeach
+                                </div>
+                                <p class="text-[11px] text-amber-600 font-medium">No copyedited file yet — those are the production files from an earlier stage. Attach the copyedited file below before forwarding.</p>
+                            @else
+                                <p class="text-xs text-gray-500 py-1">No copyedited file has been uploaded yet. Attach one below before forwarding.</p>
+                            @endif
+                        @endif
+                    </div>
+
+                    <div class="space-y-2">
+                        <label class="block text-xs font-bold text-gray-700 uppercase">
+                            {{ $copyeditedFile ? 'Attach a New File (Optional)' : 'Attach Copyedited File' }}
+                        </label>
+                        <p class="text-[11px] text-gray-400">Uploading here becomes the new latest copyedited version, sent to the Author automatically.</p>
+                        <input type="file" name="copyedited_file" accept=".pdf,.doc,.docx"
+                            class="block w-full text-sm text-gray-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100" />
+                        @error('copyedited_file')
+                            <p class="text-xs text-red-600 font-medium">{{ $message }}</p>
+                        @enderror
+                    </div>
 
                     <div>
                         <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Comment / Notes to Author (optional)</label>
@@ -618,16 +762,14 @@
             </div>
         </div>
 
-        @if($isCoordinator && $copyeditingSubstage === 'author_responded')
+        @if($isCoordinator && in_array($copyeditingSubstage, ['author_responded', 'in_review'], true))
             @php
-                // Same condition the controller checks server-side. Now that
-                // "approve" only fires from author_responded — which itself
-                // is only reachable via the Author's "needs revision" — this
-                // is effectively always true in the current flow. Kept as an
-                // explicit check (rather than assumed) so this stays correct
-                // if the legacy author_approved-at-author_responded state is
-                // ever encountered on older data.
-                $isOverridingAuthorRevisionRequest = !$authorApproved;
+                // Same condition the controller checks server-side (see
+                // submitCopyeditingReview()): approving from 'in_review'
+                // always counts as an override — the Author hasn't seen
+                // this file — and so does approving from 'author_responded'
+                // unless the Author's own reply was already an approval.
+                $isOverridingAuthorRevisionRequest = $copyeditingSubstage === 'in_review' || !$authorApproved;
             @endphp
             <!-- ================= APPROVE MODAL ================= -->
             <div x-show="openApproveModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 flex items-center justify-center p-4">

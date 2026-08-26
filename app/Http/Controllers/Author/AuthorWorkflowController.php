@@ -139,6 +139,17 @@ class AuthorWorkflowController extends Controller
                 ->where('stage', 'copyediting_review')
                 ->sortByDesc('created_at')
                 ->values();
+
+            // The TWG Coordinator's note when they approved copyediting —
+            // most relevant when it overrode an earlier "needs revision"
+            // from the Author, so they can see why it moved forward
+            // without a second look from them.
+            $copyeditingApprovalNote = $manuscript->feedbacks
+                ->where('role_type', 'twg')
+                ->where('stage', 'copyediting_review')
+                ->where('recommendation', 'approve')
+                ->sortByDesc('created_at')
+                ->first();
         }
 
         // Extra data para sa Final Proof Generation stage lamang.
@@ -168,6 +179,8 @@ class AuthorWorkflowController extends Controller
                 ->values();
         }
 
+        $copyeditingApprovalNote = $copyeditingApprovalNote ?? null;
+
         return view($viewName, compact(
             'manuscript',
             'stage',
@@ -180,6 +193,7 @@ class AuthorWorkflowController extends Controller
             'copyeditingSubstage',
             'forwardFeedback',
             'authorFeedbackHistory',
+            'copyeditingApprovalNote',
             'finalProofFile',
             'finalProofSubstage',
             'finalProofNote',

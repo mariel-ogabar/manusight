@@ -21,6 +21,9 @@ class DemoUsersSeeder extends Seeder
 
     public function run(): void
     {
+        $publicationDirector = $this->makeUser('Patricia', 'Santos', 'publicationdirector@manusight.test');
+        $publicationDirector->syncRoles(['publication_director']);
+
         $eic = $this->makeUser('Elena', 'Ilagan', 'eic@manusight.test', '09171000001');
         $eic->syncRoles(['eic']);
 
