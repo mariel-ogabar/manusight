@@ -148,8 +148,12 @@
                         <p class="text-xs text-gray-500">List of all revised files submitted for this manuscript</p>
                     </div>
                     
-                    @if(!$isAccepted && $manuscript->stage !== 'production')
-                        <button @click="openUploadModal = true" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md transition flex items-center space-x-1.5">
+                    @php
+                        $needsRevisionUpload = $latestRevisionFeedback && in_array($latestRevisionFeedback->recommendation, ['minor_revision', 'major_revision']);
+                    @endphp
+
+                    @if($needsRevisionUpload)
+                        <button @click="openUploadModal = true" type="button" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md transition flex items-center space-x-1.5 cursor-pointer">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                             <span>Upload New Revision</span>
                         </button>
@@ -438,6 +442,7 @@
     <script>
         function revisionUpload() {
             return {
+                openUploadModal: false,
                 selectedType: '',
                 filesList: [],
                 addFile() {

@@ -69,7 +69,7 @@
             @endif
 
             <!-- Main Content Container -->
-            <div class="space-y-6">
+            <div class="space-y-6" x-data="revisionUpload()">
                 
                 <!-- 1. SUBMISSION FILES (Version 1) -->
                 <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
@@ -208,7 +208,7 @@
                 </div>
 
                 <!-- 3. REVISION FILES SECTION -->
-            <div class="bg-white p-6 shadow sm:rounded-lg space-y-4" x-data="revisionUpload()">
+            <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
                 <div class="border-b pb-3 flex justify-between items-center">
                     <div>
                         <h3 class="text-lg font-bold text-gray-900">Revision Files</h3>
