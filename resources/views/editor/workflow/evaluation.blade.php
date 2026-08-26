@@ -117,6 +117,17 @@
 
                             <div class="space-y-4">
                                 @forelse($roundReviews as $review)
+                                    @php
+                                        // 🟢 SURIIN KUNG MAYROONG KAHIT ISANG ANNOTATION ANG REVIEWER NA ITO
+                                        $hasAnnotations = false;
+                                        if ($targetFile) {
+                                            $hasAnnotations = App\Models\ManuscriptAnnotation::where('manuscript_id', $manuscript->id)
+                                                ->where('manuscript_file_id', $targetFile->id)
+                                                ->where('user_id', $review->reviewer_id)
+                                                ->exists();
+                                        }
+                                    @endphp
+
                                     <div class="p-4 border border-gray-200 rounded-xl space-y-3 bg-gray-50">
                                         <div class="flex justify-between items-center border-b pb-2">
                                             <span class="font-bold text-gray-900 text-xs">
@@ -127,9 +138,10 @@
                                             </span>
                                         </div>
 
-                                        @if($targetFile)
+                                        <!-- 🟢 LALABAS LANG KUNG MAY TARGET FILE AT MAY KAHIT ISANG ANNOTATION ANG REVIEWER -->
+                                        @if($targetFile && $hasAnnotations)
                                             <div>
-                                                <a href="{{ route('manuscripts.annotate', [$manuscript->id, $targetFile->id]) }}?reviewer_id={{ $review->reviewer_id }}" class="text-[11px] font-bold text-indigo-600 hover:underline">
+                                                <a href="{{ route('manuscripts.annotate', [$manuscript->id, $targetFile->id]) }}?reviewer_id={{ $review->reviewer_id }}" class="text-[11px] font-bold text-indigo-600 hover:underline inline-flex items-center gap-1">
                                                     🔍 View Reviewer's Annotations
                                                 </a>
                                             </div>

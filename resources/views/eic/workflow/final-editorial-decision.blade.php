@@ -407,16 +407,28 @@
 
                         <div class="space-y-3">
                             @forelse($roundReviews as $review)
+                                @php
+                                    // 🟢 SURIIN KUNG MAYROONG KAHIT ISANG ANNOTATION ANG REVIEWER NA ITO PARA SA TARGET FILE
+                                    $hasAnnotations = false;
+                                    if ($targetFile) {
+                                        $hasAnnotations = App\Models\ManuscriptAnnotation::where('manuscript_id', $manuscript->id)
+                                            ->where('manuscript_file_id', $targetFile->id)
+                                            ->where('user_id', $review->reviewer_id)
+                                            ->exists();
+                                    }
+                                @endphp
+
                                 <div class="p-4 bg-white rounded-xl border border-gray-200 space-y-3 shadow-sm">
                                     <div class="flex justify-between items-center font-bold text-sm text-gray-800 border-b border-gray-100 pb-2">
                                         <span>{{ $review->reviewer->name ?? (($review->reviewer->first_name ?? '') . ' ' . ($review->reviewer->last_name ?? '')) }}</span>
 
-                                        <!-- BUTTON PARA SA PARTIKULAR NA REVIEWER ANNOTATIONS -->
-                                        @if($targetFile)
+                                        <!-- BUTTON PARA SA PARTIKULAR NA REVIEWER ANNOTATIONS (LALABAS LANG KUNG MAY ANNOTATION) -->
+                                        @if($targetFile && $hasAnnotations)
                                             <a href="{{ route('manuscripts.annotate', [$manuscript->id, $targetFile->id]) }}?reviewer_id={{ $review->reviewer_id }}" class="inline-flex items-center space-x-1 text-[11px] font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 rounded-lg transition shadow-2xs">
                                                 <span>🔍 View Annotations</span>
                                             </a>
                                         @endif
+
                                         <span class="px-2.5 py-1 text-xs rounded-md bg-indigo-100 text-indigo-700 uppercase">
                                             {{ str_replace('_', ' ', $review->recommendation ?? 'Pending') }}
                                         </span>

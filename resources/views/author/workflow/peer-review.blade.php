@@ -322,7 +322,7 @@
                                     @endif
                                 @endif
 
-                                <!-- 🟢 REVIEWERS' ANNOTATIONS SECTION (Lilitaw lamang kung pinayagan ni EIC) -->
+                                <!-- 🟢 REVIEWERS' ANNOTATIONS SECTION -->
                                 @if(isset($targetFile) && data_get($eicFeedback, 'include_annotations', false))
                                     <div class="pt-3 border-t border-purple-100 space-y-2.5">
                                         <h4 class="text-xs font-bold text-gray-700 uppercase tracking-wide">Reviewers' Annotations</h4>
@@ -331,13 +331,21 @@
                                                 @php
                                                     $reviewType = $review->pivot->review_type ?? 'Single Blind Review'; 
                                                     $reviewerName = in_array($reviewType, ['Single Blind Review', 'Double Blind Review']) ? 'Reviewer ' . ($index + 1) : ($review->reviewer->name ?? 'Reviewer');
+                                                    
+                                                    $hasAnnotations = App\Models\ManuscriptAnnotation::where('manuscript_id', $manuscript->id)
+                                                        ->where('manuscript_file_id', $targetFile->id)
+                                                        ->where('user_id', $review->reviewer_id)
+                                                        ->exists();
                                                 @endphp
-                                                <div class="flex items-center justify-between bg-white p-3 rounded-xl border border-purple-100 shadow-2xs">
-                                                    <span class="text-xs font-bold text-gray-800">{{ $reviewerName }}</span>
-                                                    <a href="{{ route('manuscripts.annotate', [$manuscript->id, $targetFile->id]) }}?reviewer_id={{ $review->reviewer_id }}" class="inline-flex items-center space-x-1 text-xs font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg transition">
-                                                        <span>🔍 View Annotation</span>
-                                                    </a>
-                                                </div>
+
+                                                @if($hasAnnotations)
+                                                    <div class="flex items-center justify-between bg-white p-3 rounded-xl border border-purple-100 shadow-2xs">
+                                                        <span class="text-xs font-bold text-gray-800">{{ $reviewerName }}</span>
+                                                        <a href="{{ route('manuscripts.annotate', [$manuscript->id, $targetFile->id]) }}?reviewer_id={{ $review->reviewer_id }}" class="inline-flex items-center space-x-1 text-xs font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg transition">
+                                                            <span>🔍 View Annotation</span>
+                                                        </a>
+                                                    </div>
+                                                @endif
                                             @empty
                                                 <p class="text-xs text-gray-500 italic">No annotations available.</p>
                                             @endforelse
