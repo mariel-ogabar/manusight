@@ -106,9 +106,8 @@
                             <th class="pb-3 pt-3 px-3">Reference No.</th>
                             <th class="pb-3 pt-3 px-3">Title</th>
                             <th class="pb-3 pt-3 px-3">Date Submission</th>
-                            <th class="pb-3 pt-3 px-3">Stage</th>
+                            <th class="pb-3 pt-3 px-3">Round</th>
                             <th class="pb-3 pt-3 px-3">Status</th>
-                            <th class="pb-3 pt-3 px-3">Last Updated</th>
                             <th class="pb-3 pt-3 px-3 text-right">Action</th>
                         </tr>
                     </thead>
@@ -125,31 +124,74 @@
                                 <td class="py-4 px-3 text-gray-500 text-xs">
                                     {{ $manuscript->created_at->format('m/d/Y') }}
                                 </td>
+                                <td class="py-4 px-3 font-semibold text-gray-700 text-xs">
+                                    Round {{ $manuscript->current_round ?? 1 }}
+                                </td>
                                 <td class="py-4 px-3">
                                     @php
-                                        $dbStage = is_object($manuscript->stage) ? ($manuscript->stage->value ?? 'peer_review') : ($manuscript->stage ?? 'peer_review');
+                                        $currentRound = $manuscript->current_round ?? 1;
                                         
-                                        $stageBadgeColors = match($dbStage) {
-                                            'rejected' => 'bg-red-100 text-red-800',
-                                            'revision' => 'bg-orange-100 text-orange-800',
-                                            'initial_assessment' => 'bg-blue-100 text-blue-800',
-                                            'peer_review' => 'bg-purple-100 text-purple-800',
-                                            'production' => 'bg-indigo-100 text-indigo-800',
-                                            'publication' => 'bg-emerald-100 text-emerald-800',
-                                            default => 'bg-gray-100 text-gray-800'
-                                        };
+                                        $latestEicFeedback = $manuscript->feedbacks()
+                                            ->where('role_type', 'eic')
+                                            ->where('round', $currentRound)
+                                            ->latest()
+                                            ->first();
+
+                                        $isEicRevisionRequested = $latestEicFeedback && in_array($latestEicFeedback->recommendation, ['minor_revision', 'major_revision', 'revision']);
+
+                                        $hasAuthorSubmittedRevision = false;
+                                        if ($isEicRevisionRequested && $latestEicFeedback) {
+                                            $hasAuthorSubmittedRevision = $manuscript->files
+                                                ->where('round_assigned', $currentRound)
+                                                ->where('created_at', '>', $latestEicFeedback->created_at)
+                                                ->isNotEmpty();
+                                        }
+
+                                        $hasEditorSentRec = $manuscript->feedbacks()
+                                            ->where('role_type', 'editor')
+                                            ->where('round', $currentRound)
+                                            ->whereIn('recommendation', ['accept', 'minor_revision', 'major_revision', 'decline'])
+                                            ->exists();
+
+                                        $acceptedReviewers = $manuscript->reviewers()
+                                            ->wherePivot('round', $currentRound)
+                                            ->wherePivotIn('status', ['in_progress', 'completed', 'review_submitted'])
+                                            ->get();
+
+                                        $acceptedCount = $acceptedReviewers->count();
+
+                                        $submittedReviewsCount = $manuscript->reviews()
+                                            ->where('round', $currentRound)
+                                            ->where('is_submitted', true)
+                                            ->whereIn('reviewer_id', $acceptedReviewers->pluck('id'))
+                                            ->count();
+
+                                        if (in_array($manuscript->stage, ['twg_endorsement', 'production', 'publication'])) {
+                                            $statusText = 'Accepted';
+                                            $statusColor = 'bg-emerald-50 text-emerald-600';
+                                        } elseif ($hasEditorSentRec) {
+                                            $statusText = 'Recommendation Sent';
+                                            $statusColor = 'bg-purple-50 text-purple-600';
+                                        } elseif ($isEicRevisionRequested && $hasAuthorSubmittedRevision) {
+                                            $statusText = 'Needs Recommendation';
+                                            $statusColor = 'bg-amber-50 text-amber-600';
+                                        } elseif ($isEicRevisionRequested && !$hasAuthorSubmittedRevision) {
+                                            $statusText = 'Revision Requested';
+                                            $statusColor = 'bg-orange-50 text-orange-600';
+                                        } elseif ($acceptedCount > 0 && $submittedReviewsCount >= $acceptedCount) {
+                                            $statusText = 'Needs Recommendation';
+                                            $statusColor = 'bg-amber-50 text-amber-600';
+                                        } elseif ($acceptedCount > 0) {
+                                            $statusText = 'Under Review';
+                                            $statusColor = 'bg-indigo-50 text-indigo-600';
+                                        } else {
+                                            $statusText = 'Assign Reviewers';
+                                            $statusColor = 'bg-purple-50 text-purple-600';
+                                        }
                                     @endphp
-                                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold {{ $stageBadgeColors }}">
-                                        {{ ucfirst(str_replace('_', ' ', $dbStage)) }}
+                                    <span class="px-2.5 py-1 rounded-lg text-xs font-semibold {{ $statusColor }}">
+                                        {{ $statusText }}
                                     </span>
-                                </td>
-                                <td class="py-4 px-3">
-                                    <span class="px-2.5 py-1 rounded-md text-xs font-medium bg-purple-50 text-purple-700 border border-purple-200">
-                                        {{ $manuscript->status ?? 'Under Review' }}
-                                    </span>
-                                </td>
-                                <td class="py-4 px-3 text-gray-500 text-xs">
-                                    {{ $manuscript->updated_at ? $manuscript->updated_at->format('m/d/Y') : $manuscript->created_at->format('m/d/Y') }}
                                 </td>
                                 <td class="py-4 px-3 text-right">
                                     <a href="{{ route('editor.manuscripts.stage', [$manuscript, 'reviewer-assignment']) }}" class="inline-flex items-center gap-1 bg-indigo-50 text-indigo-600 hover:bg-indigo-100 px-3 py-1.5 rounded-lg text-xs font-semibold transition">
@@ -159,7 +201,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="py-10 text-center text-gray-400 text-xs italic">
+                                <td colspan="6" class="py-10 text-center text-gray-400 text-xs italic">
                                     No manuscripts currently assigned to your account.
                                 </td>
                             </tr>

@@ -46,9 +46,12 @@
             ->sortByDesc('created_at');
 
         $latestEditorFeedback = $editorFeedbacks->first();
+        $roundReviews = $manuscript->reviews->where('round', $round);
 
         // 4. Reviewer Reports Summary (Round Filtered)
-        $roundReviews = $manuscript->reviews->where('round', $round);
+        
+        $allAssignedReviewersCount = $manuscript->reviewers()->wherePivot('round', $round)->count();
+        $completedReviewsCount = $roundReviews->where('is_submitted', true)->count();
 
         // Target file para sa reviewer annotations link
         $targetFile = $manuscript->files->where('round_assigned', $round)->where('file_type', 'manuscript')->first() 
@@ -481,19 +484,102 @@
                 <!-- RIGHT COLUMN: Actions & Buttons -->
                 <div class="space-y-6">
                     
-                    <div class="bg-white p-6 shadow sm:rounded-lg space-y-3">
-                        <h3 class="text-sm font-bold text-gray-900 border-b pb-2">Assignment Details</h3>
-                        <div class="flex items-center justify-between">
-                            <div>
-                                <span class="text-[10px] font-semibold text-gray-500 uppercase tracking-wider">Assigned Editor</span>
-                                <p class="text-xs font-bold text-gray-800 mt-0.5">
-                                    {{ $manuscript->assignedEditor->name ?? (($manuscript->assignedEditor->first_name ?? '') . ' ' . ($manuscript->assignedEditor->last_name ?? '')) ?: 'None Assigned' }}
-                                </p>
+                    <!-- LIVE STATUS FLAG & REVIEWER PROGRESS CARD -->
+                    <div class="bg-white p-6 shadow sm:rounded-lg space-y-4 border-t-4 border-indigo-600">
+                        <h3 class="text-sm font-bold text-gray-900 border-b pb-2 flex items-center justify-between">
+                            <span>Workflow Status (Round {{ $round }})</span>
+                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                        </h3>
+
+                        <div class="space-y-3 text-xs">
+                            <div class="grid grid-cols-2 gap-3 pb-3 border-b border-gray-100">
+                                <div>
+                                    <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Assigned Editor</span>
+                                    <p class="font-bold text-gray-800 mt-0.5 text-xs truncate">
+                                        {{ $manuscript->assignedEditor->name ?? (($manuscript->assignedEditor->first_name ?? '') . ' ' . ($manuscript->assignedEditor->last_name ?? '')) ?: 'None Assigned' }}
+                                    </p>
+                                </div>
+                                <div>
+                                    <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Current Status</span>
+                                    <div class="mt-0.5">
+                                        @php
+                                            $currentRound = $round;
+
+                                            // EIC Feedback para sa kasalukuyang round na ito
+                                            $latestEicFeedbackThisRound = $manuscript->feedbacks
+                                                ->where('role_type', 'eic')
+                                                ->where('round', $currentRound)
+                                                ->sortByDesc('created_at')
+                                                ->first();
+
+                                            $isEicRevisionRequested = $latestEicFeedbackThisRound && in_array($latestEicFeedbackThisRound->recommendation, ['minor_revision', 'major_revision', 'revision']);
+                                            $isEicAccepted = $latestEicFeedbackThisRound && $latestEicFeedbackThisRound->recommendation === 'accept';
+
+                                            // Editor Feedback para sa kasalukuyang round na ito
+                                            $currentRoundEditorFeedback = $manuscript->feedbacks
+                                                ->where('role_type', 'editor')
+                                                ->where('round', $currentRound)
+                                                ->sortByDesc('created_at')
+                                                ->first();
+
+                                            $hasEditorSubmittedThisRound = $currentRoundEditorFeedback && in_array($currentRoundEditorFeedback->recommendation, ['accept', 'minor_revision', 'major_revision', 'decline']);
+
+                                            // Kung nag-submit ang author ng bagong file pagkatapos humiling ng revision sa round na ito
+                                            $hasAuthorSubmittedThisRound = false;
+                                            if ($isEicRevisionRequested) {
+                                                $hasAuthorSubmittedThisRound = $manuscript->files
+                                                    ->where('round_assigned', $currentRound)
+                                                    ->where('created_at', '>', $latestEicFeedbackThisRound->created_at)
+                                                    ->isNotEmpty();
+                                            }
+
+                                            // Bilangin ang mga nag-accept na reviewer para sa round na ito
+                                            $acceptedReviewersForRound = $manuscript->reviewers()
+                                                ->wherePivot('round', $round)
+                                                ->wherePivotIn('status', ['in_progress', 'completed', 'review_submitted'])
+                                                ->get();
+
+                                            $allAcceptedReviewersCount = $acceptedReviewersForRound->count();
+                                            
+                                            $completedReviewsCount = $manuscript->reviews()
+                                                ->where('round', $round)
+                                                ->where('is_submitted', true)
+                                                ->whereIn('reviewer_id', $acceptedReviewersForRound->pluck('id'))
+                                                ->count();
+
+                                            if ($isEicAccepted || $manuscript->stage === 'production' || $manuscript->stage === 'publication') {
+                                                $statusText = 'Accepted';
+                                                $statusColor = 'bg-emerald-100 text-emerald-800';
+                                            } elseif ($hasEditorSubmittedThisRound) {
+                                                $statusText = 'Awaiting EiC Decision';
+                                                $statusColor = 'bg-amber-100 text-amber-800';
+                                            } elseif ($isEicRevisionRequested && $hasAuthorSubmittedThisRound) {
+                                                $statusText = 'Revision Submitted';
+                                                $statusColor = 'bg-cyan-100 text-cyan-800';
+                                            } elseif ($isEicRevisionRequested && !$hasAuthorSubmittedThisRound) {
+                                                $statusText = 'Revision Requested';
+                                                $statusColor = 'bg-orange-100 text-orange-800';
+                                            } elseif ($manuscript->assigned_editor_id) {
+                                                $statusText = 'With Editor / In Review';
+                                                $statusColor = 'bg-indigo-100 text-indigo-800';
+                                            } else {
+                                                $statusText = 'Assign Editor';
+                                                $statusColor = 'bg-purple-100 text-purple-800';
+                                            }
+                                        @endphp
+
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-extrabold {{ $statusColor }}">
+                                            {{ $statusText }}
+                                        </span>
+                                    </div>
+                                </div>
                             </div>
+
+                            <!-- Reviewers Progress Counter -->
                             <div>
-                                <span class="text-[10px] font-semibold text-gray-500 uppercase tracking-wider">Status</span>
-                                <p class="text-xs font-bold text-indigo-700 mt-0.5 uppercase">
-                                    {{ str_replace('_', ' ', $manuscript->stage) }}
+                                <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Reviewers Completed</span>
+                                <p class="font-bold text-gray-800 mt-0.5 text-xs">
+                                    {{ $completedReviewsCount }} out of {{ max($allAcceptedReviewersCount, 0) }} completed
                                 </p>
                             </div>
                         </div>

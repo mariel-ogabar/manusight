@@ -74,7 +74,7 @@ class EditorController extends Controller
         $stage = $stage ?? 'reviewer_assignment';
 
         $isPastRound = $round < $currentRound;
-        $isAcceptedForProduction = in_array($manuscript->stage, ['production']);
+        $isAcceptedForProduction = in_array($manuscript->stage, ['twg_endorsement', 'production', 'publication']);
         
         if (!$isPastRound && !$isAcceptedForProduction) {
             $hasReviewers = $manuscript->reviewers()->wherePivot('round', $round)->exists();
@@ -92,7 +92,7 @@ class EditorController extends Controller
                                  ->with('error', 'This stage is locked until reviewers are assigned or reviews are submitted.');
             }
 
-            if ($stage === 'revision' && !$isEicRequestedRevision && $manuscript->stage !== 'revision') {
+            if ($stage === 'revision' && !$isEicRequestedRevision && $manuscript->stage !== 'revision' && !$isAcceptedForProduction) {
                 return redirect()->route('editor.manuscripts.stage', [$manuscript, 'reviewer_assignment', $round])
                                  ->with('error', 'Revision stage is currently locked.');
             }
