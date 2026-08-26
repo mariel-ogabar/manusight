@@ -234,10 +234,16 @@ class ReviewerController extends Controller
 
         $user = Auth::user();
 
+        $currentReviewRound = DB::table('manuscript_reviewer')
+            ->where('reviewer_id', $user->id)
+            ->where('manuscript_id', $manuscript->id)
+            ->max('round') ?? 1;
+
         $review = Review::firstOrCreate(
             [
                 'manuscript_id' => $manuscript->id,
                 'reviewer_id' => $user->id,
+                'round' => $currentReviewRound,
             ],
             [
                 'is_submitted' => false,
