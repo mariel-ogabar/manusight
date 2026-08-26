@@ -1,32 +1,81 @@
-<!-- TWG NAVIGATION LINKS -->
-<a href="{{ route('twg.dashboard') }}" onclick="toggleSidebar();" class="flex items-center gap-3 px-4 py-3 {{ request()->routeIs('twg.dashboard') || request()->routeIs('twg.manuscripts.*') ? 'bg-[#2A3F68] font-bold text-white shadow-sm' : 'text-blue-200 hover:bg-white/10 hover:text-white' }} rounded-xl text-sm transition-all duration-200">
-    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg>
-    <span>Dashboard</span>
-</a>
+@props(['manuscript', 'viewingStage' => null])
+ 
+@php
+    $stages = \App\Http\Controllers\Twg\TwgController::STAGES;
+    $stagesKeys = array_keys($stages);
+ 
+    $currentRouteStage = request()->route('stage') ?? $viewingStage;
+    $activeCurrentStage = $currentRouteStage ?? 'twg_role_assignment';
+ 
+    $maxAllowedIndex = array_search(
+        $manuscript->production_stage ?? 'twg_role_assignment', $stagesKeys
+    );
+    $maxAllowedIndex = $maxAllowedIndex === false ? 0 : $maxAllowedIndex;
 
-<!-- Manuscripts Link -->
-<a href="{{ route('twg.manuscripts.index') ?? '#' }}" onclick="toggleSidebar();" class="flex items-center gap-3 px-4 py-3 {{ request()->routeIs('twg.manuscripts.*') ? 'bg-[#2A3F68] font-bold text-white shadow-sm' : 'text-blue-200 hover:bg-white/10 hover:text-white' }} rounded-xl text-sm transition-all duration-200">
-    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-    <span>Manuscripts</span>
-</a>
+    $twgUser = auth()->user();
+    $isCoordinatorForJournal = $manuscript->journal
+        && $manuscript->journal->twg_coordinator_id === $twgUser->id;
+    $isPrivilegedViewer = $isCoordinatorForJournal || $twgUser->hasRole('eic');
 
-<!-- Issue Management Link -->
-<a href="{{ route('twg.issues.index') }}" onclick="toggleSidebar();" class="flex items-center gap-3 px-4 py-3 {{ request()->routeIs('twg.issues.*') ? 'bg-[#2A3F68] font-bold text-white shadow-sm' : 'text-blue-200 hover:bg-white/10 hover:text-white' }} rounded-xl text-sm transition-all duration-200">
-    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" /></svg>
-    <span>Issue Management</span>
-</a>
-
-<a href="{{ route('notifications.index') }}" onclick="toggleSidebar();" class="flex items-center justify-between px-4 py-3 {{ request()->routeIs('notifications.*') ? 'bg-[#2A3F68] font-bold text-white shadow-sm' : 'text-blue-200 hover:bg-white/10 hover:text-white' }} rounded-xl text-sm transition-all duration-200">
-    <div class="flex items-center gap-3">
-        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
-        <span>Notifications</span>
+    $isAssignedCopyeditor = $twgUser->id === $manuscript->assigned_copyeditor_id;
+    $isAssignedTypesetterUser = $twgUser->id === $manuscript->assigned_typesetter_id;
+@endphp
+ 
+<div class="bg-white p-6 shadow sm:rounded-lg flex justify-between items-center mb-6">
+    <div>
+        <h3 class="text-xl font-bold text-gray-900">{{ $manuscript->title }}</h3>
+        <p class="text-xs text-gray-500 mt-1 flex items-center space-x-3">
+            <span>Ref: {{ $manuscript->reference_no }}</span>
+            <span>{{ $manuscript->journal->title ?? '' }}</span>
+        </p>
     </div>
-    @if($unreadCount > 0)
-        <span class="bg-[#FF3B30] text-white text-[11px] font-bold px-2 py-0.5 rounded-full shadow-sm">{{ $unreadCount }}</span>
-    @endif
-</a>
+    <span class="px-3 py-1 text-xs font-semibold rounded-full bg-indigo-100 text-indigo-800 uppercase">
+        TWG Production Stage
+    </span>
+</div>
+ 
+<div class="bg-white p-6 shadow sm:rounded-lg overflow-x-auto mb-6">
+    <div class="flex items-center justify-between min-w-[600px]">
+        @foreach($stages as $key => $label)
+            @php
+                $index = array_search($key, $stagesKeys);
+                $isUnlocked = $index <= $maxAllowedIndex;
+                $isCurrent = ($key === $activeCurrentStage);
 
-<a href="{{ route('profile.edit') }}" onclick="toggleSidebar();" class="flex items-center gap-3 px-4 py-3 {{ request()->routeIs('profile.*') ? 'bg-[#2A3F68] font-bold text-white shadow-sm' : 'text-blue-200 hover:bg-white/10 hover:text-white' }} rounded-xl text-sm transition-all duration-200">
-    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065zM15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
-    <span>Settings</span>
-</a>
+                $hasStageAccess = $isPrivilegedViewer || match ($key) {
+                    'copyediting_review'        => $isAssignedCopyeditor,
+                    'typesetting_layout_review' => $isAssignedTypesetterUser,
+                    default                     => false,
+                };
+
+                $isPermissionRestricted = $isUnlocked && !$hasStageAccess;
+            @endphp
+            <div class="flex items-center space-x-2">
+                @if($isUnlocked)
+                    <a href="{{ route('twg.manuscripts.stage', [$manuscript, $key]) }}"
+                       class="flex flex-col items-center group"
+                       @if($isPermissionRestricted) title="You don't have permission to access this stage." @endif>
+                        <div class="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm transition
+                            {{ $isPermissionRestricted
+                                ? 'bg-gray-200 text-gray-500 group-hover:bg-gray-300'
+                                : ($isCurrent ? 'bg-indigo-900 text-white ring-4 ring-indigo-100' : 'bg-emerald-600 text-white hover:bg-emerald-700') }}">
+                            {{ $index + 1 }}
+                        </div>
+                        <span class="text-xs mt-1 text-center font-semibold
+                            {{ $isPermissionRestricted ? 'text-gray-400' : ($isCurrent ? 'text-indigo-900' : 'text-gray-700') }}">
+                            {{ $label }}
+                        </span>
+                    </a>
+                @else
+                    <div class="flex flex-col items-center opacity-50 cursor-not-allowed" title="This stage hasn't been reached yet.">
+                        <div class="w-10 h-10 rounded-full bg-gray-200 text-gray-500 flex items-center justify-center font-bold text-sm">{{ $index + 1 }}</div>
+                        <span class="text-xs mt-1 text-center text-gray-400">{{ $label }}</span>
+                    </div>
+                @endif
+                @if(!$loop->last)
+                    <div class="w-16 h-0.5 {{ $index < $maxAllowedIndex ? 'bg-emerald-600' : 'bg-gray-200' }}"></div>
+                @endif
+            </div>
+        @endforeach
+    </div>
+</div>
