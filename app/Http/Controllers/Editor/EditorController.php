@@ -292,9 +292,23 @@ class EditorController extends Controller
                          ->with('success', 'Reviewers successfully assigned and notified.');
     }
 
-    public function cancelReviewerInvitation(Request $request, Manuscript $manuscript, User $reviewer)
+    public function cancelReviewer(Request $request, Manuscript $manuscript, User $reviewer)
     {
-        $targetRound = $request->input('round', $manuscript->current_round ?? 1);
+        $request->validate([
+            'reason' => 'required|string',
+            'round' => 'required|integer',
+        ]);
+
+        $targetRound = $request->input('round');
+
+        // Kunin ang kasalukuyang status ng reviewer sa pivot table bago i-cancel
+        $pivotRecord = DB::table('manuscript_reviewer')
+            ->where('manuscript_id', $manuscript->id)
+            ->where('reviewer_id', $reviewer->id)
+            ->where('round', $targetRound)
+            ->first();
+
+        $currentStatus = $pivotRecord->status ?? 'invited';
 
         // I-update ang status sa pivot table patungong 'cancelled'
         DB::table('manuscript_reviewer')
@@ -303,13 +317,20 @@ class EditorController extends Controller
             ->where('round', $targetRound)
             ->update(['status' => 'cancelled']);
 
-        // Magpadala ng notification/email sa reviewer na kinansela ang imbitasyon
+        // Notification message gamit ang iisang reason na nilagay mo
+        if ($currentStatus === 'invited') {
+            $notificationText = "Your review invitation for manuscript {$manuscript->reference_no} ({$manuscript->title}) (Round {$targetRound}) has been cancelled.\n\nReason: {$request->reason}";
+        } else {
+            $notificationText = "Your assigned review for manuscript {$manuscript->reference_no} ({$manuscript->title}) (Round {$targetRound}) has been unassigned/cancelled.\n\nReason: {$request->reason}";
+        }
+
+        // Magpadala ng email/notification sa reviewer
         $reviewer->notify(new ManuscriptNotification(
-            "Your review invitation for manuscript {$manuscript->reference_no} ({$manuscript->title}) (Round {$targetRound}) has been cancelled by the editorial office.",
+            $notificationText,
             route('reviewer.dashboard')
         ));
 
-        return back()->with('success', "Review invitation for {$reviewer->name} has been successfully cancelled and the reviewer has been notified.");
+        return back()->with('success', "Reviewer {$reviewer->name} has been successfully cancelled and notified.");
     }
 
     public function showEvaluation(Manuscript $manuscript)

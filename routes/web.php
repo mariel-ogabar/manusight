@@ -137,7 +137,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [EditorController::class, 'show'])->name('manuscripts.stage');
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}/{round?}', [EditorController::class, 'show'])->name('manuscripts.stage');
         Route::post('/manuscripts/{manuscript}/assign-reviewers', [EditorController::class, 'assignReviewers'])->name('manuscripts.assign-reviewers');
-        Route::post('/manuscripts/{manuscript}/reviewers/{reviewer}/cancel', [EditorController::class, 'cancelReviewerInvitation'])->name('manuscripts.cancel-reviewer');
+        Route::post('/manuscripts/{manuscript}/reviewers/{reviewer}/cancel', [EditorController::class, 'cancelReviewer'])->name('manuscripts.cancel-reviewer');
         Route::post('/manuscripts/{manuscript}/reviewers/{reviewer}/deadline', [EditorController::class, 'updateReviewerDeadline'])->name('manuscripts.update-reviewer-deadline');
         Route::get('/manuscripts/{manuscript}/evaluation', [EditorController::class, 'showEvaluation'])->name('manuscripts.evaluation');
         Route::post('/manuscripts/{manuscript}/recommendation', [EditorController::class, 'storeRecommendation'])->name('manuscripts.recommendation');

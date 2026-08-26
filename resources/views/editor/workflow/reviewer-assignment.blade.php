@@ -11,7 +11,7 @@
         $isDisabled = $isAcceptedForProduction || $isPastRound;
     @endphp
 
-    <div class="py-6 px-4 sm:px-6 max-w-7xl mx-auto w-full" x-data="{ openInviteModal: false, openEditDeadlineModal: false, selectedReviewer: { id: null, name: '', response_due: '', review_due: '' } }">
+    <div class="py-6 px-4 sm:px-6 max-w-7xl mx-auto w-full" x-data="{ openInviteModal: false, openEditDeadlineModal: false, openCancelReviewerModal: false, selectedReviewer: { id: null, name: '', response_due: '', review_due: '' } }">
         
         <a href="{{ route('editor.dashboard') }}" class="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#11244E] transition-colors mb-4">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -165,17 +165,13 @@
                                             </button>
 
                                             <div x-show="openMenu" @click.away="openMenu = false" style="display: none;" class="absolute right-0 top-8 w-44 bg-white rounded-xl shadow-xl border border-gray-100 py-1 z-50 text-left">
-                                                <button @click="openMenu = false; selectedReviewer = { id: {{ $rev->id }}, name: '{{ addslashes($rev->name ?? $rev->first_name . ' ' . $rev->last_name) }}', response_due: '{{ $rev->pivot->response_due_date }}', review_due: '{{ $rev->pivot->review_due_date }}' }; openEditDeadlineModal = true;" type="button" class="w-full text-left px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition">
+                                                <button @click="openMenu = false; selectedReviewer = { id: {{ $rev->id }}, name: '{{ addslashes($rev->name ?? $rev->first_name . ' ' . $rev->last_name) }}', status: '{{ $revStatus }}', response_due: '{{ $rev->pivot->response_due_date }}', review_due: '{{ $rev->pivot->review_due_date }}' }; openEditDeadlineModal = true;" type="button" class="w-full text-left px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition">
                                                     Edit Deadline
                                                 </button>
 
-                                                <form action="{{ route('editor.manuscripts.cancel-reviewer', [$manuscript, $rev]) }}" method="POST" onsubmit="return confirm('Are you sure you want to cancel this review invitation?');">
-                                                    @csrf
-                                                    <input type="hidden" name="round" value="{{ $round }}">
-                                                    <button type="submit" class="w-full text-left px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 transition">
-                                                        Cancel Invitation
-                                                    </button>
-                                                </form>
+                                                <button @click="openMenu = false; selectedReviewer = { id: {{ $rev->id }}, name: '{{ addslashes($rev->name ?? $rev->first_name . ' ' . $rev->last_name) }}', status: '{{ $revStatus }}' }; openCancelReviewerModal = true;" type="button" class="w-full text-left px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 transition">
+                                                    Cancel Reviewer
+                                                </button>
                                             </div>
                                         @else
                                             <span class="text-xs text-gray-400 italic">Cancelled</span>
@@ -386,6 +382,39 @@
             </div>
             <!-- ================= END EDIT DEADLINE MODAL ================= -->
 
+            <!-- ================= CANCEL REVIEWER MODAL ================= -->
+            <div x-show="openCancelReviewerModal" class="fixed inset-0 z-50 bg-gray-900 bg-opacity-50 flex items-center justify-center p-4 pt-12 overflow-y-auto" style="display: none;">
+                <div @click.away="openCancelReviewerModal = false" class="bg-white rounded-2xl max-w-lg w-full shadow-2xl relative flex flex-col my-auto overflow-hidden">
+                    <div class="px-6 py-4 border-b border-gray-100 shrink-0 relative flex justify-between items-center">
+                        <h3 class="text-base font-bold text-gray-900">Cancel Reviewer</h3>
+                        <button @click="openCancelReviewerModal = false" class="text-gray-400 hover:text-gray-600">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+
+                    <form :action="'{{ url('editor/manuscripts/' . $manuscript->id . '/reviewers') }}/' + selectedReviewer.id + '/cancel'" method="POST" class="p-6 space-y-4">
+                        @csrf
+                        <input type="hidden" name="round" value="{{ $round }}">
+
+                        <!-- Isang Text Area na lang para sa Reason -->
+                        <div>
+                            <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Reason for Canceling Reviewer *</label>
+                            <textarea name="reason" rows="10" required class="w-full rounded-xl border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-xs" placeholder="Enter Reason for Unassign Review..."></textarea>
+                        </div>
+
+                        <!-- Footer Buttons -->
+                        <div class="flex justify-end space-x-3 pt-3 border-t border-gray-100">
+                            <button @click="openCancelReviewerModal = false" type="button" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-xl text-xs font-bold hover:bg-gray-300 transition">
+                                CANCEL
+                            </button>
+                            <button type="submit" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md transition">
+                                CANCEL REVIEWER
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            <!-- ================= END CANCEL REVIEWER MODAL ================= -->
         </div>
     </div>
 </x-app-layout>
