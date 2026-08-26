@@ -27,6 +27,9 @@ class JournalController extends Controller
             'is_active' => 'boolean',
             'eic_id' => 'nullable|exists:users,id',
             'twg_coordinator_id' => 'nullable|exists:users,id',
+            
+            'terms_and_publication_agreement' => 'nullable|string',
+            'reviewer_guidelines' => 'nullable|string',
         ]);
 
         // 2. Handle File Upload
@@ -87,6 +90,8 @@ class JournalController extends Controller
             'is_active' => 'boolean',
             'eic_id' => 'nullable|exists:users,id',
             'twg_coordinator_id' => 'nullable|exists:users,id',
+            'terms_and_publication_agreement' => 'nullable|string',
+            'reviewer_guidelines' => 'nullable|string',
         ]);
 
         $validated['is_active'] = $request->has('is_active');
