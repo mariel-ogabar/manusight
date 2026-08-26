@@ -21,6 +21,8 @@ class Journal extends Model
         'is_active',
         'eic_id',
         'twg_coordinator_id',
+        'terms_and_publication_agreement',
+        'reviewer_guidelines'
     ];
 
     public function manuscripts()
