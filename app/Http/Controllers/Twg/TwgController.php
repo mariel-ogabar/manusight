@@ -9,6 +9,7 @@ use App\Models\Manuscript;
 use App\Models\User;
 use App\Notifications\ManuscriptNotification;
 
+
 class TwgController extends Controller
 {
     public const STAGES = [
@@ -1269,7 +1270,7 @@ class TwgController extends Controller
      */
     public function journals()
     {
-        $journals = \App\Models\Journal::where('twg_coordinator_id', auth()->id())->get();
+        $journals = \App\Models\Journal::where('twg_coordinator_id', Auth::id())->get();
 
         return view('twg.journals.index', compact('journals'));
     }
