@@ -5,9 +5,6 @@ namespace App\Http\Controllers\Eic;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Eic\UpdateJournalRequest as EicUpdateJournalRequest;
 use App\Models\Journal;
-use App\Models\Manuscript;
-use App\Models\User;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class JournalController extends Controller
@@ -66,38 +63,10 @@ class JournalController extends Controller
     {
         $this->authorize('update', $journal);
 
-        $manuscriptIds = $journal->manuscripts()->pluck('id');
-
-        $editors = User::whereIn(
-            'id',
-            Manuscript::whereIn('id', $manuscriptIds)
-                ->pluck('assigned_editor_id')
-                ->filter()
-                ->unique()
-        )->get();
-
-        $copyeditors = User::whereIn(
-            'id',
-            Manuscript::whereIn('id', $manuscriptIds)
-                ->pluck('assigned_copyeditor_id')
-                ->filter()
-                ->unique()
-        )->get();
-
-        $typesetters = User::whereIn(
-            'id',
-            Manuscript::whereIn('id', $manuscriptIds)
-                ->pluck('assigned_typesetter_id')
-                ->filter()
-                ->unique()
-        )->get();
-
-        $reviewerIds = DB::table('manuscript_reviewer')
-            ->whereIn('manuscript_id', $manuscriptIds)
-            ->pluck('reviewer_id')
-            ->unique();
-
-        $reviewers = User::whereIn('id', $reviewerIds)->get();
+        $editors = $journal->activeEditors();
+        $copyeditors = $journal->activeCopyeditors();
+        $typesetters = $journal->activeTypesetters();
+        $reviewers = $journal->activeReviewers();
 
         return view('eic.journals.staff', compact(
             'journal',
