@@ -26,6 +26,7 @@ class ManuscriptController extends Controller
             'title' => 'required|string|max:255',
             'subtitle' => 'nullable|string|max:255',
             'abstract' => 'required|string',
+            'subject_area_id' => 'required|exists:subject_areas,id',
             'page_count' => 'required|integer',
             'keywords' => 'required|array',
             'co_authors' => 'nullable|array',
@@ -71,6 +72,7 @@ class ManuscriptController extends Controller
                 'title' => $request->title,
                 'subtitle' => $request->subtitle,
                 'abstract' => $request->abstract,
+                'subject_area_id' => $request->subject_area_id,
                 'page_count' => $request->page_count,
                 'stage' => 'initial_assessment',
             ]);

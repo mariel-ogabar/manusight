@@ -186,6 +186,24 @@
 
                             </div>
 
+                            <div class="border-t pt-4 mt-4">
+                                <h3 class="font-bold text-lg mb-2">Associated Subject Areas</h3>
+                                <p class="text-xs text-gray-500 mb-3">Select the fields and disciplines covered by this journal.</p>
+                                
+                                <div class="border border-gray-200 rounded p-4 bg-gray-50 max-h-56 overflow-y-auto space-y-2">
+                                    @forelse($subjectAreas as $area)
+                                        <label class="flex items-center space-x-2 text-xs text-gray-700 cursor-pointer">
+                                            <input type="checkbox" name="subject_areas[]" value="{{ $area->id }}" 
+                                                {{ (is_array(old('subject_areas')) ? in_array($area->id, old('subject_areas')) : $journal->subjectAreas->contains($area->id)) ? 'checked' : '' }}
+                                                class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                            <span class="font-medium">{{ $area->name }}</span>
+                                        </label>
+                                    @empty
+                                        <p class="text-xs text-gray-400">No subject areas found. Please add in master list first.</p>
+                                    @endforelse
+                                </div>
+                            </div>
+
                         </div>
 
                         <div class="col-span-1">

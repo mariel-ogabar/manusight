@@ -12,7 +12,8 @@
     @php
         $user = auth()->user();
         $authorProfile = $user ? $user->authorProfile : null;
-        $journals = \App\Models\Journal::where('is_active', true)->get();
+        $journals = \App\Models\Journal::with('subjectAreas')->where('is_active', true)->get();
+        $allSubjectAreas = \App\Models\SubjectArea::all();
     @endphp
 
     <div class="py-6 px-4 sm:px-6 max-w-4xl mx-auto w-full font-sans text-sm">
@@ -92,6 +93,16 @@
                             <div>
                                 <label class="block text-xs font-medium text-gray-700 mb-1">Abstract <span class="text-red-500">*</span></label>
                                 <textarea name="abstract" rows="3" placeholder="Provide a concise abstract (150-250 words)" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none transition resize-none" required></textarea>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">Subject Area <span class="text-red-500">*</span></label>
+                                <select name="subject_area_id" id="subjectAreaSelect" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none bg-white" required>
+                                    <option value="" disabled selected>Subject area...</option>
+                                    @foreach($allSubjectAreas as $area)
+                                        <option value="{{ $area->id }}">{{ $area->name }}</option>
+                                    @endforeach
+                                </select>
                             </div>
 
                             <div>

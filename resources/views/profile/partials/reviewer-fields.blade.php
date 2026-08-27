@@ -50,9 +50,44 @@
         <input type="text" name="address" value="{{ old('address', $user->reviewerProfile->address ?? '') }}" placeholder="Street, City, Province, Country" class="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-[#11244E] focus:border-[#11244E] outline-none transition" />
     </div>
 
-    <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1">Primary Academic Subject / Field</label>
-        <input type="text" name="subject" value="{{ old('subject', $user->reviewerProfile->subject ?? '') }}" placeholder="e.g. Information Technology" class="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-[#11244E] focus:border-[#11244E] outline-none transition" />
+    <div x-data="{
+        selectedSubjectId: '',
+        subjectAreas: @js(($user->subjectAreas ?? collect())->map(fn($item) => ['id' => $item->id, 'name' => $item->name])->toArray()),
+        allSubjects: @js(\App\Models\SubjectArea::all()->map(fn($item) => ['id' => $item->id, 'name' => $item->name])->toArray()),
+        
+        addSubject() {
+            if (this.selectedSubjectId !== '') {
+                let found = this.allSubjects.find(s => s.id == this.selectedSubjectId);
+                if (found && !this.subjectAreas.some(s => s.id == found.id)) {
+                    this.subjectAreas.push(found);
+                }
+                this.selectedSubjectId = '';
+            }
+        },
+        removeSubject(index) {
+            this.subjectAreas.splice(index, 1);
+        }
+    }">
+        <label class="block text-sm font-medium text-gray-700 mb-1">Assigned Subject Areas *</label>
+        <div class="flex gap-2 mt-1">
+            <select x-model="selectedSubjectId" class="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-[#11244E] focus:border-[#11244E] outline-none bg-white transition cursor-pointer">
+                <option value="" disabled selected>Select a subject area to add...</option>
+                <template x-for="subject in allSubjects" :key="subject.id">
+                    <option :value="subject.id" x-text="subject.name"></option>
+                </template>
+            </select>
+            <button type="button" @click="addSubject()" class="px-5 py-2.5 bg-[#11244E] text-white rounded-lg text-sm font-semibold hover:bg-[#1E386B] transition shadow-sm cursor-pointer">Add</button>
+        </div>
+        
+        <div class="flex flex-wrap gap-2 mt-3">
+            <template x-for="(sub, index) in subjectAreas" :key="sub.id">
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                    <span x-text="sub.name"></span>
+                    <input type="hidden" name="subject_areas[]" :value="sub.id">
+                    <button type="button" @click="removeSubject(index)" class="ml-2 text-red-500 font-bold hover:text-red-700 cursor-pointer">&times;</button>
+                </span>
+            </template>
+        </div>
     </div>
 
     <div>

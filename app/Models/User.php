@@ -83,6 +83,11 @@ class User extends Authenticatable
         return $this->hasMany(Manuscript::class);
     }
 
+    public function subjectAreas()
+    {
+        return $this->belongsToMany(SubjectArea::class, 'reviewer_subject_area', 'user_id', 'subject_area_id');
+    }
+
     public function reviewerProfile(): HasOne
     {
         return $this->hasOne(ReviewerProfile::class);

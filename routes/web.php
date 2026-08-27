@@ -10,6 +10,7 @@ use App\Http\Controllers\ManuscriptAnnotationController;
 
 use App\Http\Controllers\Admin\JournalController;
 use App\Http\Controllers\Admin\PublicationDirectorDashboardController;
+use App\Http\Controllers\PublicationDirector\SubjectAreaController;
 use App\Http\Controllers\Admin\StaffInvitationController;
 use App\Http\Controllers\Admin\EicDashboardController;
 use App\Http\Controllers\Eic\JournalController as EicJournalController;
@@ -99,6 +100,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::put('/staff/{user}', [StaffInvitationController::class, 'update'])->name('staff.update');
         Route::put('/staff/{user}/activate', [StaffInvitationController::class, 'activate'])->name('staff.activate');
         Route::delete('/staff/{user}', [StaffInvitationController::class, 'destroy'])->name('staff.destroy');
+
+        Route::resource('subject-areas', SubjectAreaController::class)->except(['create', 'show', 'edit']);
 });
 
 
