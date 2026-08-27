@@ -3,37 +3,21 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\StoreJournalRequest;
+use App\Http\Requests\Admin\UpdateJournalRequest;
 use App\Models\Journal;
 use App\Models\User;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class JournalController extends Controller
 {
-    public function store(Request $request)
+    public function store(StoreJournalRequest $request)
     {
-        // 1. Validation (Ensuring all required fields are present)
-        $validated = $request->validate([
-            'title' => 'required|string|max:255',
-            'abbreviation' => 'required|string|max:100',
-            'acronym' => 'required|string|max:20',
-            'online_issn' => 'nullable|string|max:50',
-            'print_issn' => 'nullable|string|max:50',
-            'cover_image' => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
-            'description' => 'required|string',
-            'ref_prefix' => 'required|string',
-            'ref_year' => 'required|string',
-            'ref_digits' => 'required|integer',
-            'is_active' => 'boolean',
-            'eic_id' => 'nullable|exists:users,id',
-            'twg_coordinator_id' => 'nullable|exists:users,id',
-        ]);
+        // 1. Validation already handled by StoreJournalRequest
+        $validated = $request->validated();
 
         // 2. Handle File Upload
         if ($request->hasFile('cover_image')) {
-            // Stores the image in storage/app/public/journal_covers/
-            $path = $request->file('cover_image')->store('journal_covers', 'public');
-            $validated['cover_image_path'] = $path;
+            $validated['cover_image_path'] = (new Journal())->replaceCoverImage($request->file('cover_image'));
         }
 
         // 3. Create the Journal
@@ -71,33 +55,14 @@ class JournalController extends Controller
         return view('publication-director.journals.edit', compact('journal', 'eicUsers', 'twgUsers'));
     }
 
-    public function update(Request $request, Journal $journal)
+    public function update(UpdateJournalRequest $request, Journal $journal)
     {
-        $validated = $request->validate([
-            'title' => 'required|string|max:255',
-            'abbreviation' => 'required|string|max:100',
-            'acronym' => 'required|string|max:20',
-            'online_issn' => 'nullable|string|max:50',
-            'print_issn' => 'nullable|string|max:50',
-            'cover_image' => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
-            'description' => 'required|string',
-            'ref_prefix' => 'required|string',
-            'ref_year' => 'required|string',
-            'ref_digits' => 'required|integer',
-            'is_active' => 'boolean',
-            'eic_id' => 'nullable|exists:users,id',
-            'twg_coordinator_id' => 'nullable|exists:users,id',
-        ]);
+        $validated = $request->validated();
 
         $validated['is_active'] = $request->has('is_active');
 
         if ($request->hasFile('cover_image')) {
-            if ($journal->cover_image_path) {
-                Storage::disk('public')->delete($journal->cover_image_path);
-            }
-
-            $path = $request->file('cover_image')->store('journal_covers', 'public');
-            $validated['cover_image_path'] = $path;
+            $validated['cover_image_path'] = $journal->replaceCoverImage($request->file('cover_image'));
         }
 
         $journal->update($validated);

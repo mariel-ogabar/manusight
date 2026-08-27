@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 class Journal extends Model
 {
@@ -21,8 +23,14 @@ class Journal extends Model
         'is_active',
         'eic_id',
         'twg_coordinator_id',
+        'terms_and_publication_agreement',
+        'reviewer_guidelines'
     ];
- 
+
+    public function manuscripts()
+    {
+        return $this->hasMany(\App\Models\Manuscript::class);
+    }
     public function eic()
     {
         return $this->belongsTo(User::class, 'eic_id');
@@ -31,5 +39,65 @@ class Journal extends Model
     public function twgCoordinator()
     {
         return $this->belongsTo(User::class, 'twg_coordinator_id');
+    }
+
+    public function activeEditors()
+    {
+        $manuscriptIds = $this->manuscripts()->pluck('id');
+
+        return User::whereIn(
+            'id',
+            Manuscript::whereIn('id', $manuscriptIds)
+                ->pluck('assigned_editor_id')
+                ->filter()
+                ->unique()
+        )->get();
+    }
+
+    public function activeCopyeditors()
+    {
+        $manuscriptIds = $this->manuscripts()->pluck('id');
+
+        return User::whereIn(
+            'id',
+            Manuscript::whereIn('id', $manuscriptIds)
+                ->pluck('assigned_copyeditor_id')
+                ->filter()
+                ->unique()
+        )->get();
+    }
+
+    public function activeTypesetters()
+    {
+        $manuscriptIds = $this->manuscripts()->pluck('id');
+
+        return User::whereIn(
+            'id',
+            Manuscript::whereIn('id', $manuscriptIds)
+                ->pluck('assigned_typesetter_id')
+                ->filter()
+                ->unique()
+        )->get();
+    }
+
+    public function activeReviewers()
+    {
+        $manuscriptIds = $this->manuscripts()->pluck('id');
+
+        $reviewerIds = \Illuminate\Support\Facades\DB::table('manuscript_reviewer')
+            ->whereIn('manuscript_id', $manuscriptIds)
+            ->pluck('reviewer_id')
+            ->unique();
+
+        return User::whereIn('id', $reviewerIds)->get();
+    }
+
+    public function replaceCoverImage(UploadedFile $file): string
+    {
+        if ($this->cover_image_path) {
+            Storage::disk('public')->delete($this->cover_image_path);
+        }
+
+        return $file->store('journal_covers', 'public');
     }
 }

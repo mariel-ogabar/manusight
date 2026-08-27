@@ -78,13 +78,6 @@ class StaffInvitationController extends Controller
             ->with('success', 'User role updated successfully.');
     }
 
-    public function create()
-    {
-        $roles = Role::whereIn('name', self::STAFF_ROLES)->get();
-
-        return view('publication-director.staff.create', compact('roles'));
-    }
-
     public function destroy(User $user)
     {
         Permission::firstOrCreate(['name' => 'deactivated']);
