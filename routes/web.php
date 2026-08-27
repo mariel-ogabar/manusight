@@ -16,6 +16,7 @@ use App\Http\Controllers\Eic\JournalController as EicJournalController;
 use App\Http\Controllers\JournalStaffController;
 use App\Http\Controllers\Twg\TwgController;
 use App\Http\Controllers\Twg\IssueController; 
+use App\Http\Controllers\PublicationIssueController;
 
 use App\Http\Controllers\Author\AuthorWorkflowController;
 use App\Http\Controllers\Author\ManuscriptController;
@@ -107,6 +108,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/journals/{journal}/staff/manage', [JournalStaffController::class, 'index'])->name('journals.staff.manage');
         Route::post('/journals/{journal}/staff', [JournalStaffController::class, 'store'])->name('journals.staff.store');
         Route::delete('/journals/{journal}/staff/{staff}', [JournalStaffController::class, 'destroy'])->name('journals.staff.destroy');
+
+        // Publication Issues — PD's cross-journal queue (the only role that
+        // sees issues across every journal at once; per-journal views live
+        // under eic./twg. below). Detail page and stage actions are shared
+        // routes further down, gated by PublicationIssuePolicy.
+        Route::get('/issues', [PublicationIssueController::class, 'index'])->name('issues.index');
 });
 
 
@@ -148,6 +155,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/manuscripts/{manuscript}/assign-editor', [EicDashboardController::class, 'assignEditor'])->name('manuscripts.assign-editor');
         Route::post('/manuscripts/{manuscript}/final-decision', [EicDashboardController::class, 'submitFinalDecision'])->name('manuscripts.final-decision');
         Route::post('/manuscripts/{manuscript}/endorse', [EicDashboardController::class, 'submitEndorsement'])->name('manuscripts.endorse');
+
+        // Publication Issues — EIC's per-journal issue list (Draft Prep
+        // curation lives here; only the EIC can create a new issue).
+        Route::get('/journals/{journal}/issues', [PublicationIssueController::class, 'index'])->name('journals.issues.index');
+        Route::get('/journals/{journal}/issues/create', [PublicationIssueController::class, 'create'])->name('journals.issues.create');
+        Route::post('/journals/{journal}/issues', [PublicationIssueController::class, 'store'])->name('journals.issues.store');
     });
 
 
@@ -201,7 +214,28 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/issues', [IssueController::class, 'index'])->name('issues.index');
         Route::post('/manuscripts/{manuscript}/issues', [IssueController::class, 'store'])->name('issues.store');
         Route::patch('/issues/{issue}/status', [IssueController::class, 'updateStatus'])->name('issues.update-status');
+
+        // Publication Issues — TWG Coordinator's per-journal issue list
+        // (Layout Compilation uploads happen from the shared detail page,
+        // routed below). Deliberately distinct name from twg.issues.* above,
+        // which is the unrelated manuscript-level issue tracker.
+        Route::get('/journals/{journal}/issues', [PublicationIssueController::class, 'index'])->name('journals.issues.index');
     });
+
+    // PUBLICATION ISSUE ROUTES (shared detail page + stage actions)
+    // Not role-prefixed: EIC, TWG Coordinator, and PD all land on the same
+    // issues.show page per issue, with PublicationIssuePolicy (in the
+    // controller) gating which action panel is actually live for the
+    // current user at the issue's current stage.
+    Route::get('/issues/{issue}', [PublicationIssueController::class, 'show'])->name('issues.show');
+    Route::post('/issues/{issue}/manuscripts', [PublicationIssueController::class, 'syncManuscripts'])->name('issues.manuscripts.sync');
+    Route::get('/issues/{issue}/download-all', [PublicationIssueController::class, 'downloadAll'])->name('issues.download-all');
+    Route::post('/issues/{issue}/layout', [PublicationIssueController::class, 'uploadLayout'])->name('issues.layout.upload');
+    Route::post('/issues/{issue}/proof', [PublicationIssueController::class, 'uploadProof'])->name('issues.proof.upload');
+    Route::post('/issues/{issue}/advance', [PublicationIssueController::class, 'advance'])->name('issues.advance');
+    Route::post('/issues/{issue}/publish-date', [PublicationIssueController::class, 'setPublishDate'])->name('issues.publish-date.set');
+    Route::post('/issues/{issue}/lock', [PublicationIssueController::class, 'toggleLock'])->name('issues.lock.toggle');
+    Route::post('/issues/{issue}/go-live', [PublicationIssueController::class, 'goLive'])->name('issues.go-live');
 
     // NOTIFICATION ROUTES (Centralized)
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');

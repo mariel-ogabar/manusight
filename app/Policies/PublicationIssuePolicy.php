@@ -2,11 +2,23 @@
 
 namespace App\Policies;
 
+use App\Models\Journal;
 use App\Models\PublicationIssue;
 use App\Models\User;
 
 class PublicationIssuePolicy
 {
+    /**
+     * Determine whether the user may create a new issue for this journal
+     * (journals.issues.create / .store). EIC-own-journal only — there's no
+     * PublicationIssue instance yet, so this is checked against the
+     * Journal directly via `$this->authorize('create', [PublicationIssue::class, $journal])`.
+     */
+    public function create(User $user, Journal $journal): bool
+    {
+        return $journal->eic_id === $user->id;
+    }
+
     /**
      * Determine whether the user may view this issue's detail page
      * (issues.show) — shared by EIC, TWG Coordinator, and PD.
