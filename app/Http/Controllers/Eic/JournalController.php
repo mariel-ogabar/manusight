@@ -61,13 +61,13 @@ class JournalController extends Controller
         $reviewers = $journal->activeReviewers();
         $twgCoordinator = $journal->twgCoordinator;
 
-        return view('eic.journals.staff', compact(
+        return view('journals.staff-view', compact(
             'journal',
             'editors',
             'copyeditors',
             'typesetters',
             'reviewers',
             'twgCoordinator'
-        ));
+        ) + ['backRoute' => 'eic.journals.show']);
     }
 }

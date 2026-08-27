@@ -1,4 +1,3 @@
-```blade
 <x-app-layout>
     <div class="py-12">
         <div class="max-w-4xl mx-auto bg-white p-8 rounded shadow">
@@ -51,9 +50,18 @@
                    class="bg-gray-500 text-white px-4 py-2 rounded">
                     Back
                 </a>
+
+                <a href="{{ route('publication-director.journals.staff', $journal) }}"
+                   class="inline-flex items-center px-4 py-2 bg-blue-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-blue-700">
+                    View Staff
+                </a>
+
+                <a href="{{ route('publication-director.journals.staff.manage', $journal) }}"
+                   class="inline-flex items-center px-4 py-2 bg-indigo-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-indigo-700">
+                    Manage Roster
+                </a>
             </div>
 
         </div>
     </div>
 </x-app-layout>
-```

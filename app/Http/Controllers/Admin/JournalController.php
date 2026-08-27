@@ -50,6 +50,30 @@ class JournalController extends Controller
         return view('publication-director.journals.show', compact('journal'));
     }
 
+    /**
+     * Display staff currently assigned to manuscripts under this journal.
+     * Same read-only view as Eic\JournalController::staff() — PD is
+     * unrestricted (no policy check), unlike the EIC version which is
+     * scoped to journals that EIC owns.
+     */
+    public function staff(Journal $journal)
+    {
+        $editors = $journal->activeEditors();
+        $copyeditors = $journal->activeCopyeditors();
+        $typesetters = $journal->activeTypesetters();
+        $reviewers = $journal->activeReviewers();
+        $twgCoordinator = $journal->twgCoordinator;
+
+        return view('journals.staff-view', compact(
+            'journal',
+            'editors',
+            'copyeditors',
+            'typesetters',
+            'reviewers',
+            'twgCoordinator'
+        ) + ['backRoute' => 'publication-director.journals.show']);
+    }
+
     public function edit(Journal $journal)
     {
         $eicUsers = User::role('eic')->get();

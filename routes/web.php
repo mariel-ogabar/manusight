@@ -14,6 +14,7 @@ use App\Http\Controllers\PublicationDirector\SubjectAreaController;
 use App\Http\Controllers\Admin\StaffInvitationController;
 use App\Http\Controllers\Admin\EicDashboardController;
 use App\Http\Controllers\Eic\JournalController as EicJournalController;
+use App\Http\Controllers\JournalStaffController;
 use App\Http\Controllers\Twg\TwgController;
 use App\Http\Controllers\Twg\IssueController; 
 
@@ -93,6 +94,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/journals/{journal}', [JournalController::class, 'show'])->name('journals.show');
         Route::get('/journals/{journal}/edit', [JournalController::class, 'edit'])->name('journals.edit');
         Route::put('/journals/{journal}', [JournalController::class, 'update'])->name('journals.update');
+        Route::get('/journals/{journal}/staff', [JournalController::class, 'staff'])->name('journals.staff');
 
         // User Management
         Route::get('/staff', [StaffInvitationController::class, 'index'])->name('staff.index');
@@ -102,6 +104,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('/staff/{user}', [StaffInvitationController::class, 'destroy'])->name('staff.destroy');
 
         Route::resource('subject-areas', SubjectAreaController::class)->except(['create', 'show', 'edit']);
+        // Journal Staff Roster (editors + reviewers eligible for assignment)
+        // PD can manage any journal's roster — see JournalPolicy::manageStaff().
+        Route::get('/journals/{journal}/staff/manage', [JournalStaffController::class, 'index'])->name('journals.staff.manage');
+        Route::post('/journals/{journal}/staff', [JournalStaffController::class, 'store'])->name('journals.staff.store');
+        Route::delete('/journals/{journal}/staff/{staff}', [JournalStaffController::class, 'destroy'])->name('journals.staff.destroy');
 });
 
 
@@ -128,6 +135,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         Route::get('/journals/{journal}/staff', [EicJournalController::class, 'staff'])
             ->name('journals.staff');
+
+        // Journal Staff Roster (editors + reviewers eligible for assignment) —
+        // scoped to the EIC's own journal via JournalPolicy::manageStaff().
+        // Distinct from journals.staff above, which is the read-only
+        // "who's currently assigned" view.
+        Route::get('/journals/{journal}/staff/manage', [JournalStaffController::class, 'index'])->name('journals.staff.manage');
+        Route::post('/journals/{journal}/staff', [JournalStaffController::class, 'store'])->name('journals.staff.store');
+        Route::delete('/journals/{journal}/staff/{staff}', [JournalStaffController::class, 'destroy'])->name('journals.staff.destroy');
 
         // EDITORIAL WORKFLOW
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}/{round?}', [EicDashboardController::class, 'show'])->name('manuscripts.stage');

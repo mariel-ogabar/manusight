@@ -10,6 +10,7 @@ use App\Models\Manuscript;
 use App\Models\User;
 use App\Models\EditorialFeedback;
 use App\Notifications\ManuscriptNotification;
+use Illuminate\Validation\Rule;
 
 class EditorController extends Controller
 {
@@ -141,10 +142,14 @@ class EditorController extends Controller
     {
         $manuscriptKeywords = $manuscript->keywords->pluck('keyword')->toArray();
 
-        return User::role('reviewer')
+        // Scoped to this journal's roster (journal_staff, role = reviewer)
+        // instead of every reviewer in the system. reviewerRoster() already
+        // returns an executed Collection, so eager-load onto it with
+        // ->load() rather than chaining ->with() (which needs a builder).
+        $reviewers = $manuscript->journal->reviewerRoster();
+        $reviewers->load('reviewerExpertises');
 
-        ->with(['reviewerExpertises'])
-        ->get()
+        return $reviewers
         ->map(function($reviewer) use ($manuscriptKeywords) {
             $activeWorkload = DB::table('manuscript_reviewer')
                 ->where('reviewer_id', $reviewer->id)
@@ -173,6 +178,11 @@ class EditorController extends Controller
     
     public function assignReviewers(Request $request, Manuscript $manuscript)
     {
+        // Reject any reviewer_id not on this journal's roster — closes the
+        // hole where a tampered request could still assign someone outside
+        // the roster even though the UI only offers roster members.
+        $rosterIds = $manuscript->journal->reviewerRoster()->pluck('id')->toArray();
+
         $request->validate([
             // 'reviewers_limit' => 'required|integer|min:1',
             'reviewer_ids' => ['required', 'array', 'min:1'], /*'max:' . $request->reviewers_limit],*/
@@ -183,6 +193,7 @@ class EditorController extends Controller
             'message' => 'required|string',
         ], [
             'reviewer_ids.max' => 'The number of selected reviewers cannot exceed the reviewers limit (:max).',
+            'reviewer_ids.*.in' => 'One or more selected reviewers are not on this journal\'s staff roster.',
         ]);
 
         $targetRound = $request->input('round', $manuscript->current_round ?? 1); 

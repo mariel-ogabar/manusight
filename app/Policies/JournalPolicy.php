@@ -18,4 +18,17 @@ class JournalPolicy
     {
         return $journal->eic_id === $user->id;
     }
+
+    /**
+     * Determine whether the user may manage this journal's staff roster
+     * (journal_staff — add/remove editors and reviewers).
+     *
+     * Deliberately separate from update(): the Publication Director can
+     * manage staff on any journal (overriding the EIC), but should NOT
+     * gain general edit access to journal details via this ability.
+     */
+    public function manageStaff(User $user, Journal $journal): bool
+    {
+        return $journal->eic_id === $user->id || $user->hasRole('publication_director');
+    }
 }

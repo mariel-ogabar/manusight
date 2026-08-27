@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Models\EditorialFeedback;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use App\Notifications\ManuscriptNotification;
 use App\Traits\ConvertsDocumentsToPdf;
 
@@ -86,8 +87,16 @@ class EicDashboardController extends Controller
             $viewName = "eic.workflow.initial-assessment";
         }
 
+        // Roster-scoped editor candidates for the editor_assignment stage —
+        // only fetched for that stage since editorRoster() hits the DB.
+        // The view used to build this itself via a global
+        // User::role('editor')->get() call; it now trusts this variable.
+        $editors = $stage === 'editor_assignment'
+            ? $manuscript->journal->editorRoster()
+            : collect();
+
         // MAHALAGA: Ipasa ang $stage sa view gamit ang compact
-        return view($viewName, compact('manuscript', 'stage','round', 'currentRound', 'editorFeedbacks'));
+        return view($viewName, compact('manuscript', 'stage', 'round', 'currentRound', 'editorFeedbacks', 'editors'));
     }
 
     public function assessInitial(Request $request, Manuscript $manuscript)
@@ -193,9 +202,15 @@ class EicDashboardController extends Controller
 
     public function assignEditor(Request $request, Manuscript $manuscript)
     {
-        // 1. I-validate na ang napiling user ay may roleng editor/section editor
+        // 1. I-validate na ang napiling user ay nasa roster ng journal na ito
+        // (dating global User::role('editor') check lang — pinaigting para
+        // hindi ma-assign ang editor na wala sa journal_staff roster).
+        $rosterIds = $manuscript->journal->editorRoster()->pluck('id');
+
         $request->validate([
-            'editor_id' => 'required|exists:users,id',
+            'editor_id' => ['required', Rule::in($rosterIds)],
+        ], [
+            'editor_id.in' => 'Selected editor is not on this journal\'s staff roster.',
         ]);
 
         // 2. I-update ang manuscript

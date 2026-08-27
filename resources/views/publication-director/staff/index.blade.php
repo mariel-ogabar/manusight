@@ -33,7 +33,7 @@
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
             <div class="text-xs leading-relaxed">
-                As Publication Director, you can manage editors, reviewers, and layout artists. Administrator and author accounts are managed by the system administrator.
+                As Publication Director, you can manage EICs, editors, reviewers, TWG coordinators, and TWG members. Author accounts do not require an invite.
             </div>
         </div>
 
@@ -173,7 +173,7 @@
 
     </div>
 
-    <!-- ADD NEW USER MODAL (Editorial Roles Only: Editor, Reviewer, Layout Artist) -->
+    <!-- ADD NEW USER MODAL (roles loaded from STAFF_ROLES via StaffInvitationController) -->
     <div id="addUserModal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden backdrop-blur-xs">
         <div class="bg-white rounded-2xl shadow-2xl border border-gray-100 w-full max-w-lg mx-4 overflow-hidden transform transition-all">
             <div class="px-6 pt-6 pb-4 border-b border-gray-100">
@@ -196,9 +196,9 @@
                 <div>
                     <label class="block text-xs font-semibold text-gray-700 uppercase mb-1">Role</label>
                     <select name="role" required class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-1 focus:ring-[#11244E]">
-                        <option value="editor">Editor</option>
-                        <option value="reviewer">Reviewer</option>
-                        <option value="layout_artist">Layout Artist</option>
+                        @foreach($roles as $role)
+                            <option value="{{ $role->name }}">{{ ucwords(str_replace('_', ' ', $role->name)) }}</option>
+                        @endforeach
                     </select>
                 </div>
                 <div class="flex items-center justify-end gap-3 pt-4 border-t border-gray-100 mt-6">
@@ -232,9 +232,9 @@
                 <div>
                     <label class="block text-xs font-semibold text-gray-700 uppercase mb-1">Role</label>
                     <select name="role" id="editUserRoleSelect" required class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-1 focus:ring-[#11244E]">
-                        <option value="editor">Editor</option>
-                        <option value="reviewer">Reviewer</option>
-                        <option value="layout_artist">Layout Artist</option>
+                        @foreach($roles as $role)
+                            <option value="{{ $role->name }}">{{ ucwords(str_replace('_', ' ', $role->name)) }}</option>
+                        @endforeach
                     </select>
                 </div>
 
