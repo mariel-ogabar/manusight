@@ -41,6 +41,39 @@ class Journal extends Model
         return $this->belongsTo(User::class, 'twg_coordinator_id');
     }
 
+    /**
+     * All roster entries (editors + reviewers) the EIC (or Publication
+     * Director, overriding) has made eligible for assignment on this
+     * journal's manuscripts. This is the authoritative pool — distinct
+     * from activeEditors()/activeReviewers() below, which report who is
+     * *currently assigned* to a manuscript right now.
+     */
+    public function staff()
+    {
+        return $this->hasMany(JournalStaff::class);
+    }
+
+    /**
+     * Users on this journal's roster with the given role.
+     */
+    protected function rosterUsers(string $role)
+    {
+        return User::whereIn(
+            'id',
+            $this->staff()->where('role', $role)->pluck('user_id')
+        )->get();
+    }
+
+    public function editorRoster()
+    {
+        return $this->rosterUsers('editor');
+    }
+
+    public function reviewerRoster()
+    {
+        return $this->rosterUsers('reviewer');
+    }
+
     public function activeEditors()
     {
         $manuscriptIds = $this->manuscripts()->pluck('id');
