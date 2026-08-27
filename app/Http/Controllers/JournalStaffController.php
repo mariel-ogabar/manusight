@@ -6,6 +6,7 @@ use App\Http\Requests\JournalStaffRequest;
 use App\Models\Journal;
 use App\Models\JournalStaff;
 use App\Models\User;
+use App\Notifications\JournalStaffNotification;
 use App\Services\StaffInvitationService;
 
 /**
@@ -93,9 +94,32 @@ class JournalStaffController extends Controller
             ['invited_by' => auth()->id()]
         );
 
-        // TODO (Notifications step): notify $user, and notify the
-        // journal's EIC too when auth()->id() !== $journal->eic_id
-        // (i.e. a Publication Director made the change on their behalf).
+        // Only notify on an actual new roster entry — firstOrCreate() found
+        // an existing row (already on the roster in this role) shouldn't
+        // re-notify anyone.
+        if ($entry->wasRecentlyCreated) {
+            $actor = auth()->user();
+            $roleLabel = ucfirst($data['role']);
+
+            $user->notify(new JournalStaffNotification(
+                "You've been added to {$journal->title}'s staff roster as {$roleLabel}.",
+                route('dashboard'),
+                'Go to Dashboard'
+            ));
+
+            // Notify the journal's EIC too, but only when someone else
+            // (i.e. the Publication Director, overriding via
+            // JournalPolicy::manageStaff()) made the change — an EIC
+            // acting on their own journal doesn't need to be told about
+            // their own action.
+            if ($journal->eic && $actor && $actor->id !== $journal->eic_id) {
+                $journal->eic->notify(new JournalStaffNotification(
+                    "{$actor->first_name} {$actor->last_name} added {$user->first_name} {$user->last_name} to {$journal->title}'s staff roster as {$roleLabel}.",
+                    route('eic.journals.staff.manage', $journal),
+                    'View Journal Staff'
+                ));
+            }
+        }
 
         return redirect()
             ->back()
@@ -110,10 +134,29 @@ class JournalStaffController extends Controller
 
         abort_unless($staff->journal_id === $journal->id, 404);
 
+        // Capture what we need for notifications before the row is gone.
+        $removedUser = $staff->user;
+        $roleLabel = ucfirst($staff->role);
+
         $staff->delete();
 
-        // TODO (Notifications step): notify the removed user, and notify
-        // the journal's EIC too when auth()->id() !== $journal->eic_id.
+        if ($removedUser) {
+            $actor = auth()->user();
+
+            $removedUser->notify(new JournalStaffNotification(
+                "You've been removed from {$journal->title}'s staff roster ({$roleLabel}).",
+                route('dashboard'),
+                'Go to Dashboard'
+            ));
+
+            if ($journal->eic && $actor && $actor->id !== $journal->eic_id) {
+                $journal->eic->notify(new JournalStaffNotification(
+                    "{$actor->first_name} {$actor->last_name} removed {$removedUser->first_name} {$removedUser->last_name} from {$journal->title}'s staff roster ({$roleLabel}).",
+                    route('eic.journals.staff.manage', $journal),
+                    'View Journal Staff'
+                ));
+            }
+        }
 
         return redirect()
             ->back()
