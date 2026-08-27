@@ -214,7 +214,9 @@
                                     </div>
                                 @empty
                                     <div class="p-6 text-center text-sm text-gray-500">
-                                        No recommended reviewers available for this manuscript.
+                                        No reviewers on this journal's staff roster yet.
+                                        Ask your EIC or the Publication Director to add reviewers
+                                        from the journal's Manage Staff page.
                                     </div>
                                 @endforelse
                             </div>
