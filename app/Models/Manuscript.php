@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use App\Models\ManuscriptAnnotation;
 
 class Manuscript extends Model
@@ -50,6 +51,12 @@ class Manuscript extends Model
     public function coAuthors(): HasMany
     {
         return $this->hasMany(CoAuthor::class);
+    }
+
+    public function publicationIssues(): BelongsToMany
+    {
+        return $this->belongsToMany(PublicationIssue::class, 'publication_issue_manuscript')
+            ->withPivot('order');
     }
 
     public function getLatestFile(string $type)

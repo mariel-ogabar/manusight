@@ -37,11 +37,6 @@ class Journal extends Model
         return $this->hasMany(PublicationIssue::class);
     }
 
-    /**
-     * Manuscripts ready to be curated into a Publication Issue: past
-     * production and not already attached to another issue. A manuscript
-     * attached to one issue is not eligible for a second.
-     */
     public function eligibleManuscriptsForIssue()
     {
         return $this->manuscripts()
@@ -58,13 +53,7 @@ class Journal extends Model
         return $this->belongsTo(User::class, 'twg_coordinator_id');
     }
 
-    /**
-     * All roster entries (editors + reviewers) the EIC (or Publication
-     * Director, overriding) has made eligible for assignment on this
-     * journal's manuscripts. This is the authoritative pool — distinct
-     * from activeEditors()/activeReviewers() below, which report who is
-     * *currently assigned* to a manuscript right now.
-     */
+    
     public function staff()
     {
         return $this->hasMany(JournalStaff::class);
