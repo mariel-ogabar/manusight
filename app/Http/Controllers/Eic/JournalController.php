@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Eic;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Eic\UpdateJournalRequest as EicUpdateJournalRequest;
 use App\Models\Journal;
 use App\Models\Manuscript;
 use App\Models\User;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -21,38 +21,23 @@ class JournalController extends Controller
 
     public function show(Journal $journal)
     {
-        abort_unless($journal->eic_id === auth()->id(), 403);
+        $this->authorize('update', $journal);
 
         return view('eic.journals.show', compact('journal'));
     }
 
     public function edit(Journal $journal)
     {
-        abort_unless($journal->eic_id === auth()->id(), 403);
+        $this->authorize('update', $journal);
 
         return view('eic.journals.edit', compact('journal'));
     }
 
-    public function update(Request $request, Journal $journal)
+    public function update(EicUpdateJournalRequest $request, Journal $journal)
     {
-        abort_unless($journal->eic_id === auth()->id(), 403);
+        $this->authorize('update', $journal);
 
-        $validated = $request->validate([
-            'title' => 'required|string|max:255',
-            'abbreviation' => 'required|string|max:100',
-            'acronym' => 'required|string|max:20',
-            'online_issn' => 'nullable|string|max:50',
-            'print_issn' => 'nullable|string|max:50',
-            'cover_image' => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
-            'description' => 'required|string',
-            'ref_prefix' => 'required|string',
-            'ref_year' => 'required|string',
-            'ref_digits' => 'required|integer',
-            'is_active' => 'boolean',
-
-            'terms_and_publication_agreement' => 'nullable|string',
-            'reviewer_guidelines' => 'nullable|string',
-        ]);
+        $validated = $request->validated();
 
         $validated['is_active'] = $request->has('is_active');
 
@@ -79,7 +64,7 @@ class JournalController extends Controller
      */
     public function staff(Journal $journal)
     {
-        abort_unless($journal->eic_id === auth()->id(), 403);
+        $this->authorize('update', $journal);
 
         $manuscriptIds = $journal->manuscripts()->pluck('id');
 
