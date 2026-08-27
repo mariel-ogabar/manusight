@@ -3,10 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Models\User;
+use App\Services\StaffInvitationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Password;
-use Illuminate\Support\Facades\Mail;
-use App\Mail\StaffInvitationMail;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Support\Str;
@@ -24,6 +23,11 @@ class StaffInvitationController extends Controller
         'twg_coordinator',
         'twg_member',
     ];
+
+    public function __construct(
+        private StaffInvitationService $invitations
+    ) {
+    }
 
     public function index()
     {
@@ -46,19 +50,12 @@ class StaffInvitationController extends Controller
             'role' => ['required', 'string', Rule::in(self::STAFF_ROLES)],
         ]);
 
-        $user = User::create([
-            'first_name' => $request->first_name,
-            'middle_initial' => $request->middle_initial,
-            'last_name' => $request->last_name,
-            'email' => $request->email,
-            'password' => null,
-        ]);
-
-        $user->assignRole($request->role);
-
-        $token = Password::getRepository()->create($user);
-
-        Mail::to($user->email)->send(new StaffInvitationMail($user, $token));
+        $this->invitations->inviteNewUser($request->only([
+            'first_name',
+            'middle_initial',
+            'last_name',
+            'email',
+        ]), $request->role);
 
         return redirect()
             ->route('publication-director.staff.index')
