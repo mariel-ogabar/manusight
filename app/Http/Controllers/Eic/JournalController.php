@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Eic;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Eic\UpdateJournalRequest as EicUpdateJournalRequest;
 use App\Models\Journal;
-use Illuminate\Support\Facades\Storage;
 
 class JournalController extends Controller
 {
@@ -39,14 +38,7 @@ class JournalController extends Controller
         $validated['is_active'] = $request->has('is_active');
 
         if ($request->hasFile('cover_image')) {
-            if ($journal->cover_image_path) {
-                Storage::disk('public')->delete($journal->cover_image_path);
-            }
-
-            $path = $request->file('cover_image')
-                ->store('journal_covers', 'public');
-
-            $validated['cover_image_path'] = $path;
+            $validated['cover_image_path'] = $journal->replaceCoverImage($request->file('cover_image'));
         }
 
         $journal->update($validated);

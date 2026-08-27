@@ -7,7 +7,6 @@ use App\Http\Requests\Admin\StoreJournalRequest;
 use App\Http\Requests\Admin\UpdateJournalRequest;
 use App\Models\Journal;
 use App\Models\User;
-use Illuminate\Support\Facades\Storage;
 
 class JournalController extends Controller
 {
@@ -18,9 +17,7 @@ class JournalController extends Controller
 
         // 2. Handle File Upload
         if ($request->hasFile('cover_image')) {
-            // Stores the image in storage/app/public/journal_covers/
-            $path = $request->file('cover_image')->store('journal_covers', 'public');
-            $validated['cover_image_path'] = $path;
+            $validated['cover_image_path'] = (new Journal())->replaceCoverImage($request->file('cover_image'));
         }
 
         // 3. Create the Journal
@@ -65,12 +62,7 @@ class JournalController extends Controller
         $validated['is_active'] = $request->has('is_active');
 
         if ($request->hasFile('cover_image')) {
-            if ($journal->cover_image_path) {
-                Storage::disk('public')->delete($journal->cover_image_path);
-            }
-
-            $path = $request->file('cover_image')->store('journal_covers', 'public');
-            $validated['cover_image_path'] = $path;
+            $validated['cover_image_path'] = $journal->replaceCoverImage($request->file('cover_image'));
         }
 
         $journal->update($validated);
