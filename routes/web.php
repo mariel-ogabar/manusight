@@ -93,6 +93,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/journals/{journal}', [JournalController::class, 'show'])->name('journals.show');
         Route::get('/journals/{journal}/edit', [JournalController::class, 'edit'])->name('journals.edit');
         Route::put('/journals/{journal}', [JournalController::class, 'update'])->name('journals.update');
+        Route::get('/journals/{journal}/staff', [JournalController::class, 'staff'])->name('journals.staff');
 
         // User Management
         Route::get('/staff', [StaffInvitationController::class, 'index'])->name('staff.index');
