@@ -67,13 +67,15 @@ class JournalController extends Controller
         $copyeditors = $journal->activeCopyeditors();
         $typesetters = $journal->activeTypesetters();
         $reviewers = $journal->activeReviewers();
+        $twgCoordinator = $journal->twgCoordinator;
 
         return view('eic.journals.staff', compact(
             'journal',
             'editors',
             'copyeditors',
             'typesetters',
-            'reviewers'
+            'reviewers',
+            'twgCoordinator'
         ));
     }
 }
