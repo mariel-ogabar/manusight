@@ -1258,4 +1258,19 @@ class TwgController extends Controller
             ->route('twg.manuscripts.stage', [$manuscript, 'final_proof_generation'])
             ->with('success', 'Final proof sent to the Author for review.');
     }
+
+    /**
+     * Journal picker for the TWG Coordinator's Publication Issues entry
+     * point. A coordinator can be assigned to more than one journal (see
+     * the whereHas('journal', ...) scoping used elsewhere in this
+     * controller), so the nav can't deep-link straight to a single
+     * journal's twg.journals.issues.index — this lists the journals the
+     * current user coordinates and lets them pick one.
+     */
+    public function journals()
+    {
+        $journals = \App\Models\Journal::where('twg_coordinator_id', auth()->id())->get();
+
+        return view('twg.journals.index', compact('journals'));
+    }
 }

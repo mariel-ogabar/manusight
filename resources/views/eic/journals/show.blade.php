@@ -60,6 +60,11 @@
                    class="inline-flex items-center px-4 py-2 bg-indigo-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-indigo-700">
                     Manage Roster
                 </a>
+
+                <a href="{{ route('eic.journals.issues.index', $journal) }}"
+                   class="inline-flex items-center px-4 py-2 bg-emerald-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-emerald-700">
+                    View Issues
+                </a>
             </div>
 
         </div>

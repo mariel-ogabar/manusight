@@ -219,6 +219,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         // (Layout Compilation uploads happen from the shared detail page,
         // routed below). Deliberately distinct name from twg.issues.* above,
         // which is the unrelated manuscript-level issue tracker.
+        // journals.index is the picker (a coordinator can have >1 journal);
+        // journals.issues.index is the per-journal list it links into.
+        Route::get('/journals', [TwgController::class, 'journals'])->name('journals.index');
         Route::get('/journals/{journal}/issues', [PublicationIssueController::class, 'index'])->name('journals.issues.index');
     });
 
