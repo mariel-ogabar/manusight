@@ -31,6 +31,23 @@ class Journal extends Model
     {
         return $this->hasMany(\App\Models\Manuscript::class);
     }
+
+    public function issues()
+    {
+        return $this->hasMany(PublicationIssue::class);
+    }
+
+    /**
+     * Manuscripts ready to be curated into a Publication Issue: past
+     * production and not already attached to another issue. A manuscript
+     * attached to one issue is not eligible for a second.
+     */
+    public function eligibleManuscriptsForIssue()
+    {
+        return $this->manuscripts()
+            ->where('production_stage', 'ready_for_publication')
+            ->whereDoesntHave('publicationIssues');
+    }
     public function eic()
     {
         return $this->belongsTo(User::class, 'eic_id');
