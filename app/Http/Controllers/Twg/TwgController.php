@@ -28,14 +28,12 @@ class TwgController extends Controller
      * returned_to_twg loops back to awaiting_copyeditor once the
      * TWG Coordinator reassigns the manuscript.
      *
-     * Note: if the Author approves, the flow short-circuits straight
-     * from pending_author to completed (see AuthorWorkflowController::
-     * submitCopyeditingReview) — the Coordinator already cleared the
-     * file before forwarding it, so a second approval is skipped.
-     * author_responded is now only reached when the Author requests
-     * revisions, at which point the Coordinator still decides whether
-     * to send it back to the Copyeditor, forward it to the Author
-     * again, or approve it anyway.
+     * Note: author_responded is reached whether the Author approves or
+     * requests revisions (see AuthorWorkflowController::
+     * submitCopyeditingReview) — either way the Coordinator sees the
+     * Author's comment first and then decides whether to approve it
+     * forward to Typesetting, send it back to the Copyeditor, or
+     * forward it to the Author again.
      */
     public const COPYEDITING_SUBSTAGES = [
         'awaiting_copyeditor' => 'Awaiting Copyeditor',
@@ -938,13 +936,10 @@ class TwgController extends Controller
      * Pull a manuscript back from Typesetting & Layout Review into
      * Copyediting Review.
      *
-     * Safety valve for the Author auto-approval fast path: since an
-     * Author "approve" skips the Coordinator's second sign-off and
-     * jumps straight to Typesetting, the Coordinator needs a way to
-     * catch something they (or the Author) missed before it reaches
-     * Final Proof Generation. Only available while the manuscript is
-     * still sitting in Typesetting & Layout Review — once the
-     * Typesetter has approved it forward, this door closes.
+     * Safety valve in case something is missed before the manuscript
+     * reaches Final Proof Generation. Only available while the
+     * manuscript is still sitting in Typesetting & Layout Review —
+     * once the Typesetter has approved it forward, this door closes.
      */
     public function revertToCopyediting(
         Request $request,

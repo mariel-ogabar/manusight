@@ -151,8 +151,22 @@ class AuthorWorkflowController extends Controller
         $authorFeedbackHistory = collect();
 
         if ($stage === 'copyediting_review') {
-            $copyeditedFile = $manuscript->getLatestFile('copyedited');
             $copyeditingSubstage = $manuscript->copyediting_substage ?? 'awaiting_copyeditor';
+
+            // Don't expose the copyedited file to the Author until the
+            // TWG Coordinator has actually forwarded it. Before that
+            // (awaiting_copyeditor / in_review) the file may still be
+            // the Copyeditor's unreviewed working draft, or the
+            // Coordinator's own working file — not yet cleared to show
+            // the Author.
+            $copyeditedFile = in_array($copyeditingSubstage, [
+                'pending_author',
+                'author_responded',
+                'approved',
+                'completed',
+            ], true)
+                ? $manuscript->getLatestFile('copyedited')
+                : null;
 
             // Notes the TWG Coordinator left when forwarding to the Author.
             $forwardFeedback = $manuscript->feedbacks
@@ -260,7 +274,8 @@ class AuthorWorkflowController extends Controller
      * them by the TWG Coordinator: approve it, or flag it as
      * needing further revision. Either way this hands the manuscript
      * back to the TWG Coordinator (pending_author -> author_responded)
-     * for their final review/approval.
+     * for their final review/approval — the Coordinator sees the
+     * Author's comment and only then forwards it on to Typesetting.
      */
     public function submitCopyeditingReview(Request $request, Manuscript $manuscript)
     {
@@ -304,55 +319,34 @@ class AuthorWorkflowController extends Controller
             'recommendation' => $isApproval ? 'author_approved' : 'author_needs_revision',
         ]);
 
-        // Author approval is the final sign-off on a file the TWG
-        // Coordinator already cleared before forwarding it. Re-routing
-        // that back to the Coordinator for a second approval click
-        // would just be a rubber stamp, so we skip straight to
-        // Typesetting & Layout Review here. "Needs revision" still
-        // requires the Coordinator's judgment call (send back to the
-        // Copyeditor vs. something else), so that path is unchanged.
-        if ($isApproval) {
-            $manuscript->update([
-                'copyediting_substage' => 'completed',
-                'production_stage'     => 'typesetting_layout_review',
-                'typesetting_substage' => 'awaiting_typesetter',
-            ]);
-
-            if ($manuscript->journal && $manuscript->journal->twgCoordinator) {
-                $manuscript->journal->twgCoordinator->notify(new ManuscriptNotification(
-                    "Author approved the copyedited manuscript ({$manuscript->reference_no}). It has moved directly to Typesetting & Layout Review.",
-                    route('twg.manuscripts.stage', [$manuscript, 'typesetting_layout_review'])
-                ));
-            }
-
-            if ($manuscript->assignedTypesetter) {
-                $manuscript->assignedTypesetter->notify(new ManuscriptNotification(
-                    "Manuscript {$manuscript->reference_no} has passed copyediting review and is ready for typesetting and layout review.",
-                    route('twg.manuscripts.stage', [$manuscript, 'typesetting_layout_review'])
-                ));
-            }
-
-            // No flash message here on purpose — the status banner on
-            // the page already tells the Author it was approved and
-            // where it moved to, so a flash would just duplicate it.
-            return redirect()
-                ->route('author.manuscripts.stage', [$manuscript, 'copyediting_review']);
-        }
-
+        // Either decision hands the manuscript back to the TWG
+        // Coordinator rather than advancing it directly — the
+        // Coordinator needs to see the Author's comment first, and
+        // only the Coordinator's own "Approve" action (in
+        // TwgController::submitCopyeditingReview) forwards it on to
+        // Typesetting & Layout Review.
         $manuscript->update([
             'copyediting_substage' => 'author_responded',
         ]);
 
         if ($manuscript->journal && $manuscript->journal->twgCoordinator) {
+            $notificationMessage = $isApproval
+                ? "Author approved the copyedited manuscript ({$manuscript->reference_no}). Please review their comment and forward it to Typesetting."
+                : "Author requested revisions on manuscript ({$manuscript->reference_no}). Please review their feedback.";
+
             $manuscript->journal->twgCoordinator->notify(new ManuscriptNotification(
-                "Author requested revisions on manuscript ({$manuscript->reference_no}). Please review their feedback.",
+                $notificationMessage,
                 route('twg.manuscripts.stage', [$manuscript, 'copyediting_review'])
             ));
         }
 
+        $successMessage = $isApproval
+            ? 'Your approval has been sent to the TWG Coordinator for final review.'
+            : 'Your revision request has been sent to the TWG Coordinator.';
+
         return redirect()
             ->route('author.manuscripts.stage', [$manuscript, 'copyediting_review'])
-            ->with('success', 'Your revision request has been sent to the TWG Coordinator.');
+            ->with('success', $successMessage);
     }
 
     /**

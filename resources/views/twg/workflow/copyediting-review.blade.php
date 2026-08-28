@@ -499,9 +499,6 @@
                             @if($copyeditingSubstage === 'author_responded')
                                 <div class="p-3 rounded-xl border text-xs font-medium {{ $authorApproved ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-amber-50 border-amber-200 text-amber-800' }}">
                                     @if($authorApproved)
-                                        {{-- Legacy state: manuscripts approved by the Author before this
-                                             workflow shortcut existed still land here. New approvals go
-                                             straight to Typesetting without stopping for a second sign-off. --}}
                                         The Author approved this file. You can Approve to send it to Typesetting, or Return to TWG if you'd still like changes made.
                                     @else
                                         The Author requested revisions (see their comments above). You can Forward to Author again for their sign-off, or Approve now to send this fixed version straight to Typesetting without a second Author review.
