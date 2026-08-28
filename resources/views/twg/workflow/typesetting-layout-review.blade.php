@@ -175,7 +175,10 @@
                     <!-- TYPESET FILE — the Typesetter's latest submitted work. Stays visible
                          to the Coordinator and Typesetter at every sub-stage once it exists,
                          including after approval, so it's never lost from view. -->
-                    @if($typesetFile)
+                    <!-- TYPESET FILE — the Typesetter's latest submitted work. Shown standalone
+                         except when the Coordinator's decision card below is showing, since that
+                         card nests the file inline (matching the Copyediting Review page pattern). -->
+                    @if($typesetFile && !($isCoordinator && $typesettingSubstage === 'in_review'))
                         <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
                             <div class="border-b pb-3">
                                 <h3 class="text-lg font-bold text-gray-900">Typeset Manuscript</h3>
@@ -199,24 +202,24 @@
                                         <p class="text-xs text-gray-500 mt-0.5">v{{ $typesetFile->version ?? 1 }}</p>
                                     </div>
                                 </div>
-                                <a href="{{ route('manuscripts.preview', [$manuscript->id, $typesetFile->id]) }}" class="text-gray-400 hover:text-indigo-600 transition" title="Preview File">
-                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-                                    </svg>
-                                </a>
-                                <a href="{{ Storage::url($typesetFile->file_path) }}" target="_blank" class="text-gray-400 hover:text-indigo-600" title="Download File">
-                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-                                </a>
+                                <div class="flex items-center space-x-3">
+                                    <a href="{{ route('manuscripts.preview', [$manuscript->id, $typesetFile->id]) }}" class="text-gray-400 hover:text-indigo-600 transition" title="Preview File">
+                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                        </svg>
+                                    </a>
+                                    <a href="{{ Storage::url($typesetFile->file_path) }}" target="_blank" class="text-gray-400 hover:text-indigo-600" title="Download File">
+                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                    </a>
+                                </div>
                             </div>
                         </div>
                     @endif
 
-                    <!-- TWG COORDINATOR: MANUSCRIPT READY FOR REVIEW — kept
-                         directly under Typeset Manuscript so "the file above"
-                         is spatially true and the action sits right next to
-                         what it's acting on, instead of after Return History
-                         and Typesetter Notes. -->
+                    <!-- TWG COORDINATOR: MANUSCRIPT READY FOR REVIEW — file is nested
+                         inline here (not in a separate card above) to match the
+                         Copyediting Review page's single-card pattern. -->
                     @if($isCoordinator && $typesettingSubstage === 'in_review')
                         <div class="bg-white p-6 shadow sm:rounded-lg space-y-4 border-l-4 border-indigo-600">
 
@@ -224,7 +227,7 @@
                                 <h3 class="text-lg font-bold text-gray-900">Manuscript is Ready for Typesetting Review</h3>
                                 <p class="text-xs text-gray-500">
                                     @if($typesetFile)
-                                        The Typesetter has finished and passed along the file above. Review it, then approve or return it for revision.
+                                        The Typesetter has finished and passed along the file below. Review it, then approve or return it for revision.
                                     @else
                                         The Typesetter has marked this manuscript ready, but no file is attached. Check their note below, or return it to the Typesetter to attach one.
                                     @endif
@@ -233,6 +236,40 @@
                                     @endif
                                 </p>
                             </div>
+
+                            @if($typesetFile)
+                                <div class="p-4 border border-gray-200 rounded-lg flex items-center justify-between bg-gray-50/50">
+                                    <div class="flex items-center space-x-3">
+                                        <div class="text-indigo-600">
+                                            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                                        </div>
+                                        <div>
+                                            <div class="flex items-center space-x-2">
+                                                <a href="{{ route('manuscripts.preview', [$manuscript->id, $typesetFile->id]) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 text-sm hover:underline">
+                                                    {{ $typesetFile->original_name ?: basename($typesetFile->file_path) }}
+                                                </a>
+                                                <span class="px-2 py-0.5 text-[10px] font-bold bg-gray-200 text-gray-700 rounded uppercase">typeset</span>
+                                            </div>
+                                            <p class="text-xs text-gray-500 mt-0.5">v{{ $typesetFile->version ?? 1 }}</p>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center space-x-3">
+                                        <a href="{{ route('manuscripts.preview', [$manuscript->id, $typesetFile->id]) }}" class="text-gray-400 hover:text-indigo-600 transition" title="Preview File">
+                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                            </svg>
+                                        </a>
+                                        <a href="{{ Storage::url($typesetFile->file_path) }}" target="_blank" class="text-gray-400 hover:text-indigo-600" title="Download File">
+                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                        </a>
+                                    </div>
+                                </div>
+                            @else
+                                <div class="p-4 text-center text-sm text-gray-500 bg-gray-50 rounded-lg border border-dashed">
+                                    The Typesetter did not attach a file. Check their note below.
+                                </div>
+                            @endif
                         </div>
                     @endif
 
