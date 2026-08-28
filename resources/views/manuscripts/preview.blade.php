@@ -1,21 +1,49 @@
 <x-app-layout>
     @php
-        $previewPath = $mainFile ? ($mainFile->pdf_preview_path ?? $mainFile->file_path) : '';
+        $mainFile = $mainFile ?? null;
+        
         $fileName = $mainFile ? ($mainFile->original_name ?? basename($mainFile->file_path)) : 'Document Preview';
-    
+        
         $fileExtension = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
-
+        $previewPdfUrl = ($mainFile && !empty($mainFile->file_path)) ? Storage::url($mainFile->file_path) : '';
+        
         $isFeedback = request()->query('type') === 'feedback';
+        $isReviewerAttachment = isset($isReviewerAttachment) ? $isReviewerAttachment : (request()->query('type') === 'reviewer_attachment');
+        
+        /*$mainFile = $mainFile ?? null;
+        
+        $isFeedback = request()->query('type') === 'feedback';
+        $isReviewerAttachment = isset($isReviewerAttachment) ? $isReviewerAttachment : (request()->query('type') === 'reviewer_attachment');
+        
+        $isTwgStage = !$isReviewerAttachment && !$isFeedback && in_array($manuscript->stage ?? '', ['twg_endorsement', 'production']);
+        
+        $fileName = $mainFile ? ($mainFile->original_name ?? basename($mainFile->file_path)) : 'Document Preview';
+        $originalExtension = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
 
-        if ($isFeedback) {
-            $previewPdfUrl = $previewPath ? Storage::url($previewPath) : '';
-        } elseif (isset($isReviewerAttachment) && $isReviewerAttachment) {
-            $previewPdfUrl = $mainFile ? route('reviewer.attachment.stream', ['attachment' => $mainFile->id]) : '';
+        if ($isTwgStage) {
+            $previewPath = $mainFile ? $mainFile->file_path : '';
+            $fileExtension = $originalExtension;
         } else {
-            $previewPdfUrl = $mainFile ? route('files.stream', ['file' => $mainFile->id]) : '';
+            $hasPdfPreview = $mainFile && !empty($mainFile->pdf_preview_path);
+            $previewPath = $hasPdfPreview ? $mainFile->pdf_preview_path : ($mainFile->file_path ?? '');
+            
+            if ($isReviewerAttachment && !$hasPdfPreview) {
+                $fileExtension = $originalExtension;
+            } else {
+                $fileExtension = $hasPdfPreview ? 'pdf' : $originalExtension;
+            }
         }
 
-        $fileName = $mainFile ? ($mainFile->original_name ?? basename($mainFile->file_path)) : 'Document Preview';
+        if ($isFeedback || $isReviewerAttachment) {
+            $previewPdfUrl = $previewPath ? Storage::url($previewPath) : '';
+        } else {
+            if ($isTwgStage) {
+                $previewPdfUrl = ($mainFile && !empty($mainFile->file_path)) ? Storage::url($mainFile->file_path) : '';
+            } else {
+                $hasPdfPreview = $mainFile && !empty($mainFile->pdf_preview_path);
+                $previewPdfUrl = $hasPdfPreview ? Storage::url($mainFile->pdf_preview_path) : (($mainFile && !empty($mainFile->file_path)) ? Storage::url($mainFile->file_path) : '');
+            }
+        }*/
         
         $user = auth()->user();
         $isReviewerInvited = false;

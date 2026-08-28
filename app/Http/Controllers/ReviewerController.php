@@ -255,7 +255,8 @@ class ReviewerController extends Controller
                 $originalName = $file->getClientOriginalName();
                 $originalPath = $file->store('reviewer-attachments', 'public');
                 
-                $pdfPath = $this->convertToPdf($originalPath, 'reviewer-attachments/previews');
+                $extension = strtolower($file->getClientOriginalExtension());
+                $pdfPath = ($extension === 'pdf') ? $originalPath : null;
 
                 $review->attachments()->create([
                     'file_path' => $originalPath,

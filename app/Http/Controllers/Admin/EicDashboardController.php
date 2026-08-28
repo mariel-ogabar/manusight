@@ -124,7 +124,6 @@ class EicDashboardController extends Controller
 
         if ($request->hasFile('eic_feedback_file')) {
             $uploadedFile = $request->file('eic_feedback_file');
-            
             $originalName = $uploadedFile->getClientOriginalName();
             
             $filePath = $uploadedFile->storeAs(
@@ -134,12 +133,7 @@ class EicDashboardController extends Controller
             );
             
             $extension = strtolower($uploadedFile->getClientOriginalExtension());
-
-            if ($extension === 'pdf') {
-                $pdfPreviewPath = $filePath;
-            } else {
-                $pdfPreviewPath = $this->convertToPdf($filePath, 'manuscripts/previews');
-            }
+            $pdfPreviewPath = ($extension === 'pdf') ? $filePath : null; 
         }
 
         EditorialFeedback::create([
@@ -163,6 +157,17 @@ class EicDashboardController extends Controller
                 'is_selected' => true,
                 'round_assigned' => $manuscript->current_round ?? 1
             ]);
+
+            $selectedFiles = $manuscript->files()->whereIn('id', $request->input('selected_files'))->get();
+            foreach ($selectedFiles as $file) {
+                $extension = strtolower(pathinfo($file->file_path, PATHINFO_EXTENSION));
+                
+                // Kung ito ay Word doc at wala pang pdf_preview_path, i-convert na ngayon
+                if (in_array($extension, ['docx', 'doc']) && empty($file->pdf_preview_path)) {
+                    $convertedPath = $this->convertToPdf($file->file_path, 'manuscripts/previews');
+                    $file->update(['pdf_preview_path' => $convertedPath]);
+                }
+            }
         }
 
         // 3. I-update ang stage ng manuscript
@@ -250,7 +255,6 @@ class EicDashboardController extends Controller
             foreach ($request->file('revision_files') as $file) {
                 $originalName = $file->getClientOriginalName();
                 
-                // 🟢 I-store gamit ang orihinal na filename para hindi maging hash string
                 $path = $file->storeAs(
                     "manuscripts/{$manuscript->id}/feedback", 
                     time() . '_' . $originalName, 
@@ -259,15 +263,34 @@ class EicDashboardController extends Controller
                 
                 $filePaths[] = $path;
 
-                // 🟢 I-convert sa PDF kung sakaling docx/doc para gumana ang preview
                 $extension = strtolower($file->getClientOriginalExtension());
-                if ($extension === 'pdf') {
-                    $pdfPreviewPaths[] = $path;
-                } else {
-                    $pdfPreviewPaths[] = $this->convertToPdf($path, 'manuscripts/previews');
-                }
+                $pdfPreviewPaths[] = ($extension === 'pdf') ? $path : null;
             }
         }
+
+       if ($request->decision === 'accept' && $request->has('selected_file_ids')) {
+            // 🟢 HUWAG GALAWIN ANG LAHAT. I-update lamang ang is_selected para sa mga tiyak na napiling ID 
+            // habang sinisigurong naka-tali ito sa kasalukuyang round ($manuscript->current_round).
+            $currentRound = $manuscript->current_round ?? 1;
+
+            // I-unselect muna ang mga nasa kasalukuyang round para malinis ang pagpili
+            $manuscript->files()->where('round_assigned', $currentRound)->update(['is_selected' => false]);
+
+            // I-set ang is_selected sa mga pinili ng EIC
+            $manuscript->files()->whereIn('id', $request->input('selected_file_ids'))->update([
+                'is_selected' => true,
+                'round_assigned' => $currentRound
+            ]);
+
+            $selectedFiles = $manuscript->files()->whereIn('id', $request->input('selected_file_ids'))->get();
+            foreach ($selectedFiles as $file) {
+                $extension = strtolower(pathinfo($file->file_path, PATHINFO_EXTENSION));
+                if (in_array($extension, ['docx', 'doc']) && empty($file->pdf_preview_path)) {
+                    $convertedPath = $this->convertToPdf($file->file_path, 'manuscripts/previews');
+                    $file->update(['pdf_preview_path' => $convertedPath]);
+                }
+            }
+       }
 
         $remarks = $request->remarks ?? 'Final decision processed.';
 

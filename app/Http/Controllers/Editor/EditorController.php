@@ -11,9 +11,11 @@ use App\Models\User;
 use App\Models\EditorialFeedback;
 use App\Notifications\ManuscriptNotification;
 use Illuminate\Validation\Rule;
+use App\Traits\ConvertsDocumentsToPdf;
 
 class EditorController extends Controller
 {
+    use ConvertsDocumentsToPdf;
     public function index(Request $request)
     {
         /** @var User $user */
@@ -450,7 +452,20 @@ class EditorController extends Controller
                     $newFileEntry = $originalFile->replicate(); 
                     $newFileEntry->round_assigned = $nextRound; 
                     $newFileEntry->is_selected = true;          
-                    $newFileEntry->save();                      
+                    
+                    if (!empty($originalFile->pdf_preview_path)) {
+                        $newFileEntry->pdf_preview_path = $originalFile->pdf_preview_path;
+                    } else {
+                        $extension = strtolower(pathinfo($originalFile->file_path, PATHINFO_EXTENSION));
+                        if ($extension === 'pdf') {
+                            $newFileEntry->pdf_preview_path = $originalFile->file_path;
+                        } elseif (in_array($extension, ['docx', 'doc'])) {
+                            // I-convert sa PDF para sa preview ng reviewers
+                            $newFileEntry->pdf_preview_path = $this->convertToPdf($originalFile->file_path, 'manuscripts/previews');
+                        }
+                    }
+
+                    $newFileEntry->save();
                 }
             }
 
