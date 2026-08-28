@@ -352,21 +352,29 @@
                         </div>
                     @endif
 
-                    <!-- COPYEDITING DETAILS -->
+                    <!-- PRODUCTION DETAILS -->
                     <div class="bg-white p-6 shadow sm:rounded-lg space-y-5">
 
-                        <div class="border-b pb-3 flex items-center justify-between">
-                            <div>
-                                <h3 class="text-lg font-bold text-gray-900">
-                                    Copyediting Details
-                                </h3>
-                                <p class="text-xs text-gray-500">
-                                    Current progress of the copyediting sub-stage.
-                                </p>
-                            </div>
+                        <div class="border-b pb-3">
+                            <h3 class="text-lg font-bold text-gray-900">
+                                Production Details
+                            </h3>
+                            <p class="text-xs text-gray-500">
+                                Current progress of the copyediting and typesetting sub-stages.
+                            </p>
+                        </div>
 
+                        <div class="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-200">
+                            <span class="text-xs font-bold text-gray-700 uppercase tracking-wide">Copyediting</span>
                             <span class="px-3 py-1 rounded-full text-xs font-bold uppercase {{ $substageBadgeColors }}">
                                 {{ $copyeditingSubstageLabel }}
+                            </span>
+                        </div>
+
+                        <div class="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-200">
+                            <span class="text-xs font-bold text-gray-700 uppercase tracking-wide">Typesetting</span>
+                            <span class="px-3 py-1 rounded-full text-xs font-bold uppercase bg-yellow-100 text-yellow-800">
+                                Pending
                             </span>
                         </div>
 
@@ -579,14 +587,9 @@
                         @if($isCoordinator)
                             <!-- COPYEDITOR -->
                             <div class="p-3 bg-gray-50 rounded-xl border border-gray-200 text-xs text-gray-700 space-y-1">
-                                <div class="flex items-center justify-between">
-                                    <p class="font-bold text-gray-900 uppercase tracking-wide">
-                                        Copyeditor
-                                    </p>
-                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase {{ $substageBadgeColors }}">
-                                        {{ $copyeditingSubstageLabel }}
-                                    </span>
-                                </div>
+                                <p class="font-bold text-gray-900 uppercase tracking-wide">
+                                    Copyeditor
+                                </p>
 
                                 @if($manuscript->assignedCopyeditor)
                                     <p>
@@ -600,16 +603,11 @@
                                 @endif
                             </div>
 
-                            <!-- TYPESETTING DETAILS (PENDING SIGN) -->
+                            <!-- TYPESETTING DETAILS -->
                             <div class="p-3 bg-gray-50 rounded-xl border border-gray-200 text-xs text-gray-700 space-y-1">
-                                <div class="flex items-center justify-between">
-                                    <p class="font-bold text-gray-900 uppercase tracking-wide">
-                                        Typesetting Details
-                                    </p>
-                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-yellow-100 text-yellow-800">
-                                        Pending Sign
-                                    </span>
-                                </div>
+                                <p class="font-bold text-gray-900 uppercase tracking-wide">
+                                    Typesetting Details
+                                </p>
 
                                 @if($manuscript->assignedTypesetter)
                                     <p>
