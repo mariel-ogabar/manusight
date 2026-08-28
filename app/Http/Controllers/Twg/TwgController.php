@@ -1230,8 +1230,13 @@ class TwgController extends Controller
         }
 
         $request->validate([
-            'proof_file' => 'required|file|mimes:pdf|max:20480',
-            'remarks'    => 'nullable|string|max:2000',
+            'proof_file'    => 'required|file|mimes:pdf|max:20480',
+            'remarks'       => 'nullable|string|max:2000',
+            'doi'           => 'nullable|string|max:255',
+            'volume'        => 'nullable|string|max:50',
+            'issue_number'  => 'nullable|string|max:50',
+            'starting_page' => 'nullable|integer|min:1',
+            'published_at'  => 'nullable|date',
         ]);
 
         $this->storeVersionedFile(
@@ -1244,8 +1249,45 @@ class TwgController extends Controller
 
         $this->logFeedback($manuscript, 'final_proof_generation', $request->remarks, 'generated');
 
+        // Auto-generate the DOI from the journal's configured prefix/year,
+        // same collision-avoidance approach as reference_no in
+        // ManuscriptController::store(). Only runs if the coordinator left
+        // the DOI field blank and the journal has DOI generation configured
+        // — an explicitly typed DOI always wins.
+        $doi = $request->doi;
+
+        if (!$doi && $manuscript->journal?->doi_prefix) {
+            $journal = $manuscript->journal;
+
+            $latestWithDoi = Manuscript::where('journal_id', $journal->id)
+                ->whereNotNull('doi')
+                ->latest('id')
+                ->first();
+
+            if ($latestWithDoi && preg_match('/\.(\d+)$/', $latestWithDoi->doi, $matches)) {
+                $nextNumber = intval($matches[1]) + 1;
+            } else {
+                $nextNumber = $journal->doi_start_number ?? 1;
+            }
+
+            do {
+                $candidateDoi = "{$journal->doi_prefix}.{$journal->doi_year}.{$nextNumber}";
+                $exists = Manuscript::where('doi', $candidateDoi)->exists();
+                if ($exists) {
+                    $nextNumber++;
+                }
+            } while ($exists);
+
+            $doi = $candidateDoi;
+        }
+
         $manuscript->update([
             'final_proof_substage' => 'pending_author_review',
+            'doi'                  => $doi,
+            'volume'               => $request->volume,
+            'issue_number'         => $request->issue_number,
+            'starting_page'        => $request->starting_page,
+            'published_at'         => $request->published_at,
         ]);
 
         if ($manuscript->user) {

@@ -176,6 +176,41 @@
                                 </a>
                             </div>
 
+                            @if($manuscript->doi || $manuscript->volume || $manuscript->issue_number || $manuscript->starting_page || $manuscript->published_at)
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                                    @if($manuscript->doi)
+                                        <div class="p-2 bg-gray-50 rounded-lg border border-gray-200">
+                                            <span class="font-bold text-gray-500 uppercase block">DOI</span>
+                                            <span class="text-gray-800">{{ $manuscript->doi }}</span>
+                                        </div>
+                                    @endif
+                                    @if($manuscript->volume)
+                                        <div class="p-2 bg-gray-50 rounded-lg border border-gray-200">
+                                            <span class="font-bold text-gray-500 uppercase block">Volume</span>
+                                            <span class="text-gray-800">{{ $manuscript->volume }}</span>
+                                        </div>
+                                    @endif
+                                    @if($manuscript->issue_number)
+                                        <div class="p-2 bg-gray-50 rounded-lg border border-gray-200">
+                                            <span class="font-bold text-gray-500 uppercase block">Issue No.</span>
+                                            <span class="text-gray-800">{{ $manuscript->issue_number }}</span>
+                                        </div>
+                                    @endif
+                                    @if($manuscript->starting_page)
+                                        <div class="p-2 bg-gray-50 rounded-lg border border-gray-200">
+                                            <span class="font-bold text-gray-500 uppercase block">Pages</span>
+                                            <span class="text-gray-800">{{ $manuscript->starting_page }}–{{ $manuscript->starting_page + ($manuscript->page_count ?? 1) - 1 }}</span>
+                                        </div>
+                                    @endif
+                                    @if($manuscript->published_at)
+                                        <div class="p-2 bg-gray-50 rounded-lg border border-gray-200">
+                                            <span class="font-bold text-gray-500 uppercase block">Published</span>
+                                            <span class="text-gray-800">{{ \Carbon\Carbon::parse($manuscript->published_at)->format('M d, Y') }}</span>
+                                        </div>
+                                    @endif
+                                </div>
+                            @endif
+
                             @if($finalProofNote && !empty(trim($finalProofNote->remarks ?? '')))
                                 <div>
                                     <span class="text-xs font-bold text-gray-500 uppercase">Coordinator's Notes:</span>
@@ -210,6 +245,42 @@
                                     </label>
                                     <input type="file" name="proof_file" accept=".pdf" required
                                         class="block w-full text-sm text-gray-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                    <div class="space-y-1">
+                                        <label class="block text-xs font-bold text-gray-700 uppercase">DOI</label>
+                                        <input type="text" name="doi" value="{{ old('doi', $manuscript->doi) }}"
+                                            placeholder="{{ $manuscript->journal?->doi_prefix ? 'Leave blank to auto-generate' : '10.66206/eduheart.2026.332' }}"
+                                            class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500" />
+                                    </div>
+                                    <div class="space-y-1">
+                                        <label class="block text-xs font-bold text-gray-700 uppercase">Volume</label>
+                                        <input type="text" name="volume" value="{{ old('volume', $manuscript->volume) }}"
+                                            placeholder="3"
+                                            class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500" />
+                                    </div>
+                                    <div class="space-y-1">
+                                        <label class="block text-xs font-bold text-gray-700 uppercase">Issue No.</label>
+                                        <input type="text" name="issue_number" value="{{ old('issue_number', $manuscript->issue_number) }}"
+                                            placeholder="3"
+                                            class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500" />
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div class="space-y-1">
+                                        <label class="block text-xs font-bold text-gray-700 uppercase">Starting Page</label>
+                                        <input type="number" min="1" name="starting_page" value="{{ old('starting_page', $manuscript->starting_page) }}"
+                                            placeholder="e.g. 45"
+                                            class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500" />
+                                        <p class="text-[11px] text-gray-400">Where this article lands within the issue, not the article's own page count.</p>
+                                    </div>
+                                    <div class="space-y-1">
+                                        <label class="block text-xs font-bold text-gray-700 uppercase">Publication Date</label>
+                                        <input type="date" name="published_at" value="{{ old('published_at', optional($manuscript->published_at)->format('Y-m-d')) }}"
+                                            class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500" />
+                                    </div>
                                 </div>
 
                                 <div>
