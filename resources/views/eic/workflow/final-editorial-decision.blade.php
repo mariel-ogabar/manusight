@@ -11,15 +11,26 @@
         $currentActiveRound = $manuscript->current_round ?? 1;
         $isPastRound = $round < $currentActiveRound;
         
-        $hasEicDecisionThisRound = $manuscript->feedbacks
+        $latestEicDecisionThisRound = $manuscript->feedbacks
             ->where('role_type', 'eic')
             ->where('round', $round)
-            ->isNotEmpty();
+            ->sortByDesc('created_at')
+            ->first();
 
         $twgReturnFeedbacks = $manuscript->feedbacks
             ->where('role_type', 'twg')
             ->where('recommendation', 'not_endorse')
             ->sortByDesc('created_at');
+
+        // If the TWG (via twg-endorsement) sent the manuscript back to Final
+        // Editorial Decision AFTER the EIC's latest decision this round, that
+        // decision has been overturned — the EIC needs to decide again, so it
+        // no longer counts as "already decided" for locking purposes.
+        $latestTwgReturn = $twgReturnFeedbacks->first();
+        $wasReturnedAfterDecision = $latestEicDecisionThisRound && $latestTwgReturn
+            && $latestTwgReturn->created_at->gt($latestEicDecisionThisRound->created_at);
+
+        $hasEicDecisionThisRound = $latestEicDecisionThisRound && !$wasReturnedAfterDecision;
 
         $isDecisionLocked = $isFinalCompleted || $isPastRound || ($hasEicDecisionThisRound && in_array($manuscript->stage, ['final_editorial_decision', 'production', 'rejected']));
 
