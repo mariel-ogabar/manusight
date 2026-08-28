@@ -6,7 +6,6 @@
     // component uses $manuscript->current_round.
     $subStages = [
         'copyediting_review'        => 'Copyediting',
-        'typesetting_layout_review' => 'Typesetting',
         'final_proof_generation'    => 'Final Proof',
     ];
     $subStageKeys = array_keys($subStages);
