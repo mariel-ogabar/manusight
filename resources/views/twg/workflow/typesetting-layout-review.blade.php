@@ -121,9 +121,13 @@
                 <div class="lg:col-span-2 space-y-6">
 
                     <!-- COPYEDITED FILE — what the Typesetter downloads to start their work.
-                         Hidden once the Typesetter has passed along their typeset file;
-                         from that point on, the Typeset Manuscript below is the working file. -->
-                    @if($typesettingSubstage === 'awaiting_typesetter')
+                         Hidden once a typeset file exists (mirrors "Manuscript
+                         File" on the Copyediting Review page, hidden once a
+                         copyedited file exists) — from that point on, the
+                         Typeset Manuscript below is the working file, even if
+                         the manuscript later loops back through
+                         awaiting_typesetter on a revision round. -->
+                    @if(!$typesetFile)
                         <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
                             <div class="border-b pb-3">
                                 <h3 class="text-lg font-bold text-gray-900">Copyedited Manuscript</h3>
@@ -269,12 +273,15 @@
                         </div>
                     @endif
 
-                    <!-- RETURN HISTORY — visible to both the assigned Typesetter and the TWG Coordinator -->
-                    @if($isAssignedTypesetter || $isCoordinator)
-                        @php
-                            $typesettingReturnHistory = $typesettingHistory->where('recommendation', 'return_to_twg')->values();
-                        @endphp
-
+                    <!-- RETURN HISTORY — visible to both the assigned Typesetter
+                         and the TWG Coordinator, but only once there's actually
+                         a return on record (mirrors the Copyediting Review
+                         page's Return History, which is likewise absent on a
+                         manuscript's first, un-returned pass). -->
+                    @php
+                        $typesettingReturnHistory = $typesettingHistory->where('recommendation', 'return_to_twg')->values();
+                    @endphp
+                    @if(($isAssignedTypesetter || $isCoordinator) && $typesettingReturnHistory->isNotEmpty())
                         <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
                             <div class="border-b pb-3">
                                 <h3 class="text-lg font-bold text-gray-900">Return History</h3>
@@ -286,7 +293,7 @@
                             </div>
 
                             <div class="space-y-4">
-                                @forelse($typesettingReturnHistory as $entry)
+                                @foreach($typesettingReturnHistory as $entry)
                                     <div class="p-4 border rounded-xl bg-red-50/35 border-red-100 space-y-2">
                                         <div class="flex justify-between items-center border-b border-red-100 pb-2">
                                             <span class="px-3 py-1 text-[11px] font-extrabold uppercase rounded-md bg-red-100 text-red-700">
@@ -303,16 +310,11 @@
                                             </div>
                                         @endif
                                     </div>
-                                @empty
-                                    <div class="p-4 text-center text-xs text-gray-500 bg-gray-50 rounded-xl border border-dashed">
-                                        {{ $isAssignedTypesetter
-                                            ? "This manuscript has not been returned to you. It's your first pass at typesetting."
-                                            : 'You have not returned this manuscript to the Typesetter yet.' }}
-                                    </div>
-                                @endforelse
+                                @endforeach
                             </div>
                         </div>
                     @endif
+
 
                     <!-- TYPESETTER NOTES HISTORY — visible to both the assigned
                          Typesetter and the TWG Coordinator. start_review fires
@@ -367,19 +369,34 @@
 
                     <!-- TWG COORDINATOR: MANUSCRIPT READY FOR REVIEW -->
 
-                    <!-- TYPESETTING DETAILS -->
+                    <!-- PRODUCTION DETAILS — Coordinator/EIC only, mirrors the
+                         Copyediting Review page's own "Production Details"
+                         panel: both sub-stages shown together, gated the same
+                         way. TWG Members (e.g. the assigned Copyeditor, who
+                         can also reach this page) shouldn't see cross-role
+                         progress; the Typesetter's own instructions are
+                         already shown to them separately above. -->
+                    @if($isCoordinator)
                     <div class="bg-white p-6 shadow sm:rounded-lg space-y-5">
 
-                        <div class="border-b pb-3 flex items-center justify-between">
-                            <div>
-                                <h3 class="text-lg font-bold text-gray-900">
-                                    Typesetting Details
-                                </h3>
-                                <p class="text-xs text-gray-500">
-                                    Current progress of the typesetting sub-stage.
-                                </p>
-                            </div>
+                        <div class="border-b pb-3">
+                            <h3 class="text-lg font-bold text-gray-900">
+                                Production Details
+                            </h3>
+                            <p class="text-xs text-gray-500">
+                                Current progress of the copyediting and typesetting sub-stages.
+                            </p>
+                        </div>
 
+                        <div class="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-200">
+                            <span class="text-xs font-bold text-gray-700 uppercase tracking-wide">Copyediting Review</span>
+                            <span class="px-3 py-1 rounded-full text-xs font-bold uppercase bg-emerald-100 text-emerald-800">
+                                {{ $copyeditingSubstageLabel }}
+                            </span>
+                        </div>
+
+                        <div class="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-200">
+                            <span class="text-xs font-bold text-gray-700 uppercase tracking-wide">Typesetting</span>
                             <span class="px-3 py-1 rounded-full text-xs font-bold uppercase {{ $substageBadgeColors }}">
                                 {{ $typesettingSubstageLabel }}
                             </span>
@@ -393,6 +410,7 @@
                         @endif
 
                     </div>
+                    @endif
 
                 </div>
 
@@ -495,14 +513,9 @@
 
                             <!-- TYPESETTER (current stage) -->
                             <div class="p-3 bg-gray-50 rounded-xl border border-gray-200 text-xs text-gray-700 space-y-1">
-                                <div class="flex items-center justify-between">
-                                    <p class="font-bold text-gray-900 uppercase tracking-wide">
-                                        Typesetter
-                                    </p>
-                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase {{ $substageBadgeColors }}">
-                                        {{ $typesettingSubstageLabel }}
-                                    </span>
-                                </div>
+                                <p class="font-bold text-gray-900 uppercase tracking-wide">
+                                    Typesetter
+                                </p>
 
                                 @if($manuscript->assignedTypesetter)
                                     <p>
@@ -514,21 +527,6 @@
                                 @else
                                     <p class="text-red-600 font-semibold">⚠ No Typesetter assigned.</p>
                                 @endif
-                            </div>
-
-                            <!-- FINAL PROOF GENERATION (next stage, pending) -->
-                            <div class="p-3 bg-gray-50 rounded-xl border border-gray-200 text-xs text-gray-700 space-y-1">
-                                <div class="flex items-center justify-between">
-                                    <p class="font-bold text-gray-900 uppercase tracking-wide">
-                                        Final Proof Generation
-                                    </p>
-                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-yellow-100 text-yellow-800">
-                                        Pending Sign
-                                    </span>
-                                </div>
-                                <p class="text-gray-400 italic">
-                                    Awaiting typesetting completion before final proof generation begins.
-                                </p>
                             </div>
                         @else
                             <!-- TWG COORDINATOR (shown to TWG Members instead of the full breakdown) -->

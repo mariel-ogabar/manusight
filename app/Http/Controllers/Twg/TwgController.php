@@ -437,8 +437,20 @@ class TwgController extends Controller
             ->values();
 
         // The final copyedited file — what the Typesetter downloads to
-        // start their work.
-        $copyeditedFileForTypesetting = $manuscript->getLatestFile('copyedited');
+        // start their work. Only exposed once copyediting has actually
+        // been approved and production has genuinely advanced past it
+        // (mirrors the same guard on AuthorWorkflowController::stage()).
+        // Without this, the assigned Typesetter — who passes the access
+        // check on this controller as soon as they're assigned, not
+        // once copyediting finishes — could jump straight to this
+        // stage's URL and see a draft the Coordinator hasn't cleared.
+        $copyeditedFileForTypesetting = in_array($manuscript->production_stage, [
+            'typesetting_layout_review',
+            'final_proof_generation',
+            'ready_for_publication',
+        ], true)
+            ? $manuscript->getLatestFile('copyedited')
+            : null;
 
         // Latest file the Typesetter uploaded and passed along for the
         // TWG Coordinator's typesetting review.
