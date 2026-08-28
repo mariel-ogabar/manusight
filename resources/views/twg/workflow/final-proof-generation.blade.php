@@ -105,41 +105,45 @@
                 <!-- LEFT -->
                 <div class="lg:col-span-2 space-y-6">
 
-                    <!-- TYPESET FILE — the finished, approved layout this proof is generated from -->
-                    <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
-                        <div class="border-b pb-3">
-                            <h3 class="text-lg font-bold text-gray-900">Approved Typeset Manuscript</h3>
-                            <p class="text-xs text-gray-500">
-                                The finished layout from Typesetting &amp; Layout Review. Use this as the source for the camera-ready final proof.
-                            </p>
-                        </div>
+                    <!-- TYPESET FILE — the finished, approved layout this proof is generated from.
+                         Only relevant before a final proof exists; once one has been uploaded,
+                         the Final Proof card below is the source of truth. -->
+                    @unless($finalProofFile)
+                        <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
+                            <div class="border-b pb-3">
+                                <h3 class="text-lg font-bold text-gray-900">Approved Typeset Manuscript</h3>
+                                <p class="text-xs text-gray-500">
+                                    The finished layout from Typesetting &amp; Layout Review. Use this as the source for the camera-ready final proof.
+                                </p>
+                            </div>
 
-                        @if($typesetFile)
-                            <div class="p-4 border border-gray-200 rounded-lg flex items-center justify-between bg-gray-50/50">
-                                <div class="flex items-center space-x-3">
-                                    <div class="text-indigo-600">
-                                        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                                    </div>
-                                    <div>
-                                        <div class="flex items-center space-x-2">
-                                            <a href="{{ route('manuscripts.preview', [$manuscript->id, $typesetFile->id]) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 text-sm hover:underline">
-                                                {{ $typesetFile->original_name ?: basename($typesetFile->file_path) }}
-                                            </a>
-                                            <span class="px-2 py-0.5 text-[10px] font-bold bg-gray-200 text-gray-700 rounded uppercase">typeset</span>
+                            @if($typesetFile)
+                                <div class="p-4 border border-gray-200 rounded-lg flex items-center justify-between bg-gray-50/50">
+                                    <div class="flex items-center space-x-3">
+                                        <div class="text-indigo-600">
+                                            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
                                         </div>
-                                        <p class="text-xs text-gray-500 mt-0.5">v{{ $typesetFile->version ?? 1 }}</p>
+                                        <div>
+                                            <div class="flex items-center space-x-2">
+                                                <a href="{{ route('manuscripts.preview', [$manuscript->id, $typesetFile->id]) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 text-sm hover:underline">
+                                                    {{ $typesetFile->original_name ?: basename($typesetFile->file_path) }}
+                                                </a>
+                                                <span class="px-2 py-0.5 text-[10px] font-bold bg-gray-200 text-gray-700 rounded uppercase">typeset</span>
+                                            </div>
+                                            <p class="text-xs text-gray-500 mt-0.5">v{{ $typesetFile->version ?? 1 }}</p>
+                                        </div>
                                     </div>
+                                    <a href="{{ Storage::url($typesetFile->file_path) }}" target="_blank" class="text-gray-400 hover:text-indigo-600" title="Download File">
+                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                    </a>
                                 </div>
-                                <a href="{{ Storage::url($typesetFile->file_path) }}" target="_blank" class="text-gray-400 hover:text-indigo-600" title="Download File">
-                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-                                </a>
-                            </div>
-                        @else
-                            <div class="p-6 text-center text-sm text-gray-500 bg-gray-50 rounded-lg border border-dashed">
-                                No typeset file found for this manuscript.
-                            </div>
-                        @endif
-                    </div>
+                            @else
+                                <div class="p-6 text-center text-sm text-gray-500 bg-gray-50 rounded-lg border border-dashed">
+                                    No typeset file found for this manuscript.
+                                </div>
+                            @endif
+                        </div>
+                    @endunless
 
                     <!-- FINAL PROOF — the Coordinator's generated camera-ready file, once it exists -->
                     @if($finalProofFile)
