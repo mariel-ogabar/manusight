@@ -132,7 +132,10 @@
                 <!-- LEFT -->
                 <div class="lg:col-span-2 space-y-6">
 
-                    <!-- MANUSCRIPT FILE(S) -->
+                    <!-- MANUSCRIPT FILE(S) — original working copy for copyediting.
+                         Hidden once a copyedited file exists; at that point the
+                         Copyedited File card below is the relevant one. -->
+                    @if(!$copyeditedFile)
                     <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
                         <div class="border-b pb-3">
                             <h3 class="text-lg font-bold text-gray-900">
@@ -179,6 +182,7 @@
                             @endforelse
                         </div>
                     </div>
+                    @endif
 
                     <!-- COPYEDITOR: UPLOAD & MARK AS READY -->
                     @if($isAssignedCopyeditor && $manuscript->production_stage === 'copyediting_review' && $copyeditingSubstage === 'awaiting_copyeditor')
