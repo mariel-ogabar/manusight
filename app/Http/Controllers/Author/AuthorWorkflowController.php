@@ -56,6 +56,7 @@ class AuthorWorkflowController extends Controller
             'revision' => 3, 
             'production' => 5,
             'copyediting_review' => 5,
+            'typesetting_layout_review' => 5,
             'final_proof_generation' => 5,
             'publication' => 6,
         ];
@@ -70,6 +71,32 @@ class AuthorWorkflowController extends Controller
         if ($requestedStageWeight > $currentStageWeight) {
             $fallbackStage = in_array($manuscript->stage, ['revision', 'peer_review', 'editor_assignment']) ? 'peer_review' : $manuscript->stage;
             return redirect()->route('author.manuscripts.stage', ['manuscript' => $manuscript->id, 'stage' => $fallbackStage]);
+        }
+
+        // Within Production, the three sub-stages (Copyediting, Typesetting,
+        // Final Proof) all share the same top-level weight above, so gate
+        // them against each other separately here — same idea as the
+        // production-tabs component's lock logic, keyed off production_stage
+        // instead of the top-level manuscript stage.
+        $productionSubstageOrder = [
+            'copyediting_review'        => 1,
+            'typesetting_layout_review' => 2,
+            'final_proof_generation'    => 3,
+        ];
+
+        if ($manuscript->stage === 'production' && array_key_exists($stage, $productionSubstageOrder)) {
+            $effectiveProductionStage = $manuscript->production_stage === 'ready_for_publication'
+                ? 'final_proof_generation'
+                : ($manuscript->production_stage ?? 'copyediting_review');
+
+            $maxProductionWeight = $productionSubstageOrder[$effectiveProductionStage] ?? 1;
+            $requestedProductionWeight = $productionSubstageOrder[$stage];
+
+            if ($requestedProductionWeight > $maxProductionWeight) {
+                return redirect()
+                    ->route('author.manuscripts.stage', ['manuscript' => $manuscript->id, 'stage' => $effectiveProductionStage])
+                    ->with('error', 'That part of production hasn\'t been reached yet.');
+            }
         }
 
         $manuscript->load(['journal', 'files', 'feedbacks', 'reviews']);
@@ -105,6 +132,8 @@ class AuthorWorkflowController extends Controller
             $viewName = "author.workflow.peer-review";
         } elseif ($stage === 'copyediting_review') {
             $viewName = "author.workflow.copyediting-review";
+        } elseif ($stage === 'typesetting_layout_review') {
+            $viewName = "author.workflow.typesetting-layout-review";
         } elseif ($stage === 'final_proof_generation') {
             $viewName = "author.workflow.final-proof-review";
         } else {
@@ -152,6 +181,28 @@ class AuthorWorkflowController extends Controller
                 ->first();
         }
 
+        // Extra data para sa Typesetting & Layout Review stage lamang.
+        // Read-only for the Author — layout isn't their call (same note
+        // as TwgController::submitTypesettingReview) — so this is just
+        // enough to show status and the file once it exists.
+        $typesetFile = null;
+        $typesettingSubstage = null;
+        $typesettingApprovalNote = null;
+
+        if ($stage === 'typesetting_layout_review') {
+            $typesetFile = $manuscript->getLatestFile('typeset');
+            $typesettingSubstage = $manuscript->typesetting_substage;
+
+            // The TWG Coordinator's note when they approved typesetting,
+            // if they left one.
+            $typesettingApprovalNote = $manuscript->feedbacks
+                ->where('role_type', 'twg')
+                ->where('stage', 'typesetting_review')
+                ->where('recommendation', 'approve')
+                ->sortByDesc('created_at')
+                ->first();
+        }
+
         // Extra data para sa Final Proof Generation stage lamang.
         $finalProofFile = null;
         $finalProofSubstage = null;
@@ -194,6 +245,9 @@ class AuthorWorkflowController extends Controller
             'forwardFeedback',
             'authorFeedbackHistory',
             'copyeditingApprovalNote',
+            'typesetFile',
+            'typesettingSubstage',
+            'typesettingApprovalNote',
             'finalProofFile',
             'finalProofSubstage',
             'finalProofNote',

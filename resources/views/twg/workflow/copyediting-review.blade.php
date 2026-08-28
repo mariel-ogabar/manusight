@@ -370,7 +370,7 @@
                         </div>
 
                         <div class="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-200">
-                            <span class="text-xs font-bold text-gray-700 uppercase tracking-wide">Copyediting</span>
+                            <span class="text-xs font-bold text-gray-700 uppercase tracking-wide">Copyediting Review</span>
                             <span class="px-3 py-1 rounded-full text-xs font-bold uppercase {{ $substageBadgeColors }}">
                                 {{ $copyeditingSubstageLabel }}
                             </span>

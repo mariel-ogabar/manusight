@@ -20,6 +20,10 @@
             <x-author-tracker :manuscript="$manuscript" :viewingStage="$stage ?? null" />
             <!-- ================= END TRACKER ================= -->
 
+            <!-- ================= PRODUCTION SUB-STAGE TABS ================= -->
+            <x-production-tabs :manuscript="$manuscript" :stage="$stage ?? null" />
+            <!-- ================= END TABS ================= -->
+
             <!-- Session Alert Messages -->
             @if(session('success'))
                 <div class="p-4 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center space-x-3 text-emerald-800 text-sm font-medium shadow-sm">
