@@ -20,6 +20,8 @@
 
         if ($user->hasRole('author')) {
             $backUrl = route('author.manuscripts.stage', [$manuscript->id, $manuscript->stage]);
+        } elseif ($user->hasAnyRole(['twg_coordinator', 'twg_member'])) {
+            $backUrl = route('twg.manuscripts.stage', $manuscript->id);
         } elseif ($user->hasRole('reviewer')) {
             $backUrl = route('reviewer.manuscripts.show', $manuscript->id);
             
