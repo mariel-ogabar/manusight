@@ -696,14 +696,19 @@
                             <div class="flex items-center justify-between p-2.5 bg-emerald-50 rounded-lg border border-emerald-200 shadow-sm">
                                 <div class="flex items-center space-x-2.5">
                                     <svg class="w-4 h-4 text-emerald-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                    <span class="text-xs font-bold text-gray-900">
+                                    <a href="{{ route('manuscripts.preview', [$manuscript->id, $copyeditedFile->id]) }}" class="text-xs font-bold text-gray-900 hover:text-emerald-700 hover:underline">
                                         {{ $copyeditedFile->original_name ?: basename($copyeditedFile->file_path) }}
                                         <span class="text-[10px] font-semibold text-emerald-700">(v{{ $copyeditedFile->version }})</span>
-                                    </span>
+                                    </a>
                                 </div>
-                                <a href="{{ Storage::url($copyeditedFile->file_path) }}" target="_blank" class="text-gray-400 hover:text-emerald-600 ml-2" title="Download">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-                                </a>
+                                <div class="flex items-center space-x-1 ml-2">
+                                    <a href="{{ route('manuscripts.preview', [$manuscript->id, $copyeditedFile->id]) }}" class="text-gray-400 hover:text-emerald-600" title="Preview">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                    </a>
+                                    <a href="{{ Storage::url($copyeditedFile->file_path) }}" target="_blank" class="text-gray-400 hover:text-emerald-600" title="Download">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                    </a>
+                                </div>
                             </div>
                             <p class="text-[11px] text-gray-400">This is the latest copyedited file on record. Attach a new one below only if you need to replace it.</p>
                         @else
@@ -711,10 +716,17 @@
                                 <div class="space-y-1.5">
                                     @foreach($productionFiles as $pFile)
                                         <div class="flex items-center justify-between p-2 bg-gray-50 rounded-lg border border-gray-200">
-                                            <span class="text-[11px] font-medium text-gray-700">{{ $pFile->original_name ?: basename($pFile->file_path) }}</span>
-                                            <a href="{{ Storage::url($pFile->file_path) }}" target="_blank" class="text-gray-400 hover:text-emerald-600" title="Download">
-                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                            <a href="{{ route('manuscripts.preview', [$manuscript->id, $pFile->id]) }}" class="text-[11px] font-medium text-gray-700 hover:text-emerald-600 hover:underline">
+                                                {{ $pFile->original_name ?: basename($pFile->file_path) }}
                                             </a>
+                                            <div class="flex items-center space-x-1">
+                                                <a href="{{ route('manuscripts.preview', [$manuscript->id, $pFile->id]) }}" class="text-gray-400 hover:text-emerald-600" title="Preview">
+                                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                                </a>
+                                                <a href="{{ Storage::url($pFile->file_path) }}" target="_blank" class="text-gray-400 hover:text-emerald-600" title="Download">
+                                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                                </a>
+                                            </div>
                                         </div>
                                     @endforeach
                                 </div>
