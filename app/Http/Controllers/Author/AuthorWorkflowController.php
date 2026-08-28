@@ -354,7 +354,7 @@ class AuthorWorkflowController extends Controller
             if ($manuscript->journal && $manuscript->journal->twgCoordinator) {
                 $manuscript->journal->twgCoordinator->notify(new ManuscriptNotification(
                     "Author approved the final proof for manuscript ({$manuscript->reference_no}). It is now ready for publication.",
-                    route('twg.manuscripts.stage', [$manuscript, 'final_proof_generation'])
+                    route('twg.manuscripts.stage', [$manuscript, 'ready_for_publication'])
                 ));
             }
 
