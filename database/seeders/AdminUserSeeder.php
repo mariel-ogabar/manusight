@@ -22,6 +22,6 @@ class AdminUserSeeder extends Seeder
             ]
         );
 
-        $user->syncRoles(['eic']);
+        $user->syncRoles(['publication_director']);
     }
 }

@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\AuthorProfile;
 use App\Models\ReviewerExpertise;
 use App\Models\ReviewerProfile;
+// use App\Models\SubjectArea; // uncomment once subject areas are assigned here again
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -46,15 +47,18 @@ class DemoUsersSeeder extends Seeder
         // Reviewers - three, so multi-reviewer assignment scenarios have enough pool
         $reviewer1 = $this->makeUser('Rafael', 'Santos', 'reviewer1@manusight.test');
         $reviewer1->syncRoles(['reviewer']);
-        $this->makeReviewerProfile($reviewer1, '09171000004', 'Data Science', ['machine learning', 'data science', 'artificial intelligence']);
+        // $this->makeReviewerProfile($reviewer1, '09171000004', 'Science and Technology', ['machine learning', 'data science', 'artificial intelligence']);
+        $this->makeReviewerProfile($reviewer1, '09171000004', ['machine learning', 'data science', 'artificial intelligence']);
 
         $reviewer2 = $this->makeUser('Rowena', 'Delos Reyes', 'reviewer2@manusight.test');
         $reviewer2->syncRoles(['reviewer']);
-        $this->makeReviewerProfile($reviewer2, '09171000005', 'Software Engineering', ['software engineering', 'web development', 'requirements engineering']);
+        // $this->makeReviewerProfile($reviewer2, '09171000005', 'Information and Communications Technology', ['software engineering', 'web development', 'requirements engineering']);
+        $this->makeReviewerProfile($reviewer2, '09171000005', ['software engineering', 'web development', 'requirements engineering']);
 
         $reviewer3 = $this->makeUser('Ramon', 'Villanueva', 'reviewer3@manusight.test');
         $reviewer3->syncRoles(['reviewer']);
-        $this->makeReviewerProfile($reviewer3, '09171000006', 'Networking', ['networking', 'cybersecurity', 'cloud computing']);
+        // $this->makeReviewerProfile($reviewer3, '09171000006', 'Engineering', ['networking', 'cybersecurity', 'cloud computing']);
+        $this->makeReviewerProfile($reviewer3, '09171000006', ['networking', 'cybersecurity', 'cloud computing']);
 
         $twgCoordinator = $this->makeUser('Trisha', 'Manalo', 'twgcoordinator@manusight.test');
         $twgCoordinator->syncRoles(['twg_coordinator']);
@@ -80,7 +84,7 @@ class DemoUsersSeeder extends Seeder
         );
     }
 
-    private function makeReviewerProfile(User $reviewer, string $contactNumber, string $subject, array $expertiseKeywords): void
+    private function makeReviewerProfile(User $reviewer, string $contactNumber, array $expertiseKeywords): void
     {
         ReviewerProfile::updateOrCreate(
             ['user_id' => $reviewer->id],
@@ -88,11 +92,14 @@ class DemoUsersSeeder extends Seeder
                 'contact_number' => $contactNumber,
                 'orcid' => '0000-0002-' . str_pad((string) $reviewer->id, 4, '0', STR_PAD_LEFT) . '-0001',
                 'address' => 'Manila, Philippines',
-                'subject' => $subject,
                 'max_papers' => 3,
                 'availability' => 'Available',
             ]
         );
+
+        // Subject area(s) — assigned manually via the reviewer's profile page for now.
+        // $subjectArea = SubjectArea::firstOrCreate(['name' => $subjectAreaName]);
+        // $reviewer->subjectAreas()->syncWithoutDetaching([$subjectArea->id]);
 
         foreach ($expertiseKeywords as $keyword) {
             ReviewerExpertise::firstOrCreate([
