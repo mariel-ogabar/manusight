@@ -52,6 +52,14 @@
                             </p>
                         </div>
 
+                        <!-- EIC NOTE TO TWG (shown alongside the forwarded files) -->
+                        @if($isCoordinator && $eicNote && $eicNote->remarks)
+                            <div>
+                                <span class="text-xs font-bold text-gray-500 uppercase">EIC's Notes:</span>
+                                <p class="text-sm text-gray-800 mt-1 bg-white p-3 rounded-lg border border-gray-200 whitespace-pre-line">{{ $eicNote->remarks }}</p>
+                            </div>
+                        @endif
+
                         <div class="space-y-3">
                             @forelse($productionFiles as $file)
                                 <div class="p-4 border border-gray-200 rounded-lg flex items-center justify-between bg-gray-50/50">
