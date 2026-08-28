@@ -247,6 +247,25 @@
                                         class="block w-full text-sm text-gray-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
                                 </div>
 
+                                @if($manuscript->journal?->online_issn || $manuscript->journal?->print_issn || $manuscript->page_count)
+                                    <div class="p-3 bg-gray-50 rounded-xl border border-gray-200 text-xs text-gray-600">
+                                        <span class="font-bold text-gray-500 uppercase block mb-1">Already on file — no need to retype</span>
+                                        <div class="flex flex-wrap gap-x-5 gap-y-1">
+                                            @if($manuscript->journal?->online_issn)
+                                                <span>E-ISSN: <span class="font-semibold text-gray-800">{{ $manuscript->journal->online_issn }}</span></span>
+                                            @endif
+                                            @if($manuscript->journal?->print_issn)
+                                                <span>P-ISSN: <span class="font-semibold text-gray-800">{{ $manuscript->journal->print_issn }}</span></span>
+                                            @endif
+                                            @if($manuscript->page_count)
+                                                <span>Submitted length: <span class="font-semibold text-gray-800">{{ $manuscript->page_count }} pages</span>
+                                                    <span class="text-gray-400">(check this still matches the uploaded proof — layout can shift page count)</span>
+                                                </span>
+                                            @endif
+                                        </div>
+                                    </div>
+                                @endif
+
                                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                     <div class="space-y-1">
                                         <label class="block text-xs font-bold text-gray-700 uppercase">DOI</label>
