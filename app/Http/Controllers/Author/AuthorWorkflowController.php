@@ -332,9 +332,11 @@ class AuthorWorkflowController extends Controller
                 ));
             }
 
+            // No flash message here on purpose — the status banner on
+            // the page already tells the Author it was approved and
+            // where it moved to, so a flash would just duplicate it.
             return redirect()
-                ->route('author.manuscripts.stage', [$manuscript, 'copyediting_review'])
-                ->with('success', 'Thanks for approving! The manuscript has moved on to Typesetting & Layout Review.');
+                ->route('author.manuscripts.stage', [$manuscript, 'copyediting_review']);
         }
 
         $manuscript->update([
@@ -420,9 +422,11 @@ class AuthorWorkflowController extends Controller
                 ));
             }
 
+            // No flash message here on purpose — the status banner on
+            // the page already says the manuscript is ready for
+            // publication, so a flash would just duplicate it.
             return redirect()
-                ->route('author.manuscripts.stage', [$manuscript, 'final_proof_generation'])
-                ->with('success', 'Thanks for approving! Your manuscript is now ready for publication.');
+                ->route('author.manuscripts.stage', [$manuscript, 'final_proof_generation']);
         }
 
         $manuscript->update([
