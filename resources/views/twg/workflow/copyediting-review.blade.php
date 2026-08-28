@@ -225,12 +225,13 @@
                         </div>
                     @endif
 
-                    <!-- TWG COPYEDITOR: RETURN HISTORY -->
-                    @if($isAssignedCopyeditor)
-                        @php
-                            $returnHistory = $copyeditingHistory->where('recommendation', 'return_to_twg')->values();
-                        @endphp
-
+                    <!-- TWG COPYEDITOR: RETURN HISTORY — only shown once there's
+                         at least one return on record; nothing to show (or say)
+                         on a manuscript's first, un-returned pass. -->
+                    @php
+                        $returnHistory = $copyeditingHistory->where('recommendation', 'return_to_twg')->values();
+                    @endphp
+                    @if($isAssignedCopyeditor && $returnHistory->isNotEmpty())
                         <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
                             <div class="border-b pb-3">
                                 <h3 class="text-lg font-bold text-gray-900">Return History</h3>
@@ -238,7 +239,7 @@
                             </div>
 
                             <div class="space-y-4">
-                                @forelse($returnHistory as $entry)
+                                @foreach($returnHistory as $entry)
                                     <div class="p-4 border rounded-xl bg-red-50/35 border-red-100 space-y-2">
                                         <div class="flex justify-between items-center border-b border-red-100 pb-2">
                                             <span class="px-3 py-1 text-[11px] font-extrabold uppercase rounded-md bg-red-100 text-red-700">
@@ -255,11 +256,7 @@
                                             </div>
                                         @endif
                                     </div>
-                                @empty
-                                    <div class="p-4 text-center text-xs text-gray-500 bg-gray-50 rounded-xl border border-dashed">
-                                        This manuscript has not been returned to you. It's your first pass at copyediting.
-                                    </div>
-                                @endforelse
+                                @endforeach
                             </div>
                         </div>
                     @endif
