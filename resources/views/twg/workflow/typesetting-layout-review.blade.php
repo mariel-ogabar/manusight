@@ -152,9 +152,17 @@
                                             <p class="text-xs text-gray-500 mt-0.5">v{{ $copyeditedFileForTypesetting->version ?? 1 }}</p>
                                         </div>
                                     </div>
-                                    <a href="{{ Storage::url($copyeditedFileForTypesetting->file_path) }}" target="_blank" class="text-gray-400 hover:text-indigo-600" title="Download File">
-                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-                                    </a>
+                                    <div class="flex items-center space-x-3">
+                                        <a href="{{ route('manuscripts.preview', [$manuscript->id, $copyeditedFileForTypesetting->id]) }}" class="text-gray-400 hover:text-indigo-600 transition" title="Preview File">
+                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                            </svg>
+                                        </a>
+                                        <a href="{{ Storage::url($copyeditedFileForTypesetting->file_path) }}" target="_blank" class="text-gray-400 hover:text-indigo-600" title="Download File">
+                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                        </a>
+                                    </div>
                                 </div>
                             @else
                                 <div class="p-6 text-center text-sm text-gray-500 bg-gray-50 rounded-lg border border-dashed">
@@ -191,6 +199,12 @@
                                         <p class="text-xs text-gray-500 mt-0.5">v{{ $typesetFile->version ?? 1 }}</p>
                                     </div>
                                 </div>
+                                <a href="{{ route('manuscripts.preview', [$manuscript->id, $typesetFile->id]) }}" class="text-gray-400 hover:text-indigo-600 transition" title="Preview File">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                    </svg>
+                                </a>
                                 <a href="{{ Storage::url($typesetFile->file_path) }}" target="_blank" class="text-gray-400 hover:text-indigo-600" title="Download File">
                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                                 </a>
