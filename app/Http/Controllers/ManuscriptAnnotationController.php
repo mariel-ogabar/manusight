@@ -15,7 +15,7 @@ class ManuscriptAnnotationController extends Controller
     /**
      * Show the annotation page for one specific file.
      */
-    public function show(int $manuscriptId,int $fileId): View 
+    public function show(int $manuscriptId,int $fileId, Request $request): View 
     {
         $manuscript = Manuscript::with([
             'files',
@@ -45,18 +45,18 @@ class ManuscriptAnnotationController extends Controller
             $annotations = collect(); 
         } else {
             $isReviewer = method_exists($user, 'hasRole') && $user->hasRole('reviewer');
-            $requestedReviewerId = request()->query('reviewer_id');
 
             $query = ManuscriptAnnotation::with('user')
                 ->where('manuscript_id', $manuscript->id)
                 ->where('manuscript_file_id', $mainFile->id);
 
+            // Kung Reviewer ang nag-a-access, sarili lang niyang annotations ang makikita niya
             if ($isReviewer) {
-                // Kung reviewer ang tumitingin, strictly sarili niya lang
                 $query->where('user_id', $user->id);
-            } elseif ($requestedReviewerId) {
-                // Kung EIC o Author ang tumitingin at pinindot ang button ng specific reviewer
-                $query->where('user_id', $requestedReviewerId);
+            } 
+            // Kung may tiyak na reviewer_id na ipinasa sa URL (galing sa button ng EIC/Editor/Author)
+            elseif ($request->has('reviewer_id')) {
+                $query->where('user_id', $request->reviewer_id);
             }
 
             $annotations = $query->oldest()->get();
@@ -73,10 +73,50 @@ class ManuscriptAnnotationController extends Controller
     /**
      * Show a clean, annotation-free preview of the file.
      */
-    public function preview(int $manuscriptId, int $fileId): View
+    public function preview(int $manuscriptId, int $fileId, Request $request): View
     {
         $manuscript = Manuscript::with(['files', 'user'])->findOrFail($manuscriptId);
-        $mainFile = ManuscriptFile::where('manuscript_id', $manuscript->id)->findOrFail($fileId);
+        $type = $request->query('type');
+        
+        if ($request->query('type') === 'feedback') {
+            $feedback = \App\Models\EditorialFeedback::where('manuscript_id', $manuscript->id)->findOrFail($fileId);
+            
+            $decodedFiles = json_decode($feedback->file_path, true);
+            $filePaths = is_array($decodedFiles) ? $decodedFiles : [$feedback->file_path];
+
+            $decodedPreviews = json_decode($feedback->pdf_preview_path ?? '', true);
+            $previewPaths = is_array($decodedPreviews) ? $decodedPreviews : [$feedback->pdf_preview_path];
+
+            // Kunin ang index mula sa URL query (default to 0 kung isa lang)
+            $index = (int) $request->query('index', 0);
+
+            $selectedPath = $filePaths[$index] ?? $filePaths[0];
+            $selectedPreview = $previewPaths[$index] ?? $previewPaths[0] ?? null;
+
+            $mainFile = (object) [
+                'id' => $feedback->id,
+                'file_path' => $selectedPath,
+                'pdf_preview_path' => $selectedPreview,
+                'original_name' => basename($selectedPath),
+            ];
+        } 
+        elseif ($type === 'reviewer_attachment') {
+            $attachment = \App\Models\ReviewAttachment::findOrFail($fileId);
+
+            $mainFile = (object) [
+                'id' => $attachment->id,
+                'file_path' => $attachment->file_path,
+                'pdf_preview_path' => $attachment->pdf_preview_path ?? $attachment->file_path,
+                'original_name' => $attachment->original_name ?: basename($attachment->file_path),
+            ];
+        }
+        else {
+            $mainFile = ManuscriptFile::where('manuscript_id', $manuscript->id)->findOrFail($fileId);
+        }
+
+        if (!$mainFile->pdf_preview_path && in_array(strtolower(pathinfo($mainFile->file_path, PATHINFO_EXTENSION)), ['docx', 'doc'])) {
+            $converter = new \App\Http\Controllers\Author\ManuscriptController(); 
+        }
 
         return view('manuscripts.preview', compact('manuscript', 'mainFile'));
     }

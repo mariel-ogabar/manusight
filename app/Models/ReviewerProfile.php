@@ -12,7 +12,6 @@ class ReviewerProfile extends Model
         'contact_number',
         'orcid',
         'address',
-        'subject',
     ];
 
     public function user(): BelongsTo

@@ -117,7 +117,6 @@
                             <th class="pb-3 pt-3 px-3">Date Submission</th>
                             <th class="pb-3 pt-3 px-2">Stage</th>
                             <th class="pb-3 pt-3 px-2">Status</th>
-                            <th class="pb-3 pt-3 px-2">Last Updated</th>
                             <th class="pb-3 pt-3 px-2 text-right">Action</th>
                         </tr>
                     </thead>
@@ -157,31 +156,73 @@
                                 <td class="py-4 px-2 text-gray-600">
                                     @php
                                         $dbStage = is_object($manuscript->stage) ? ($manuscript->stage->value ?? 'initial_assessment') : ($manuscript->stage ?? 'initial_assessment');
-                                    @endphp
-                                    <span class="capitalize">{{ str_replace('_', ' ', $dbStage) }}</span>
-                                </td>
+                                        $currentRound = $manuscript->current_round ?? 1;
 
+                                        $stageFormatted = str_replace('_', ' ', $dbStage);
+                                        if (in_array($dbStage, ['peer_review', 'revision']) && $currentRound > 0) {
+                                            $stageFormatted .= ' - Round ' . $currentRound;
+                                        }
+                                    @endphp
+                                    <span class="capitalize font-medium">{{ $stageFormatted }}</span>
+                                </td>
                                 <td class="py-4 px-2">
                                     @php
-                                        $latestEicFeedback = $manuscript->feedbacks->where('role_type', 'eic')->sortByDesc('created_at')->first();
-                                        $isApproved = $latestEicFeedback && $latestEicFeedback->recommendation === 'approve';
-                                        $isRevision = $latestEicFeedback && $latestEicFeedback->recommendation === 'revision';
+                                        $currentRound = $manuscript->current_round ?? 1;
+                                        
+                                        $latestEicFeedbackGlobal = $manuscript->feedbacks->where('role_type', 'eic')->sortByDesc('created_at')->first();
+                                        $latestEicFeedbackThisRound = $manuscript->feedbacks->where('role_type', 'eic')->where('round', $currentRound)->sortByDesc('created_at')->first();
+                                        $currentRoundEditorFeedback = $manuscript->feedbacks->where('role_type', 'editor')->where('round', $currentRound)->sortByDesc('created_at')->first();
+                                        
+                                        $isApproved = $latestEicFeedbackGlobal && $latestEicFeedbackGlobal->recommendation === 'approve';
+                                        $isInitialAssessmentRevision = $dbStage === 'initial_assessment' && $latestEicFeedbackGlobal && $latestEicFeedbackGlobal->recommendation === 'revision';
+                                        
+                                        $isPostReviewRevision = ($dbStage === 'revision' || $dbStage === 'peer_review') && 
+                                            $latestEicFeedbackThisRound && 
+                                            in_array($latestEicFeedbackThisRound->recommendation, ['minor_revision', 'major_revision', 'revision']);
 
-                                        if ($dbStage === 'initial_assessment' && !$latestEicFeedback) {
+                                        $hasEditorRecommendedThisRound = $currentRoundEditorFeedback && in_array($currentRoundEditorFeedback->recommendation, ['accept', 'minor_revision', 'major_revision', 'decline']);
+
+                                        $hasAuthorSubmittedInitialRevision = false;
+                                        if ($isInitialAssessmentRevision && $latestEicFeedbackGlobal) {
+                                            $hasAuthorSubmittedInitialRevision = $manuscript->files->where('created_at', '>', $latestEicFeedbackGlobal->created_at)->isNotEmpty();
+                                        }
+
+                                        $hasAuthorSubmittedPostReviewRevision = false;
+                                        if ($isPostReviewRevision && $latestEicFeedbackThisRound) {
+                                            $hasAuthorSubmittedPostReviewRevision = $manuscript->files->where('round_assigned', $currentRound)->where('created_at', '>', $latestEicFeedbackThisRound->created_at)->isNotEmpty();
+                                        }
+
+                                        if (in_array($dbStage, ['twg_endorsement', 'production', 'publication'])) {
+                                            $statusText = 'In Production';
+                                            $statusColor = 'bg-emerald-50 text-emerald-600';
+                                            $targetStage = 'final_editorial_decision';
+                                        } elseif ($hasEditorRecommendedThisRound) {
+                                            $statusText = 'Awaiting EiC Decision';
+                                            $statusColor = 'bg-amber-50 text-amber-600';
+                                            $targetStage = 'final_editorial_decision';
+                                        } elseif ($dbStage === 'initial_assessment' && !$latestEicFeedbackGlobal) {
                                             $statusText = 'Pending Assessment';
                                             $statusColor = 'bg-blue-50 text-blue-600';
+                                            $targetStage = 'initial_assessment';
+                                        } elseif ($isInitialAssessmentRevision) {
+                                            $statusText = $hasAuthorSubmittedInitialRevision ? 'Revision Submitted' : 'Revision Requested';
+                                            $statusColor = $hasAuthorSubmittedInitialRevision ? 'bg-cyan-50 text-cyan-600' : 'bg-orange-50 text-orange-600';
                                             $targetStage = 'initial_assessment';
                                         } elseif ($isApproved && $dbStage === 'initial_assessment') {
                                             $statusText = 'Waiting for Agreement';
                                             $statusColor = 'bg-amber-50 text-amber-600';
                                             $targetStage = 'agreement_confirmation';
-                                        } elseif ($isRevision) {
+                                        } elseif ($isPostReviewRevision && $hasAuthorSubmittedPostReviewRevision) {
                                             $statusText = 'Revision Submitted';
+                                            $statusColor = 'bg-cyan-50 text-cyan-600';
+                                            $targetStage = 'final_editorial_decision';
+                                        } elseif ($isPostReviewRevision && !$hasAuthorSubmittedPostReviewRevision) {
+                                            $statusText = 'Revision Requested';
                                             $statusColor = 'bg-orange-50 text-orange-600';
-                                            $targetStage = $dbStage;
-                                        } elseif ($dbStage === 'peer_review') {
+                                            $targetStage = 'final_editorial_decision';
+                                        } else {
                                             if ($manuscript->assigned_editor_id) {
-                                                $statusText = 'Final Decision';
+                                                $statusText = 'With Editor / In Review';
                                                 $statusColor = 'bg-indigo-50 text-indigo-600';
                                                 $targetStage = 'final_editorial_decision';
                                             } else {
@@ -189,19 +230,11 @@
                                                 $statusColor = 'bg-purple-50 text-purple-600';
                                                 $targetStage = 'editor_assignment';
                                             }
-                                        } else {
-                                            $statusText = 'In Progress';
-                                            $statusColor = 'bg-gray-100 text-gray-600';
-                                            $targetStage = $dbStage;
                                         }
                                     @endphp
                                     <span class="px-2.5 py-1 rounded-lg text-xs font-semibold {{ $statusColor }}">
                                         {{ $statusText }}
                                     </span>
-                                </td>
-
-                                <td class="py-4 px-2 text-gray-500">
-                                    {{ $manuscript->updated_at ? $manuscript->updated_at->format('m/d/y') : $manuscript->created_at->format('m/d/y') }}
                                 </td>
 
                                 <td class="py-4 px-2 text-right">

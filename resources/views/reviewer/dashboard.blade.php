@@ -21,7 +21,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4 mt-5">
             
             <!-- Card 1: Total Assigned -->
-            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 flex items-center gap-4">
+            <!--  <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 flex items-center gap-4">
                 <div class="w-11 h-11 rounded-lg bg-blue-50 text-blue-500 flex items-center justify-center flex-shrink-0">
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                 </div>
@@ -29,7 +29,7 @@
                     <h2 class="text-xl font-bold text-gray-900 leading-none mb-1">{{ $totalAssignedCount ?? 0 }}</h2>
                     <p class="text-gray-500 text-xs font-medium">Total Assigned</p>
                 </div>
-            </div>
+            </div>  -->
 
             <!-- Card 2: Invited / Pending -->
             <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 flex items-center gap-4">
@@ -74,6 +74,17 @@
                     <p class="text-gray-500 text-xs font-medium">Declined</p>
                 </div>
             </div>
+
+            <!-- Card 6: Cancelled -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 flex items-center gap-4">
+                <div class="w-11 h-11 rounded-lg bg-gray-100 text-gray-500 flex items-center justify-center flex-shrink-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </div>
+                <div>
+                    <h2 class="text-xl font-bold text-gray-900 leading-none mb-1">{{ $cancelledReviewsCount ?? 0 }}</h2>
+                    <p class="text-gray-500 text-xs font-medium">Cancelled</p>
+                </div>
+            </div>
         </div>
 
         <!-- Manuscripts Workflow Table Section -->
@@ -102,6 +113,7 @@
                         <option value="in_progress" @selected(request('status') == 'in_progress')>In Progress</option>
                         <option value="completed" @selected(request('status') == 'completed')>Completed</option>
                         <option value="declined" @selected(request('status') == 'declined')>Declined</option>
+                        <option value="cancelled" @selected(request('status') == 'cancelled')>Cancelled</option>
                     </select>
                 </div>
             </form>
@@ -137,12 +149,14 @@
                                             'completed', 'review_submitted' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
                                             'in_progress' => 'bg-purple-50 text-purple-700 border-purple-200',
                                             'declined' => 'bg-red-50 text-red-700 border-red-200',
+                                            'cancelled' => 'bg-gray-100 text-gray-600 border-gray-200',
                                             default => 'bg-yellow-50 text-yellow-700 border-yellow-200'
                                         };
                                         $statusLabel = match($reviewStatus) {
                                             'completed', 'review_submitted' => 'Review Submitted',
                                             'in_progress' => 'In Progress',
                                             'declined' => 'Declined',
+                                            'cancelled' => 'Cancelled',
                                             default => 'Invited'
                                         };
                                     @endphp

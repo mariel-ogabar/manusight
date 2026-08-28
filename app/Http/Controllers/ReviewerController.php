@@ -64,6 +64,7 @@ class ReviewerController extends Controller
         $inProgressCount = (clone $baseCountQuery)->where('status', 'in_progress')->count();
         $completedReviewsCount = (clone $baseCountQuery)->whereIn('status', ['completed', 'review_submitted'])->count();
         $declinedReviewsCount = (clone $baseCountQuery)->where('status', 'declined')->count();
+        $cancelledReviewsCount = (clone $baseCountQuery)->where('status', 'cancelled')->count();
 
         return view('reviewer.dashboard', compact(
             'list', 
@@ -71,7 +72,8 @@ class ReviewerController extends Controller
             'pendingInvitationsCount', 
             'inProgressCount', 
             'completedReviewsCount',
-            'declinedReviewsCount'
+            'declinedReviewsCount',
+            'cancelledReviewsCount',
         ));
     }
 
@@ -96,6 +98,10 @@ class ReviewerController extends Controller
         }
 
         $reviewStatus = $pivotData->status ?? 'invited';
+
+        if ($reviewStatus === 'cancelled') {
+            return redirect()->route('reviewer.dashboard')->with('error', 'This review invitation has been cancelled or closed.');
+        }
 
         if (!$stage) {
             $hasReachedReview = session('reached_review_' . $manuscript->id . '_round_' . $currentReviewRound, false) ||
@@ -228,10 +234,16 @@ class ReviewerController extends Controller
 
         $user = Auth::user();
 
+        $currentReviewRound = DB::table('manuscript_reviewer')
+            ->where('reviewer_id', $user->id)
+            ->where('manuscript_id', $manuscript->id)
+            ->max('round') ?? 1;
+
         $review = Review::firstOrCreate(
             [
                 'manuscript_id' => $manuscript->id,
                 'reviewer_id' => $user->id,
+                'round' => $currentReviewRound,
             ],
             [
                 'is_submitted' => false,

@@ -51,6 +51,8 @@ class ProfileController extends Controller
                 $request->only(['contact_number', 'orcid', 'address', 'subject'])
             );
 
+            $user->subjectAreas()->sync($request->input('subject_areas', []));
+            
             // Sync reviewer expertise keywords
             $user->reviewerExpertises()->delete();
             if ($request->has('expertise') && is_array($request->expertise)) {

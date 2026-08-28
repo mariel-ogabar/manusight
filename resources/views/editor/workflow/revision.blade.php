@@ -113,10 +113,16 @@
                                             </p>
                                         </div>
                                     </div>
-                                    <div>
-                                        <a href="{{ Storage::url($file->file_path) }}" target="_blank" class="inline-flex items-center space-x-1 text-indigo-600 hover:text-indigo-900 font-semibold bg-indigo-50 hover:bg-indigo-100 px-3 py-2 rounded-lg text-xs transition">
-                                            <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-                                            Download
+                                    <!-- 🟢 PREVIEW & DOWNLOAD BUTTONS -->
+                                    <div class="flex items-center space-x-3">
+                                        <a href="{{ route('manuscripts.preview', [$manuscript->id, $file->id]) }}" class="text-gray-400 hover:text-indigo-600 transition" title="Preview File">
+                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                            </svg>
+                                        </a>
+                                        <a href="{{ Storage::url($file->file_path) }}" class="text-gray-400 hover:text-gray-600 transition" title="Download File">
+                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                                         </a>
                                     </div>
                                 </div>
@@ -137,7 +143,7 @@
 
                         <div class="space-y-4">
                             @forelse($eicFeedbacks as $eicFeedback)
-                                <div class="p-4 border rounded-xl bg-purple-50/35 border-purple-100 space-y-2">
+                                <div class="p-4 border rounded-xl bg-purple-50/35 border-purple-100 space-y-3">
                                     <div class="flex justify-between items-center border-b border-purple-100 pb-2">
                                         <span class="px-3 py-1 text-[11px] font-extrabold uppercase rounded-md bg-purple-100 text-purple-800">
                                             {{ str_replace('_', ' ', $eicFeedback->recommendation) }}
@@ -152,6 +158,54 @@
                                             <p class="text-sm text-gray-800 mt-1 bg-white p-3 rounded-lg border border-gray-200 whitespace-pre-line">{{ $eicFeedback->remarks }}</p>
                                         </div>
                                     @endif
+
+                                    <!-- 🟢 ATTACHED FILES NI EIC NA MAY PREVIEW AT DOWNLOAD -->
+                                    @if($eicFeedback->file_path)
+                                        @php
+                                            $decodedData = json_decode($eicFeedback->file_path, true);
+                                            $fileItems = is_array($decodedData) ? $decodedData : [$eicFeedback->file_path];
+                                            $isIdList = !empty($fileItems) && ctype_digit((string)$fileItems[0]);
+                                        @endphp
+
+                                        @if(!$isIdList)
+                                            <div class="mt-3 pt-3 border-t border-purple-100 space-y-2">
+                                                <span class="text-[11px] font-bold text-gray-700 uppercase block">Attached File/s:</span>
+                                                <div class="space-y-2">
+                                                    @foreach($fileItems as $index => $path)
+                                                        @php
+                                                            $fileDisplayName = basename($path);
+                                                            if (strpos($fileDisplayName, '_') !== false) {
+                                                                $fileDisplayName = substr($fileDisplayName, strpos($fileDisplayName, '_') + 1);
+                                                            }
+                                                        @endphp
+                                                        <div class="p-3 border border-purple-100 rounded-xl flex items-center justify-between bg-white shadow-2xs">
+                                                            <div class="flex items-center space-x-2.5">
+                                                                <div class="text-indigo-600 bg-indigo-50 p-2 rounded-lg">
+                                                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                                                                </div>
+                                                                <span class="font-semibold text-gray-900 text-xs">{{ $fileDisplayName }}</span>
+                                                            </div>
+
+                                                            <div class="flex items-center space-x-3">
+                                                                <a href="{{ route('manuscripts.preview', [$manuscript->id, $eicFeedback->id]) }}?type=feedback&index={{ $index }}" class="text-gray-400 hover:text-indigo-600 transition" title="Preview File">
+                                                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                                                    </svg>
+                                                                </a>
+
+                                                                <a href="{{ Storage::url($path) }}" class="text-gray-400 hover:text-gray-600 transition" title="Download File">
+                                                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                                                                    </svg>
+                                                                </a>
+                                                            </div>
+                                                        </div>
+                                                    @endforeach
+                                                </div>
+                                            </div>
+                                        @endif
+                                    @endif
                                 </div>
                             @empty
                                 <div class="p-4 text-center text-xs text-gray-500 bg-gray-50 rounded-xl border border-dashed">
@@ -161,7 +215,7 @@
                         </div>
                     </div>
 
-                    <!-- 3. SUBMITTED AUTHOR REVISIONS -->
+                    <!-- 3. SUBMITTED AUTHOR REVISIONS (Kasamang Author Message) -->
                     <div class="bg-white p-6 shadow sm:rounded-lg space-y-4">
                         <div class="border-b pb-3">
                             <h3 class="text-lg font-bold text-gray-900">Submitted Author Revisions</h3>
@@ -169,22 +223,77 @@
                         </div>
                         
                         @if($revisionFiles->count() > 0)
-                            <div class="space-y-3 mt-2">
-                                @foreach($revisionFiles as $revFile)
-                                    <div class="p-4 border border-gray-200 rounded-xl flex justify-between items-center bg-gray-50/50 hover:bg-gray-50 transition border-l-4 border-l-orange-500">
-                                        <div>
-                                            <div class="flex items-center space-x-2">
-                                                <span class="font-bold text-sm text-gray-900">{{ $revFile->original_name ?: basename($revFile->file_path) }}</span>
-                                                <span class="text-[10px] bg-orange-100 text-orange-800 px-2 py-0.5 rounded font-extrabold uppercase tracking-wide">
-                                                    {{ str_replace('_', ' ', $revFile->file_type) }} v{{ $revFile->version }}
-                                                </span>
-                                            </div>
-                                            <p class="text-xs text-gray-500 mt-1">📅 Uploaded: {{ $revFile->created_at->format('M j, Y') }}</p>
+                            @php
+                                $authorFeedbacks = $manuscript->feedbacks
+                                    ->where('role_type', 'author')
+                                    ->sortByDesc('created_at');
+
+                                $groupedRevisionFiles = $revisionFiles->groupBy(function($file) {
+                                    return $file->created_at->format('Y-m-d H:i');
+                                });
+                            @endphp
+
+                            <div class="space-y-6 mt-2">
+                                @foreach($groupedRevisionFiles as $uploadBatchTime => $filesInBatch)
+                                    <div class="p-4 border border-gray-200 rounded-xl bg-gray-50/50 space-y-3" x-data="{ showAuthorMsg: false }">
+                                        <div class="space-y-3">
+                                            @foreach($filesInBatch as $revFile)
+                                                <div class="p-3 border border-gray-200 rounded-lg flex justify-between items-center bg-white shadow-2xs">
+                                                    <div class="flex items-center space-x-3">
+                                                        <div class="text-orange-600 bg-orange-50 p-2.5 rounded-lg">
+                                                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                                                        </div>
+                                                        <div>
+                                                            <div class="flex items-center space-x-2">
+                                                                <span class="font-bold text-sm text-gray-900">{{ $revFile->original_name ?: basename($revFile->file_path) }}</span>
+                                                                <span class="text-[10px] bg-orange-100 text-orange-800 px-2 py-0.5 rounded font-extrabold uppercase tracking-wide">
+                                                                    {{ str_replace('_', ' ', $revFile->file_type) }} v{{ $revFile->version }}
+                                                                </span>
+                                                            </div>
+                                                            <p class="text-xs text-gray-500 mt-1">📅 Uploaded: {{ $revFile->created_at->format('M j, Y - g:i A') }}</p>
+                                                        </div>
+                                                    </div>
+
+                                                    <!-- 🟢 PREVIEW & DOWNLOAD PARA SA REVISION FILES -->
+                                                    <div class="flex items-center space-x-3">
+                                                        <a href="{{ route('manuscripts.preview', [$manuscript->id, $revFile->id]) }}" class="text-gray-400 hover:text-indigo-600 transition" title="Preview File">
+                                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                                            </svg>
+                                                        </a>
+                                                        <a href="{{ Storage::url($revFile->file_path) }}" class="text-gray-400 hover:text-gray-600 transition" title="Download File">
+                                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                                        </a>
+                                                    </div>
+                                                </div>
+                                            @endforeach
                                         </div>
-                                        <a href="{{ Storage::url($revFile->file_path) }}" target="_blank" class="flex items-center space-x-1 text-indigo-600 hover:text-indigo-800 font-bold px-3 py-2 bg-indigo-50 rounded-lg text-xs transition">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-                                            <span>Download</span>
-                                        </a>
+
+                                        <!-- 🟢 EXPANDABLE AUTHOR MESSAGE / REMARKS -->
+                                        @php
+                                            $batchFeedback = $authorFeedbacks->first(function($fb) use ($uploadBatchTime) {
+                                                return $fb->created_at->format('Y-m-d H:i') === $uploadBatchTime;
+                                            });
+                                        @endphp
+
+                                        @if($batchFeedback && !empty(trim($batchFeedback->remarks)))
+                                            <div class="mt-3 pt-3 border-t border-gray-200">
+                                                <button @click="showAuthorMsg = !showAuthorMsg" type="button" class="w-full flex items-center justify-between text-xs font-bold text-indigo-700 hover:text-indigo-900 focus:outline-none bg-indigo-50/70 p-2.5 rounded-lg transition">
+                                                    <span class="flex items-center space-x-1.5">
+                                                        <span>💬 See Author Message</span>
+                                                    </span>
+                                                    <svg class="w-4 h-4 transform transition-transform duration-200" :class="{ 'rotate-180': showAuthorMsg }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                                    </svg>
+                                                </button>
+
+                                                <!-- Expandable Message Content -->
+                                                <div x-show="showAuthorMsg" x-transition class="mt-2 p-3 bg-white border border-indigo-100 rounded-lg text-xs text-gray-700 whitespace-pre-line leading-relaxed shadow-2xs">
+                                                    {{ $batchFeedback->remarks }}
+                                                </div>
+                                            </div>
+                                        @endif
                                     </div>
                                 @endforeach
                             </div>
@@ -200,7 +309,7 @@
                 <div class="lg:col-span-1 space-y-6">
                     
                     @if(!$isRevisionSubmitted && $revisionFiles->count() > 0 && $round == $manuscript->current_round)
-                        <!-- CREATE NEW REVIEW ROUND BOX (Lilitaw lang kapag unlocked / nag-request ng revision si EIC) -->
+                        <!-- CREATE NEW REVIEW ROUND BOX -->
                         <div class="bg-[#F4F8FF] border border-blue-100 p-6 rounded-2xl space-y-4 shadow-sm">
                             <div>
                                 <h3 class="text-lg font-bold text-[#1E3A8A]">Require Another Review?</h3>
@@ -217,11 +326,10 @@
                     <div class="bg-white p-6 shadow sm:rounded-lg space-y-4 sticky top-6">
                         <div class="border-b pb-3">
                             <h3 class="text-lg font-bold text-gray-900">Decision Recommendation</h3>
-                            <p class="text-xs text-gray-500">Submit your recommendation to the EIC based on these revisions.</p>
+                            <p class="text-xs text-gray-500">Submit your recommendation to the EIC based on these revisions. Draft Decision Letter.</p>
                         </div>
 
                         @if($isAcceptedForProduction)
-                            <!-- 🔒 KUNG NA-ACCEPT NA: Magpapakita ng notice na tapos na ang round na ito -->
                             <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 p-4 rounded-xl text-xs font-semibold">
                                 ✓ This manuscript has already been accepted for production for this round. Submissions are now closed.
                             </div>
@@ -271,7 +379,6 @@
                             </div>
                         </form>
 
-                        <!-- EDITOR RECOMMENDATION HISTORY (Revision stage lamang sa kasalukuyang round) -->
                         @if($editorRecommendations->count() > 0)
                             <div class="pt-4 border-t mt-4 space-y-3">
                                 <h4 class="text-xs font-bold text-gray-700 uppercase">Your Recommendation History (Round {{ $manuscript->current_round }})</h4>
@@ -327,11 +434,11 @@
                                         <label class="flex items-center space-x-3 cursor-pointer flex-1">
                                             <input type="checkbox" name="selected_files[]" value="{{ $latestFile->id }}" class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500 w-4 h-4">
                                             <span class="text-sm font-bold text-gray-900">
-                                                {{ ucfirst(str_replace('_', ' ', $type)) }} - {{ $latestFile->original_name ?: basename($latestFile->file_path) }} 
+                                                {{ ucfirst(str_replace('_', ' ', $type)) }} - {{ $latestFile->original_name ?: basename($file->file_path) }} 
                                                 <span class="text-xs font-semibold text-indigo-600">(v{{ $latestFile->version }})</span>
                                             </span>
                                         </label>
-                                        <a href="{{ Storage::url($latestFile->file_path) }}" target="_blank" class="text-gray-400 hover:text-indigo-600 ml-2" title="Download">
+                                        <a href="{{ Storage::url($latestFile->file_path) }}" class="text-gray-400 hover:text-indigo-600 ml-2" title="Download">
                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                                         </a>
                                     </div>
@@ -344,7 +451,7 @@
                                                     {{ $oldFile->original_name ?: basename($oldFile->file_path) }} <span class="text-gray-400">(v{{ $oldFile->version }})</span>
                                                 </span>
                                             </label>
-                                            <a href="{{ Storage::url($oldFile->file_path) }}" target="_blank" class="text-gray-400 hover:text-indigo-600 ml-2" title="Download">
+                                            <a href="{{ Storage::url($oldFile->file_path) }}" class="text-gray-400 hover:text-indigo-600 ml-2" title="Download">
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                                             </a>
                                         </div>

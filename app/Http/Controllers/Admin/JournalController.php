@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreJournalRequest;
 use App\Http\Requests\Admin\UpdateJournalRequest;
 use App\Models\Journal;
+use App\Models\SubjectArea;
 use App\Models\User;
 
 class JournalController extends Controller
@@ -21,7 +22,9 @@ class JournalController extends Controller
         }
 
         // 3. Create the Journal
-        Journal::create($validated);
+        $journal = Journal::create($validated);
+
+        $journal->subjectAreas()->sync($request->input('subject_areas', []));
 
         return redirect()->route('publication-director.journals.index')->with('success', 'Journal configured successfully!');
     }
@@ -31,8 +34,9 @@ class JournalController extends Controller
         $eicUsers = User::role('eic')->get();
 
         $twgUsers = User::role('twg_coordinator')->get();
+        $subjectAreas = SubjectArea::all();
 
-        return view('publication-director.journals.create', compact('eicUsers', 'twgUsers'));
+        return view('publication-director.journals.create', compact('eicUsers', 'twgUsers', 'subjectAreas'));
     }
 
     public function index()
@@ -75,8 +79,9 @@ class JournalController extends Controller
         $eicUsers = User::role('eic')->get();
 
         $twgUsers = User::role('twg_coordinator')->get();
+        $subjectAreas = SubjectArea::all();
 
-        return view('publication-director.journals.edit', compact('journal', 'eicUsers', 'twgUsers'));
+        return view('publication-director.journals.edit', compact('journal', 'eicUsers', 'twgUsers', 'subjectAreas'));
     }
 
     public function update(UpdateJournalRequest $request, Journal $journal)
@@ -90,6 +95,7 @@ class JournalController extends Controller
         }
 
         $journal->update($validated);
+        $journal->subjectAreas()->sync($request->input('subject_areas', []));
         return redirect()->route('publication-director.journals.index')->with('success', 'Journal updated successfully!');
     }
 }

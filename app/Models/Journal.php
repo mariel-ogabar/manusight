@@ -31,6 +31,11 @@ class Journal extends Model
     {
         return $this->hasMany(\App\Models\Manuscript::class);
     }
+    
+    public function subjectAreas()
+    {
+        return $this->belongsToMany(SubjectArea::class, 'journal_subject_area');
+    }
     public function eic()
     {
         return $this->belongsTo(User::class, 'eic_id');

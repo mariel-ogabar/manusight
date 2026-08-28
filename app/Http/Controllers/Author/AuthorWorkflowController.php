@@ -82,13 +82,19 @@ class AuthorWorkflowController extends Controller
                     $q->whereNull('round_assigned')->orWhere('round_assigned', 0);
                 });
             }, function($query) use ($round) {
-                // 🟢 STRICT FILTER: Ang lumalabas lang ay ang file na eksaktong naka-assign sa round na ito
-                // at hindi kasali ang active review file sa itaas.
                 $query->where('round_assigned', $round)
                       ->where('is_selected', false);
             })
             ->orderByDesc('created_at')
             ->get();
+
+        $authorFeedbacks = $manuscript->feedbacks
+            ->where('role_type', 'author')
+            ->sortByDesc('created_at');
+
+        $groupedRevisionFiles = $revisionFiles->groupBy(function($file) {
+            return $file->created_at->format('Y-m-d H:i');
+        });
             
         // MAPPING NG MGA VIEWS (Iisang blade para sa pareho)
         if ($stage === 'initial_assessment') {
@@ -181,6 +187,8 @@ class AuthorWorkflowController extends Controller
             'round',
             'currentRound',
             'revisionFiles',
+            'groupedRevisionFiles',
+            'authorFeedbacks',
             'copyeditedFile',
             'copyeditingSubstage',
             'forwardFeedback',

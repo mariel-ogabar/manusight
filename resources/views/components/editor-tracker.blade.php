@@ -16,7 +16,7 @@
     $currentActiveRound = (int)($manuscript->current_round ?? 1);
 
     $isCompletedPastRound = $viewingRound < $currentActiveRound;
-    $isAcceptedForProduction = in_array($manuscript->stage, ['production']);
+    $isAcceptedForProduction = in_array($manuscript->stage, ['twg_endorsement', 'production', 'publication']);
 
     // 🟢 KUNG NA-ACCEPT NA PARA SA PRODUCTION: I-unlock nang buo ang lahat ng steps
     if ($isAcceptedForProduction) {
