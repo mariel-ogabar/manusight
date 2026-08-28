@@ -352,7 +352,11 @@
                         </div>
                     @endif
 
-                    <!-- PRODUCTION DETAILS -->
+                    <!-- PRODUCTION DETAILS — Coordinator/EIC only, mirrors the
+                         Copyeditor/Typesetting Details gating further down this
+                         page (see the isCoordinator-gated block below). TWG
+                         Members shouldn't see cross-substage progress. -->
+                    @if($isCoordinator)
                     <div class="bg-white p-6 shadow sm:rounded-lg space-y-5">
 
                         <div class="border-b pb-3">
@@ -386,6 +390,7 @@
                         @endif
 
                     </div>
+                    @endif
 
                     <!-- COPYEDITOR NOTES HISTORY — visible to the Coordinator.
                          start_review fires each round the manuscript passes
