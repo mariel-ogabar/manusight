@@ -1146,7 +1146,7 @@ class TwgController extends Controller
                 $manuscript->user->notify(
                     new ManuscriptNotification(
                         "Your manuscript {$manuscript->reference_no} has completed typesetting and layout review and has moved to Final Proof Generation.",
-                        route('author.manuscripts.stage', [$manuscript, 'typesetting_layout_review'])
+                        route('author.manuscripts.stage', [$manuscript, 'final_proof_generation'])
                     )
                 );
             }
