@@ -87,7 +87,7 @@
                                 @csrf
                                 <select name="assigned_issue_typesetter_id" required class="flex-1 text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#11244E]">
                                     <option value="">Select a Typesetter…</option>
-                                    @foreach($twgMembers as $member)
+                                    @foreach($twgMembersByJournal[$issue->journal_id] ?? [] as $member)
                                         <option value="{{ $member->id }}">{{ $member->first_name }} {{ $member->last_name }}</option>
                                     @endforeach
                                 </select>
