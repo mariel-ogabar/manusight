@@ -13,27 +13,44 @@ use Illuminate\Support\Facades\DB;
 class PublicationIssueController extends Controller
 {
     /**
-     * List every journal's draft/published issues, plus the queue of
-     * manuscripts that are ready_for_publication but not yet attached to
-     * any issue. PD is unrestricted across journals (same pattern as
-     * Admin\JournalController::index()), so this isn't scoped to a single
-     * journal.
+     * List every journal as a row (title, issue count, etc.) so the PD can
+     * pick which journal's issues to work on. Each row links through to
+     * showJournal() rather than dumping every journal's issues on one page.
      */
     public function index()
     {
-        $journals = Journal::with([
-            'publicationIssues' => fn ($q) => $q->orderByDesc('created_at'),
-            'publicationIssues.manuscripts',
-        ])->get();
+        $journals = Journal::withCount('publicationIssues')->get();
 
-        $unassigned = Manuscript::where('stage', 'production')
+        $unassignedCounts = Manuscript::where('stage', 'production')
             ->where('production_stage', 'ready_for_publication')
             ->whereNull('publication_issue_id')
-            ->with('journal')
-            ->get()
-            ->groupBy('journal_id');
+            ->whereNotNull('journal_id')
+            ->selectRaw('journal_id, count(*) as count')
+            ->groupBy('journal_id')
+            ->pluck('count', 'journal_id');
 
-        return view('publication-director.publication-issues.index', compact('journals', 'unassigned'));
+        return view('publication-director.publication-issues.index', compact('journals', 'unassignedCounts'));
+    }
+
+    /**
+     * Single journal's issue-management page: its draft/published issues
+     * table plus the ready-for-publication queue, scoped to this journal
+     * only. Linked to from index()'s "View Issues" action.
+     */
+    public function showJournal(Journal $journal)
+    {
+        $journal->load([
+            'publicationIssues' => fn ($q) => $q->orderByDesc('created_at'),
+            'publicationIssues.manuscripts',
+        ]);
+
+        $journalUnassigned = Manuscript::where('journal_id', $journal->id)
+            ->where('stage', 'production')
+            ->where('production_stage', 'ready_for_publication')
+            ->whereNull('publication_issue_id')
+            ->get();
+
+        return view('publication-director.publication-issues.journal', compact('journal', 'journalUnassigned'));
     }
 
     /**
