@@ -280,41 +280,14 @@
                                     </div>
                                 @endif
 
-                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                    <div class="space-y-1">
-                                        <label class="block text-xs font-bold text-gray-700 uppercase">DOI</label>
-                                        <input type="text" name="doi" value="{{ old('doi', $manuscript->doi) }}"
-                                            placeholder="{{ $manuscript->journal?->doi_prefix ? 'Leave blank to auto-generate' : '10.66206/eduheart.2026.332' }}"
-                                            class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500" />
-                                    </div>
-                                    <div class="space-y-1">
-                                        <label class="block text-xs font-bold text-gray-700 uppercase">Volume</label>
-                                        <input type="text" name="volume" value="{{ old('volume', $manuscript->volume) }}"
-                                            placeholder="3"
-                                            class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500" />
-                                    </div>
-                                    <div class="space-y-1">
-                                        <label class="block text-xs font-bold text-gray-700 uppercase">Issue No.</label>
-                                        <input type="text" name="issue_number" value="{{ old('issue_number', $manuscript->issue_number) }}"
-                                            placeholder="3"
-                                            class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500" />
-                                    </div>
-                                </div>
-
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                    <div class="space-y-1">
-                                        <label class="block text-xs font-bold text-gray-700 uppercase">Starting Page</label>
-                                        <input type="number" min="1" name="starting_page" value="{{ old('starting_page', $manuscript->starting_page) }}"
-                                            placeholder="e.g. 45"
-                                            class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500" />
-                                        <p class="text-[11px] text-gray-400">Where this article lands within the issue, not the article's own page count.</p>
-                                    </div>
-                                    <div class="space-y-1">
-                                        <label class="block text-xs font-bold text-gray-700 uppercase">Publication Date</label>
-                                        <input type="date" name="published_at" value="{{ old('published_at', optional($manuscript->published_at)->format('Y-m-d')) }}"
-                                            class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500" />
-                                    </div>
-                                </div>
+                                <!--
+                                    DOI / volume / issue number / starting page / publication
+                                    date are no longer collected here — they're issue-batch
+                                    decisions the Publication Director makes across every
+                                    manuscript sharing an issue, at actual publish time. The
+                                    read-only summary above will start showing these once PD
+                                    assigns this manuscript to a published issue.
+                                -->
 
                                 <div>
                                     <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Notes (optional)</label>

@@ -49,7 +49,7 @@
             @if($finalProofSubstage === 'pending_author_review')
                 <div class="p-4 bg-sky-50 border border-sky-200 rounded-xl flex items-center space-x-3 text-sky-800 text-sm font-medium shadow-sm">
                     <svg class="w-5 h-5 text-sky-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                    <span>Your <strong>final proof is ready for review</strong>. Please check it for typos or formatting issues, and confirm the DOI, volume/issue, and page numbers below are correct — this isn't the place for content changes, those were handled during copyediting.</span>
+                    <span>Your <strong>final proof is ready for review</strong>. Please check it for typos or formatting issues — this isn't the place for content changes, those were handled during copyediting. DOI, volume/issue, and page numbers are assigned separately once your manuscript is scheduled into an issue, and will appear here once that happens.</span>
                 </div>
             @elseif($finalProofSubstage === 'needs_correction')
                 <div class="p-4 bg-purple-50 border border-purple-200 rounded-xl flex items-center space-x-3 text-purple-800 text-sm font-medium shadow-sm">
@@ -105,7 +105,7 @@
 
                     @if($manuscript->doi || $manuscript->volume || $manuscript->issue_number || $manuscript->starting_page || $manuscript->published_at)
                         <div>
-                            <span class="text-xs font-bold text-gray-500 uppercase">Publication details — please verify</span>
+                            <span class="text-xs font-bold text-gray-500 uppercase">Publication details</span>
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs mt-2">
                                 @if($manuscript->doi)
                                     <div class="p-2 bg-gray-50 rounded-lg border border-gray-200">
