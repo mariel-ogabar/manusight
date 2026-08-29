@@ -13,11 +13,17 @@ class ManuscriptNotification extends Notification /** implements ShouldQueue */
 
     public string $message;
     public string $url;
+    public string $actionLabel;
 
-    public function __construct(string $message, string  $url)
+    // actionLabel defaults to 'View Manuscript' so every existing call
+    // site across the app (manuscript notifications) keeps working
+    // unchanged. New call sites — e.g. publication issue notifications —
+    // pass their own label instead of the manuscript-specific default.
+    public function __construct(string $message, string $url, string $actionLabel = 'View Manuscript')
     {
         $this->message = $message;
         $this->url = $url;
+        $this->actionLabel = $actionLabel;
     }
 
     /**
@@ -38,7 +44,7 @@ class ManuscriptNotification extends Notification /** implements ShouldQueue */
         return (new MailMessage)
                     ->subject('ManuSight Notification Update')
                     ->line($this->message)
-                    ->action('View Manuscript', $this->url)
+                    ->action($this->actionLabel, $this->url)
                     ->line('Thank you for using ManuSight!');
     }
 

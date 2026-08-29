@@ -145,7 +145,8 @@ class PublicationIssueController extends Controller
         if ($coordinator = $issue->journal?->twgCoordinator) {
             $coordinator->notify(new ManuscriptNotification(
                 "{$issue->label()} has been assembled and is ready for layout.",
-                route('twg.publication-issues.index')
+                route('twg.publication-issues.index'),
+                'View Issue'
             ));
         }
 

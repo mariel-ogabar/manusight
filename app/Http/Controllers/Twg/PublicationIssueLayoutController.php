@@ -97,7 +97,8 @@ class PublicationIssueLayoutController extends Controller
         if ($typesetter) {
             $typesetter->notify(new ManuscriptNotification(
                 "You've been assigned to lay out {$issue->label()} for {$issue->journal?->title}.",
-                route('twg.publication-issues.index')
+                route('twg.publication-issues.index'),
+                'View Issue'
             ));
         }
 
@@ -138,7 +139,8 @@ class PublicationIssueLayoutController extends Controller
         if ($coordinator = $issue->journal?->twgCoordinator) {
             $coordinator->notify(new ManuscriptNotification(
                 "The combined file for {$issue->label()} has been uploaded and is ready for your review.",
-                route('twg.publication-issues.index')
+                route('twg.publication-issues.index'),
+                'Review Layout'
             ));
         }
 
@@ -171,7 +173,8 @@ class PublicationIssueLayoutController extends Controller
         if ($pd = $issue->createdBy) {
             $pd->notify(new ManuscriptNotification(
                 "Layout for {$issue->label()} has been approved and is ready to publish.",
-                route('publication-director.publication-issues.index')
+                route('publication-director.publication-issues.index'),
+                'View Issue'
             ));
         }
 
