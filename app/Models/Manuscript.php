@@ -31,12 +31,18 @@ class Manuscript extends Model
         'final_proof_substage',
         'assigned_copyeditor_id',
         'assigned_typesetter_id',
-        'current_round'
+        'current_round',
+        'publication_issue_id'
     ];
 
     public function journal()
     {
         return $this->belongsTo(Journal::class);
+    }
+
+    public function publicationIssue(): BelongsTo
+    {
+        return $this->belongsTo(PublicationIssue::class);
     }
 
     public function subjectArea()
