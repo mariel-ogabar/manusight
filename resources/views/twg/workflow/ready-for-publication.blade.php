@@ -129,26 +129,27 @@
                         </div>
                     @endif
 
-                    <!--
-                        Publication Issue status placeholder.
-
-                        This manuscript is not yet linked to a Publication Issue on
-                        this branch (no PublicationIssue model/relation exists here
-                        yet). Once that feature lands, wire in the manuscript's
-                        issue relation here and swap this static block for real
-                        status, e.g.:
-
-                            @if($manuscript->publicationIssues->isNotEmpty())
-                                Included in {{ ... }}
-                            @else
-                                Awaiting assignment to a publication issue
-                            @endif
-                    -->
-                    <div class="bg-white p-6 shadow sm:rounded-lg space-y-2 border border-dashed border-gray-200">
+                    <!-- Publication Issue status — wired to the real PublicationIssue relation. -->
+                    @php
+                        $publicationIssue = $manuscript->publicationIssue;
+                    @endphp
+                    <div class="bg-white p-6 shadow sm:rounded-lg space-y-2 {{ $publicationIssue ? ($publicationIssue->isPublished() ? 'border-l-4 border-emerald-600' : 'border-l-4 border-amber-400') : 'border border-dashed border-gray-200' }}">
                         <h3 class="text-sm font-bold text-gray-500 uppercase tracking-wide">Publication Issue</h3>
-                        <p class="text-sm text-gray-400 italic">
-                            Not yet assigned to a publication issue.
-                        </p>
+                        @if(!$publicationIssue)
+                            <p class="text-sm text-gray-400 italic">
+                                Not yet assigned to a publication issue.
+                            </p>
+                        @elseif($publicationIssue->isDraft())
+                            <p class="text-sm text-amber-800">
+                                Assigned to <span class="font-semibold">{{ $publicationIssue->label() }}</span>
+                                — the Publication Director is still assembling this issue.
+                            </p>
+                        @else
+                            <p class="text-sm text-emerald-800">
+                                Published in <span class="font-semibold">{{ $publicationIssue->label() }}</span>
+                                on {{ \Carbon\Carbon::parse($publicationIssue->published_at)->format('M d, Y') }}.
+                            </p>
+                        @endif
                     </div>
 
                 </div>
