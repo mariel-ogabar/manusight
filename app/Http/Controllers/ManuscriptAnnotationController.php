@@ -77,6 +77,7 @@ class ManuscriptAnnotationController extends Controller
     {
         $manuscript = Manuscript::with(['files', 'user'])->findOrFail($manuscriptId);
         $type = $request->query('type');
+        $isReviewerAttachment = false;
         
         if ($request->query('type') === 'feedback') {
             $feedback = \App\Models\EditorialFeedback::where('manuscript_id', $manuscript->id)->findOrFail($fileId);
@@ -87,7 +88,6 @@ class ManuscriptAnnotationController extends Controller
             $decodedPreviews = json_decode($feedback->pdf_preview_path ?? '', true);
             $previewPaths = is_array($decodedPreviews) ? $decodedPreviews : [$feedback->pdf_preview_path];
 
-            // Kunin ang index mula sa URL query (default to 0 kung isa lang)
             $index = (int) $request->query('index', 0);
 
             $selectedPath = $filePaths[$index] ?? $filePaths[0];
@@ -101,12 +101,13 @@ class ManuscriptAnnotationController extends Controller
             ];
         } 
         elseif ($type === 'reviewer_attachment') {
+            $isReviewerAttachment = true;
             $attachment = \App\Models\ReviewAttachment::findOrFail($fileId);
 
             $mainFile = (object) [
                 'id' => $attachment->id,
                 'file_path' => $attachment->file_path,
-                'pdf_preview_path' => $attachment->pdf_preview_path ?? $attachment->file_path,
+                'pdf_preview_path' => $attachment->pdf_preview_path, 
                 'original_name' => $attachment->original_name ?: basename($attachment->file_path),
             ];
         }
@@ -114,11 +115,7 @@ class ManuscriptAnnotationController extends Controller
             $mainFile = ManuscriptFile::where('manuscript_id', $manuscript->id)->findOrFail($fileId);
         }
 
-        if (!$mainFile->pdf_preview_path && in_array(strtolower(pathinfo($mainFile->file_path, PATHINFO_EXTENSION)), ['docx', 'doc'])) {
-            $converter = new \App\Http\Controllers\Author\ManuscriptController(); 
-        }
-
-        return view('manuscripts.preview', compact('manuscript', 'mainFile'));
+        return view('manuscripts.preview', compact('manuscript', 'mainFile', 'isReviewerAttachment'));
     }
 
     /**

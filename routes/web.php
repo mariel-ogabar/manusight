@@ -220,23 +220,23 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
     Route::delete('/annotations/{annotation}', [ManuscriptAnnotationController::class, 'destroy']);
 
 
-    Route::get('/manuscripts/files/{file}/stream/{filename?}', function ($fileId) {
-        $file = \App\Models\ManuscriptFile::findOrFail($fileId);
-        $path = $file->pdf_preview_path ?? $file->file_path;
+ Route::get('/manuscripts/files/{file}/stream', function ($file) {
+        $manuscriptFile = \App\Models\ManuscriptFile::findOrFail($file);
+        $path = $manuscriptFile->pdf_preview_path ?? $manuscriptFile->file_path;
         
         if (!Storage::disk('public')->exists($path)) {
             abort(404);
         }
         
         $fullPath = Storage::disk('public')->path($path);
-        $filename = $file->original_name ?: basename($path);
+        $filename = $manuscriptFile->original_name ?: basename($path);
 
         return response()->file($fullPath, [
             'Content-Disposition' => 'inline; filename="' . $filename . '"'
         ]);
     })->name('files.stream');
 
-    Route::get('/reviewer/attachments/{attachment}/stream/{filename?}', function ($attachmentId) {
+    Route::get('/reviewer/attachments/{attachment}/stream', function ($attachmentId) {
         $attachment = \App\Models\ReviewAttachment::findOrFail($attachmentId);
         
         $path = $attachment->pdf_preview_path ?? $attachment->file_path;

@@ -99,12 +99,7 @@ class ManuscriptController extends Controller
                 $originalPath = $uploadedFile->store($folder, 'public');
                 $extension = strtolower($uploadedFile->getClientOriginalExtension());
                 
-                $pdfPreviewPath = null;
-                if ($extension === 'pdf') {
-                    $pdfPreviewPath = $originalPath;
-                } else {
-                    $pdfPreviewPath = $this->convertToPdf($originalPath, 'manuscripts/previews');
-                }
+                $pdfPreviewPath = ($extension === 'pdf') ? $originalPath : null;
 
                 return [
                     'file_path' => $originalPath,
@@ -223,29 +218,6 @@ class ManuscriptController extends Controller
             $pdfPreviewPath = $extension === 'pdf'
                 ? $filePath
                 : null;
-
-            if (in_array($extension, ['docx', 'doc'])) {
-                $pdfFileName = pathinfo($filePath, PATHINFO_FILENAME) . '.pdf';
-                $outputDir = Storage::disk('public')->path('manuscripts/previews');
-                
-                if (!file_exists($outputDir)) {
-                    mkdir($outputDir, 0777, true);
-                }
-
-                $inputFullPath = Storage::disk('public')->path($filePath);
-                $sofficePath = env(
-                    'LIBREOFFICE_PATH',
-                    '/usr/bin/soffice'
-                );
-
-                if (file_exists($sofficePath)) {
-                    exec("$sofficePath --headless --convert-to pdf " . escapeshellarg($inputFullPath) . " --outdir " . escapeshellarg($outputDir));
-
-                    if (Storage::disk('public')->exists('manuscripts/previews/' . $pdfFileName)) {
-                        $pdfPreviewPath = 'manuscripts/previews/' . $pdfFileName;
-                    }
-                }
-            }
 
             $assignedRound = ($manuscript->stage === 'initial_assessment') ? null : ($manuscript->current_round ?? 1);
             
