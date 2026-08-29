@@ -18,6 +18,7 @@ use App\Http\Controllers\Eic\JournalController as EicJournalController;
 use App\Http\Controllers\JournalStaffController;
 use App\Http\Controllers\Twg\TwgController;
 use App\Http\Controllers\Twg\IssueController; 
+use App\Http\Controllers\Twg\PublicationIssueLayoutController;
 
 use App\Http\Controllers\Author\AuthorWorkflowController;
 use App\Http\Controllers\Author\ManuscriptController;
@@ -118,6 +119,7 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
         Route::post('/publication-issues', [PublicationIssueController::class, 'store'])->name('publication-issues.store');
         Route::post('/publication-issues/{issue}/manuscripts', [PublicationIssueController::class, 'attachManuscript'])->name('publication-issues.attach');
         Route::delete('/publication-issues/{issue}/manuscripts/{manuscript}', [PublicationIssueController::class, 'detachManuscript'])->name('publication-issues.detach');
+        Route::post('/publication-issues/{issue}/send-to-layout', [PublicationIssueController::class, 'sendToLayout'])->name('publication-issues.send-to-layout');
         Route::post('/publication-issues/{issue}/publish', [PublicationIssueController::class, 'publish'])->name('publication-issues.publish');
 });
 
@@ -209,6 +211,17 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
             ->name('manuscripts.revert-to-copyediting');
         Route::post('/manuscripts/{manuscript}/revert-to-typesetting', [TwgController::class, 'revertToTypesetting'])
             ->name('manuscripts.revert-to-typesetting');
+
+        // Publication issue layout — building the combined issue file
+        // (cover, TOC, merged pagination) once a PD has sent a draft
+        // issue to layout. Both Coordinator and member (Typesetter) hit
+        // this group; each action checks its own required role inside
+        // PublicationIssueLayoutController, same pattern already used by
+        // TwgController::submitTypesettingReview() actor checks above.
+        Route::get('/publication-issues', [PublicationIssueLayoutController::class, 'index'])->name('publication-issues.index');
+        Route::post('/publication-issues/{issue}/assign-typesetter', [PublicationIssueLayoutController::class, 'assignTypesetter'])->name('publication-issues.assign-typesetter');
+        Route::post('/publication-issues/{issue}/upload-layout', [PublicationIssueLayoutController::class, 'uploadLayout'])->name('publication-issues.upload-layout');
+        Route::post('/publication-issues/{issue}/approve-layout', [PublicationIssueLayoutController::class, 'approveLayout'])->name('publication-issues.approve-layout');
     });
 
     Route::middleware(['role:twg_coordinator'])->prefix('twg')->name('twg.')->group(function () {

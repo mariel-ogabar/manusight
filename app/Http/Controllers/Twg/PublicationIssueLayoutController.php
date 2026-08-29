@@ -42,22 +42,32 @@ class PublicationIssueLayoutController extends Controller
     }
 
     /**
-     * Issues currently in layout for journals this Coordinator oversees,
-     * plus anything already approved/ready so they can see it through to
-     * publish. Mirrors the scoping in TwgController::index().
+     * Issues in layout that this user needs to act on. Two audiences share
+     * this one screen, same as TwgController::index()/taskQueue() sharing
+     * the manuscript dashboard between Coordinator and member:
+     *   - Coordinator: every layout_in_progress/ready_to_publish issue for
+     *     journals they oversee (assign typesetter, approve).
+     *   - Typesetter (twg_member): only issues specifically assigned to
+     *     them (upload the file). A twg_member who isn't assigned to
+     *     anything sees an empty list, not another coordinator's queue.
      */
     public function index()
     {
         /** @var User $user */
         $user = Auth::user();
 
-        $issues = PublicationIssue::whereHas('journal', function ($q) use ($user) {
+        $query = PublicationIssue::whereIn('status', ['layout_in_progress', 'ready_to_publish'])
+            ->with(['manuscripts', 'issueTypesetter', 'journal']);
+
+        if ($user->hasRole('twg_coordinator')) {
+            $query->whereHas('journal', function ($q) use ($user) {
                 $q->where('twg_coordinator_id', $user->id);
-            })
-            ->whereIn('status', ['layout_in_progress', 'ready_to_publish'])
-            ->with(['manuscripts', 'issueTypesetter', 'journal'])
-            ->latest('updated_at')
-            ->get();
+            });
+        } else {
+            $query->where('assigned_issue_typesetter_id', $user->id);
+        }
+
+        $issues = $query->latest('updated_at')->get();
 
         return view('twg.publication-issues.index', compact('issues'));
     }
