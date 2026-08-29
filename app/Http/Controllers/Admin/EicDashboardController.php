@@ -77,8 +77,8 @@ class EicDashboardController extends Controller
             'peer_review', 
             'revision',
             'final_editorial_decision' => 'eic.workflow.final-editorial-decision',
-            'twg_endorsement',
-            'production'               => 'eic.workflow.twg-endorsement',
+            'twg_endorsement'          => 'eic.workflow.twg-endorsement',
+            'production'               => 'eic.workflow.production',
             'publication'              => 'eic.workflow.publication',
             default                    => "eic.workflow.{$stage}",
         };

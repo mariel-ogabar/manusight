@@ -9,6 +9,7 @@
         'editor_assignment'        => 'Editor Assignment',
         'final_editorial_decision' => 'Final Editorial Decision',
         'twg_endorsement'          => 'TWG Endorsement',
+        'production'               => 'Production',
         'publication'              => 'Publication',
     ];
 
@@ -32,9 +33,10 @@
         $effectiveStage = 'final_editorial_decision';
     }
 
-    if ($effectiveStage === 'production' || $effectiveStage === 'twg_endorsement') {
-        $effectiveStage = 'twg_endorsement';
-    }
+    // 'twg_endorsement' (awaiting the EIC's endorse/send-back decision) and
+    // 'production' (already endorsed, now tracking through TWG) are both
+    // valid $stages keys on their own now — no folding needed. Each gets
+    // its own bubble, and the active one is whichever the DB stage says.
 
     $dbStageToMaxIndex = [
         'initial_assessment'       => 0, 
@@ -44,16 +46,19 @@
         'revision'                 => 3,
         'final_editorial_decision' => 3,
         'twg_endorsement'          => 4,
-        'production'               => 4,
-        'publication'              => 5,
+        'production'               => 5,
+        'publication'              => 6,
     ];
 
     $maxAllowedIndex = $dbStageToMaxIndex[$effectiveStage] ?? 0;
     if ($manuscript->assigned_editor_id) {
         $maxAllowedIndex = max($maxAllowedIndex, 3);
     }
-    if ($currentDbStage === 'production' || $currentDbStage === 'twg_endorsement') {
+    if ($currentDbStage === 'twg_endorsement') {
         $maxAllowedIndex = max($maxAllowedIndex, 4);
+    }
+    if ($currentDbStage === 'production') {
+        $maxAllowedIndex = max($maxAllowedIndex, 5);
     }
 
     $activeCurrentStage = $effectiveStage; 
@@ -74,7 +79,7 @@
 
 <!-- TRACKER -->
 <div class="bg-white p-6 shadow sm:rounded-lg overflow-x-auto mb-6">
-    <div class="flex items-center justify-between min-w-[900px]">
+    <div class="flex items-center justify-between min-w-[1000px]">
         @foreach($stages as $key => $label)
             @php
                 $index = array_search($key, $stagesKeys);
