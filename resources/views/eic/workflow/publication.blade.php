@@ -8,6 +8,12 @@
     @php
         $issue = $manuscript->publicationIssue;
         $finalProofFile = $manuscript->getLatestFile('final_proof');
+        // isDraft() / not-draft is NOT a binary — PublicationIssue now has
+        // four statuses (draft, layout_in_progress, ready_to_publish,
+        // published). Branch on isPublished() explicitly rather than
+        // falling through an `@else`, or layout_in_progress and
+        // ready_to_publish issues get mislabeled "Published" below.
+        $isPublished = $issue && $issue->isPublished();
     @endphp
 
     <div class="py-6 px-4 sm:px-6 max-w-7xl mx-auto w-full">
@@ -47,7 +53,20 @@
                         The Publication Director is still assembling this issue. DOI, starting page, and publish date
                         will be finalized once the whole issue is published.
                     </div>
-                @else
+                @elseif($issue->isLayoutInProgress())
+                    <div class="p-4 rounded-xl border border-sky-200 bg-sky-50 text-sm text-sky-800">
+                        <span class="font-semibold">Assigned to {{ $issue->label() }} — layout in progress.</span>
+                        The issue has been assembled and sent to the TWG Coordinator for the combined issue file
+                        (cover, table of contents, merged pagination). DOI, starting page, and publish date
+                        will be finalized once the issue is published.
+                    </div>
+                @elseif($issue->isReadyToPublish())
+                    <div class="p-4 rounded-xl border border-violet-200 bg-violet-50 text-sm text-violet-800">
+                        <span class="font-semibold">Assigned to {{ $issue->label() }} — ready to publish.</span>
+                        Layout has been approved by the TWG Coordinator. The Publication Director can now publish
+                        this issue; DOI, starting page, and publish date will appear here once that happens.
+                    </div>
+                @elseif($isPublished)
                     <div class="p-4 rounded-xl border border-emerald-200 bg-emerald-50 text-sm text-emerald-800 space-y-2">
                         <p><span class="font-semibold">Published in {{ $issue->label() }}.</span></p>
                         <dl class="grid grid-cols-2 gap-x-6 gap-y-1 text-xs text-emerald-900">

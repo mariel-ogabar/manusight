@@ -144,10 +144,20 @@
                                 Assigned to <span class="font-semibold">{{ $publicationIssue->label() }}</span>
                                 — the Publication Director is still assembling this issue.
                             </p>
-                        @else
+                        @elseif($publicationIssue->isLayoutInProgress())
+                            <p class="text-sm text-sky-800">
+                                Assigned to <span class="font-semibold">{{ $publicationIssue->label() }}</span>
+                                — layout in progress on the combined issue file.
+                            </p>
+                        @elseif($publicationIssue->isReadyToPublish())
+                            <p class="text-sm text-violet-800">
+                                Assigned to <span class="font-semibold">{{ $publicationIssue->label() }}</span>
+                                — layout approved, awaiting publish by the Publication Director.
+                            </p>
+                        @elseif($publicationIssue->isPublished())
                             <p class="text-sm text-emerald-800">
                                 Published in <span class="font-semibold">{{ $publicationIssue->label() }}</span>
-                                on {{ \Carbon\Carbon::parse($publicationIssue->published_at)->format('M d, Y') }}.
+                                on {{ $publicationIssue->published_at ? \Carbon\Carbon::parse($publicationIssue->published_at)->format('M d, Y') : '—' }}.
                             </p>
                         @endif
                     </div>

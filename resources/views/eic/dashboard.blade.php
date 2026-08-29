@@ -193,9 +193,23 @@
                                         }
 
                                         if (in_array($dbStage, ['twg_endorsement', 'production', 'publication'])) {
-                                            $statusText = 'In Production';
+                                            // Was hardcoded to 'final_editorial_decision' for all three —
+                                            // meaning clicking through on a manuscript already in TWG
+                                            // endorsement, production, or even published sent the EIC back
+                                            // into the editorial decision screen instead of wherever it
+                                            // actually is. EicDashboardController::show()'s own stage
+                                            // auto-routing already trusts $dbStage directly for these
+                                            // (see the 'production'/'twg_endorsement' branch there) — this
+                                            // view just hadn't been updated to match. Route to the real
+                                            // current stage instead.
+                                            $targetStage = $dbStage;
+
+                                            $statusText = match ($dbStage) {
+                                                'twg_endorsement' => 'Awaiting TWG Endorsement',
+                                                'production'      => 'In Production',
+                                                'publication'     => 'In Publication',
+                                            };
                                             $statusColor = 'bg-emerald-50 text-emerald-600';
-                                            $targetStage = 'final_editorial_decision';
                                         } elseif ($hasEditorRecommendedThisRound) {
                                             $statusText = 'Awaiting EiC Decision';
                                             $statusColor = 'bg-amber-50 text-amber-600';
@@ -238,8 +252,18 @@
                                 </td>
 
                                 <td class="py-4 px-2 text-right">
+                                    @php
+                                        // Production and publication are read-only for the EIC (see
+                                        // eic/workflow/production.blade.php and publication.blade.php) —
+                                        // "Assess" implies an action they can't actually take there.
+                                        $linkLabel = match ($targetStage) {
+                                            'production', 'publication' => 'View',
+                                            'twg_endorsement'           => 'Endorse',
+                                            default                     => 'Assess',
+                                        };
+                                    @endphp
                                     <a href="{{ route('eic.manuscripts.stage', [$manuscript, $targetStage]) }}" class="inline-flex items-center gap-1 bg-amber-50 text-amber-600 hover:bg-amber-100 px-3 py-1.5 rounded-lg text-xs font-semibold transition">
-                                        Assess
+                                        {{ $linkLabel }}
                                     </a>
                                 </td>
                             </tr>
