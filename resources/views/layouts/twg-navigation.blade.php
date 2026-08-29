@@ -4,10 +4,24 @@
     <span>Dashboard</span>
 </a>
 
-<a href="{{ route('twg.issues.index') }}" onclick="toggleSidebar();" class="flex items-center gap-3 px-4 py-3 {{ request()->routeIs('twg.issues.*') ? 'bg-[#2A3F68] font-bold text-white shadow-sm' : 'text-blue-200 hover:bg-white/10 hover:text-white' }} rounded-xl text-sm transition-all duration-200">
+@php
+    // Coordinator always sees it (they own assignment/approval for every
+    // issue on their journal). A twg_member only sees it if they qualify
+    // as a Typesetter somewhere (manuscript- or issue-level assignment) —
+    // a member who has only ever been a Copyeditor has nothing to do on
+    // this screen, so the link stays hidden for them. A member who is
+    // both Copyeditor and Typesetter still passes, since isTypesetter()
+    // only checks the typesetter side.
+    $canSeePublicationIssues = $currentUser->hasRole('twg_coordinator')
+        || $currentUser->isTypesetter();
+@endphp
+
+@if($canSeePublicationIssues)
+<a href="{{ route('twg.publication-issues.index') }}" onclick="toggleSidebar();" class="flex items-center gap-3 px-4 py-3 {{ request()->routeIs('twg.publication-issues.*') ? 'bg-[#2A3F68] font-bold text-white shadow-sm' : 'text-blue-200 hover:bg-white/10 hover:text-white' }} rounded-xl text-sm transition-all duration-200">
     <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" /></svg>
-    <span>Issue Management</span>
+    <span>Publication Issues</span>
 </a>
+@endif
 
 <a href="{{ route('notifications.index') }}" onclick="toggleSidebar();" class="flex items-center justify-between px-4 py-3 {{ request()->routeIs('notifications.*') ? 'bg-[#2A3F68] font-bold text-white shadow-sm' : 'text-blue-200 hover:bg-white/10 hover:text-white' }} rounded-xl text-sm transition-all duration-200">
     <div class="flex items-center gap-3">

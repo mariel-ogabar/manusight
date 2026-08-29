@@ -6,17 +6,19 @@
     </x-slot>
 
     @php
-        // Endorsement status must come from actual TWG-role feedback, not from
-        // $manuscript->stage. The stage flips to 'production' the instant the EIC
-        // clicks Accept on the Final Editorial Decision screen, before the EIC has
-        // even reached this page. Checking the raw stage here made "Forward to TWG"
-        // and "Send Back" disappear immediately on arrival, so the EIC could never
-        // actually choose, it always looked pre-decided.
-        $isEndorsed = $manuscript->feedbacks
-            ->where('role_type', 'twg')
-            ->where('recommendation', '!=', 'not_endorse')
-            ->isNotEmpty();
-        $productionFiles = $manuscript->files->where('is_selected', true);
+        $isEndorsed = in_array($manuscript->stage, ['production']) || $manuscript->feedbacks->where('role_type', 'twg')->where('recommendation', '!=', 'not_endorse')->isNotEmpty();
+        
+        $latestAcceptFeedback = $manuscript->feedbacks
+            ->where('role_type', 'eic')
+            ->where('recommendation', 'accept')
+            ->sortByDesc('created_at')
+            ->first();
+
+        $productionFileIds = $latestAcceptFeedback ? (json_decode($latestAcceptFeedback->file_path, true) ?? []) : [];
+        
+        // Kunin ang mga eksaktong file gamit ang ID na isinave sa modal
+        $productionFiles = \App\Models\ManuscriptFile::whereIn('id', $productionFileIds)->get();
+
         $finalDecision = $manuscript->feedbacks->where('role_type', 'eic')->where('stage', 'final_editorial_decision')->sortByDesc('created_at')->first();
         $twgHistory = $manuscript->feedbacks->where('role_type', 'twg')->sortByDesc('created_at');
         $twgCoordinator = $manuscript->journal?->twgCoordinator;
@@ -95,9 +97,18 @@
                                             <p class="text-xs text-gray-500 mt-0.5">v{{ $file->version ?? 1 }}</p>
                                         </div>
                                     </div>
-                                    <a href="{{ Storage::url($file->file_path) }}" target="_blank" class="text-gray-400 hover:text-indigo-600" title="Download File">
-                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-                                    </a>
+                                    <!-- 🟢 PREVIEW AT DOWNLOAD ICON BUTTONS -->
+                                    <div class="flex items-center space-x-3">
+                                        <a href="{{ route('manuscripts.preview', [$manuscript->id, $file->id]) }}" class="text-gray-400 hover:text-indigo-600 transition" title="Preview File">
+                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                            </svg>
+                                        </a>
+                                        <a href="{{ Storage::url($file->file_path) }}" target="_blank" class="text-gray-400 hover:text-indigo-600" title="Download File">
+                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                        </a>
+                                    </div>
                                 </div>
                             @empty
                                 <div class="p-6 text-center text-sm text-red-600 bg-red-50 rounded-lg border border-dashed border-red-200">
@@ -184,65 +195,66 @@
                 </div>
 
             </div>
+
         </div>
 
         <!-- ================= FORWARD MODAL ================= -->
-        <div x-show="openEndorseModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 flex items-center justify-center p-4">
-            <div @click.away="openEndorseModal = false" class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
-                <div class="flex justify-between items-center border-b pb-3">
-                    <h3 class="text-lg font-bold text-emerald-700">Endorse for Production</h3>
-                    <button @click="openEndorseModal = false" class="text-gray-400 hover:text-gray-600">✕</button>
+            <div x-show="openEndorseModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 flex items-center justify-center p-4">
+                <div @click.away="openEndorseModal = false" class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+                    <div class="flex justify-between items-center border-b pb-3">
+                        <h3 class="text-lg font-bold text-emerald-700">Endorse for Production</h3>
+                        <button @click="openEndorseModal = false" class="text-gray-400 hover:text-gray-600">✕</button>
+                    </div>
+
+                    <form action="{{ route('eic.manuscripts.endorse', $manuscript) }}" method="POST" class="space-y-4">
+                        @csrf
+                        <input type="hidden" name="decision" value="endorse">
+
+                        <p class="text-sm text-gray-600">
+                            This forwards the selected files above to the TWG Coordinator and moves the manuscript into production.
+                        </p>
+
+                        <div>
+                            <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Note to TWG (optional)</label>
+                            <textarea name="justification" rows="3" class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-emerald-500 focus:border-emerald-500" placeholder="Any handoff notes for the coordinator..."></textarea>
+                        </div>
+
+                        <div class="flex justify-end space-x-2 pt-2 border-t">
+                            <button type="button" @click="openEndorseModal = false" class="px-4 py-2 bg-gray-200 rounded-xl text-xs font-bold">Cancel</button>
+                            <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md">Confirm & Forward</button>
+                        </div>
+                    </form>
                 </div>
-
-                <form action="{{ route('eic.manuscripts.endorse', $manuscript) }}" method="POST" class="space-y-4">
-                    @csrf
-                    <input type="hidden" name="decision" value="endorse">
-
-                    <p class="text-sm text-gray-600">
-                        This forwards the selected files above to the TWG Coordinator and moves the manuscript into production.
-                    </p>
-
-                    <div>
-                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Note to TWG (optional)</label>
-                        <textarea name="justification" rows="3" class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-emerald-500 focus:border-emerald-500" placeholder="Any handoff notes for the coordinator..."></textarea>
-                    </div>
-
-                    <div class="flex justify-end space-x-2 pt-2 border-t">
-                        <button type="button" @click="openEndorseModal = false" class="px-4 py-2 bg-gray-200 rounded-xl text-xs font-bold">Cancel</button>
-                        <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md">Confirm & Forward</button>
-                    </div>
-                </form>
             </div>
-        </div>
 
-        <!-- ================= SEND BACK MODAL ================= -->
-        <div x-show="openNotEndorseModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 flex items-center justify-center p-4">
-            <div @click.away="openNotEndorseModal = false" class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
-                <div class="flex justify-between items-center border-b pb-3">
-                    <h3 class="text-lg font-bold text-red-600">Do Not Endorse</h3>
-                    <button @click="openNotEndorseModal = false" class="text-gray-400 hover:text-gray-600">✕</button>
+            <!-- ================= SEND BACK MODAL ================= -->
+            <div x-show="openNotEndorseModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 flex items-center justify-center p-4">
+                <div @click.away="openNotEndorseModal = false" class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+                    <div class="flex justify-between items-center border-b pb-3">
+                        <h3 class="text-lg font-bold text-red-600">Do Not Endorse</h3>
+                        <button @click="openNotEndorseModal = false" class="text-gray-400 hover:text-gray-600">✕</button>
+                    </div>
+
+                    <form action="{{ route('eic.manuscripts.endorse', $manuscript) }}" method="POST" class="space-y-4">
+                        @csrf
+                        <input type="hidden" name="decision" value="not_endorse">
+
+                        <p class="text-sm text-gray-600">
+                            This manuscript will <strong>not</strong> go to production. It is sent back to Final Editorial Decision, and the assigned editor is notified with your reason.
+                        </p>
+
+                        <div>
+                            <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Reason for Sending Back <span class="text-red-500">*</span></label>
+                            <textarea name="justification" rows="4" required class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-red-500 focus:border-red-500" placeholder="State the reason this manuscript cannot proceed to production..."></textarea>
+                        </div>
+
+                        <div class="flex justify-end space-x-2 pt-2 border-t">
+                            <button type="button" @click="openNotEndorseModal = false" class="px-4 py-2 bg-gray-200 rounded-xl text-xs font-bold">Cancel</button>
+                            <button type="submit" class="px-5 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold shadow-md">Confirm & Send Back</button>
+                        </div>
+                    </form>
                 </div>
-
-                <form action="{{ route('eic.manuscripts.endorse', $manuscript) }}" method="POST" class="space-y-4">
-                    @csrf
-                    <input type="hidden" name="decision" value="not_endorse">
-
-                    <p class="text-sm text-gray-600">
-                        This manuscript will <strong>not</strong> go to production. It is sent back to Final Editorial Decision, and the assigned editor is notified with your reason.
-                    </p>
-
-                    <div>
-                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Reason for Sending Back <span class="text-red-500">*</span></label>
-                        <textarea name="justification" rows="4" required class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-red-500 focus:border-red-500" placeholder="State the reason this manuscript cannot proceed to production..."></textarea>
-                    </div>
-
-                    <div class="flex justify-end space-x-2 pt-2 border-t">
-                        <button type="button" @click="openNotEndorseModal = false" class="px-4 py-2 bg-gray-200 rounded-xl text-xs font-bold">Cancel</button>
-                        <button type="submit" class="px-5 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold shadow-md">Confirm & Send Back</button>
-                    </div>
-                </form>
             </div>
-        </div>
 
     </div>
 </x-app-layout>

@@ -9,10 +9,13 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Models\EditorialFeedback;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use App\Notifications\ManuscriptNotification;
+use App\Traits\ConvertsDocumentsToPdf;
 
 class EicDashboardController extends Controller
 {
+    use ConvertsDocumentsToPdf;
     public function index()
     {
         $manuscripts = Manuscript::with(['user', 'journal'])->latest()->get();
@@ -20,29 +23,32 @@ class EicDashboardController extends Controller
         return view('eic.dashboard', compact('manuscripts'));
     }
 
-    public function show(Manuscript $manuscript, $stage = null)
+    public function show(Manuscript $manuscript, $stage = null, $round = null)
     {
         $dbStage = is_object($manuscript->stage) ? ($manuscript->stage->value ?? 'initial_assessment') : ($manuscript->stage ?? 'initial_assessment');
 
         $latestEicFeedback = $manuscript->feedbacks->where('role_type', 'eic')->sortByDesc('created_at')->first();
         $isApproved = $latestEicFeedback && $latestEicFeedback->recommendation === 'approve';
-        
-        $hasTwgFeedback = $manuscript->feedbacks->where('role_type', 'twg')->isNotEmpty();
 
         if (!$stage) {
             if ($dbStage === 'initial_assessment') {
                 $targetStage = $isApproved ? 'agreement_confirmation' : 'initial_assessment';
-            } 
-            // KUNG MAY ASSIGNED EDITOR NA, HUWAG NA HUWAG MO NA SIYANG IBABATO SA EDITOR ASSIGNMENT
+            }
+            elseif (in_array($dbStage, ['twg_endorsement', 'production', 'publication'], true)) {
+                // Checked BEFORE the assigned_editor_id branch below on purpose:
+                // assigned_editor_id is set once during Editor Assignment and never
+                // cleared afterward, so if this check came after that one (as it used
+                // to), every manuscript that ever had an editor — i.e. virtually all
+                // of them by the time they reach these stages — would always match
+                // that branch first and get forced back to final_editorial_decision,
+                // even from TWG Endorsement, Production, or Publication.
+                $targetStage = $dbStage;
+            }
             elseif ($manuscript->assigned_editor_id) {
-                // Kung nasa revision, ipakita ang final decision para makita ng EIC ang latest feedback
-                $targetStage = ($dbStage === 'revision') ? 'final_editorial_decision' : 'final_editorial_decision';
+                $targetStage = 'final_editorial_decision';
             }
             elseif ($dbStage === 'peer_review') {
                 $targetStage = 'editor_assignment';
-            } 
-            elseif ($dbStage === 'production' || $dbStage === 'twg_endorsement') {
-                $targetStage = !$hasTwgFeedback ? 'twg_endorsement' : 'production';
             } else {
                 $targetStage = $dbStage;
             }
@@ -50,7 +56,10 @@ class EicDashboardController extends Controller
             return redirect()->route('eic.manuscripts.stage', ['manuscript' => $manuscript->id, 'stage' => $targetStage]);
         }
         
-        $manuscript->load(['journal', 'files', 'feedbacks', 'assignedEditor', 'reviews.reviewer']);
+        $manuscript->load(['journal', 'files', 'feedbacks', 'assignedEditor', 'reviews.reviewer', 'publicationIssue']);
+
+        $currentRound = $manuscript->current_round ?? 1;
+        $round = $round ? (int)$round : $currentRound;
 
         $editorFeedbacks = DB::table('editorial_feedbacks')
             ->where('manuscript_id', $manuscript->id)
@@ -70,8 +79,8 @@ class EicDashboardController extends Controller
             'peer_review', 
             'revision',
             'final_editorial_decision' => 'eic.workflow.final-editorial-decision',
-            'twg_endorsement',
-            'production'               => 'eic.workflow.twg-endorsement',
+            'twg_endorsement'          => 'eic.workflow.twg-endorsement',
+            'production'               => 'eic.workflow.production',
             'publication'              => 'eic.workflow.publication',
             default                    => "eic.workflow.{$stage}",
         };
@@ -80,8 +89,16 @@ class EicDashboardController extends Controller
             $viewName = "eic.workflow.initial-assessment";
         }
 
+        // Roster-scoped editor candidates for the editor_assignment stage —
+        // only fetched for that stage since editorRoster() hits the DB.
+        // The view used to build this itself via a global
+        // User::role('editor')->get() call; it now trusts this variable.
+        $editors = $stage === 'editor_assignment'
+            ? $manuscript->journal->editorRoster()
+            : collect();
+
         // MAHALAGA: Ipasa ang $stage sa view gamit ang compact
-        return view($viewName, compact('manuscript', 'stage', 'editorFeedbacks'));
+        return view($viewName, compact('manuscript', 'stage', 'round', 'currentRound', 'editorFeedbacks', 'editors'));
     }
 
     public function assessInitial(Request $request, Manuscript $manuscript)
@@ -100,10 +117,25 @@ class EicDashboardController extends Controller
             default => 'initial_assessment',
         };
 
+        $filePath = null;
+        $pdfPreviewPath = null;
+
         // 1. I-save ang feedback gamit ang ating bagong editorial_feedbacks table
         $filePath = null;
+        $pdfPreviewPath = null;
+
         if ($request->hasFile('eic_feedback_file')) {
-            $filePath = $request->file('eic_feedback_file')->store("manuscripts/{$manuscript->id}/feedback", 'public');
+            $uploadedFile = $request->file('eic_feedback_file');
+            $originalName = $uploadedFile->getClientOriginalName();
+            
+            $filePath = $uploadedFile->storeAs(
+                "manuscripts/{$manuscript->id}/feedback", 
+                time() . '_' . $originalName, 
+                'public'
+            );
+            
+            $extension = strtolower($uploadedFile->getClientOriginalExtension());
+            $pdfPreviewPath = ($extension === 'pdf') ? $filePath : null; 
         }
 
         EditorialFeedback::create([
@@ -113,6 +145,7 @@ class EicDashboardController extends Controller
             'stage'    => 'initial_assessment',
             'remarks' => $request->remarks,
             'file_path' => $filePath,
+            'pdf_preview_path' => $pdfPreviewPath,
             'recommendation' => $request->decision,
             'deadline' => $request->deadline,
         ]);
@@ -120,7 +153,23 @@ class EicDashboardController extends Controller
         // 2. Kung aprubado, i-save/i-sync ang mga napiling files ng EIC para sa susunod na stage
         if ($request->decision === 'approve' && $request->has('selected_files')) {
             $manuscript->files()->update(['is_selected' => false]);
-            $manuscript->files()->whereIn('id', $request->input('selected_files'))->update(['is_selected' => true]);
+            
+            // 🟢 I-update ang is_selected pati na rin ang round_assigned tungo sa kasalukuyang round (defaulting to 1)
+            $manuscript->files()->whereIn('id', $request->input('selected_files'))->update([
+                'is_selected' => true,
+                'round_assigned' => $manuscript->current_round ?? 1
+            ]);
+
+            $selectedFiles = $manuscript->files()->whereIn('id', $request->input('selected_files'))->get();
+            foreach ($selectedFiles as $file) {
+                $extension = strtolower(pathinfo($file->file_path, PATHINFO_EXTENSION));
+                
+                // Kung ito ay Word doc at wala pang pdf_preview_path, i-convert na ngayon
+                if (in_array($extension, ['docx', 'doc']) && empty($file->pdf_preview_path)) {
+                    $convertedPath = $this->convertToPdf($file->file_path, 'manuscripts/previews');
+                    $file->update(['pdf_preview_path' => $convertedPath]);
+                }
+            }
         }
 
         // 3. I-update ang stage ng manuscript
@@ -160,9 +209,15 @@ class EicDashboardController extends Controller
 
     public function assignEditor(Request $request, Manuscript $manuscript)
     {
-        // 1. I-validate na ang napiling user ay may roleng editor/section editor
+        // 1. I-validate na ang napiling user ay nasa roster ng journal na ito
+        // (dating global User::role('editor') check lang — pinaigting para
+        // hindi ma-assign ang editor na wala sa journal_staff roster).
+        $rosterIds = $manuscript->journal->editorRoster()->pluck('id');
+
         $request->validate([
-            'editor_id' => 'required|exists:users,id',
+            'editor_id' => ['required', Rule::in($rosterIds)],
+        ], [
+            'editor_id.in' => 'Selected editor is not on this journal\'s staff roster.',
         ]);
 
         // 2. I-update ang manuscript
@@ -192,33 +247,64 @@ class EicDashboardController extends Controller
             'selected_file_ids' => 'required_if:decision,accept|array',
             'deadline' => 'nullable|date',
             'revision_files.*' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
-            'include_reviews' => 'nullable|array',
-            'include_reviews.*' => 'exists:reviews,id',
+            'include_annotations' => 'nullable|boolean',
         ]);
 
         $filePaths = [];
+        $pdfPreviewPaths = [];
+
         if ($request->hasFile('revision_files')) {
             foreach ($request->file('revision_files') as $file) {
-                // I-save ang file sa storage
-                $path = $file->store("manuscripts/{$manuscript->id}/revisions", 'public');
+                $originalName = $file->getClientOriginalName();
+                
+                $path = $file->storeAs(
+                    "manuscripts/{$manuscript->id}/feedback", 
+                    time() . '_' . $originalName, 
+                    'public'
+                );
+                
                 $filePaths[] = $path;
+
+                $extension = strtolower($file->getClientOriginalExtension());
+                $pdfPreviewPaths[] = ($extension === 'pdf') ? $path : null;
             }
         }
 
-        // 1. Kunin ang remarks na isinulat ni EIC
+       if ($request->decision === 'accept' && $request->has('selected_file_ids')) {
+            // 🟢 HUWAG GALAWIN ANG LAHAT. I-update lamang ang is_selected para sa mga tiyak na napiling ID 
+            // habang sinisigurong naka-tali ito sa kasalukuyang round ($manuscript->current_round).
+            $currentRound = $manuscript->current_round ?? 1;
+
+            // I-unselect muna ang mga nasa kasalukuyang round para malinis ang pagpili
+            $manuscript->files()->where('round_assigned', $currentRound)->update(['is_selected' => false]);
+
+            // I-set ang is_selected sa mga pinili ng EIC
+            $manuscript->files()->whereIn('id', $request->input('selected_file_ids'))->update([
+                'is_selected' => true,
+                'round_assigned' => $currentRound
+            ]);
+
+            $selectedFiles = $manuscript->files()->whereIn('id', $request->input('selected_file_ids'))->get();
+            foreach ($selectedFiles as $file) {
+                $extension = strtolower(pathinfo($file->file_path, PATHINFO_EXTENSION));
+                if (in_array($extension, ['docx', 'doc']) && empty($file->pdf_preview_path)) {
+                    $convertedPath = $this->convertToPdf($file->file_path, 'manuscripts/previews');
+                    $file->update(['pdf_preview_path' => $convertedPath]);
+                }
+            }
+       }
+
         $remarks = $request->remarks ?? 'Final decision processed.';
 
-        // 2. KUNG MAY PINILING ISAMANG REVIEWER COMMENTS, ISAMA ITO SA REMARKS
-        if ($request->has('include_reviews')) {
-            $includedReviews = \App\Models\Review::whereIn('id', $request->include_reviews)->get();
+        // if ($request->has('include_reviews')) {
+        //    $includedReviews = \App\Models\Review::whereIn('id', $request->include_reviews)->get();
             
-            $remarks .= "\n\n--- Reviewer Feedback Summary ---\n";
-            foreach ($includedReviews as $rev) {
-                $remarks .= "\n• " . ($rev->comments_to_author_and_editor ?? 'No comments provided.') . "\n";
-            }
-        }
+        //    $remarks .= "\n\n--- Reviewer Feedback Summary ---\n";
+        //    foreach ($includedReviews as $rev) {
+        //        $remarks .= "\n• " . ($rev->comments_to_author_and_editor ?? 'No comments provided.') . "\n";
+        //    }
+        // }
 
-        // 1. I-save sa editorial_feedbacks table
         EditorialFeedback::create([
             'manuscript_id' => $manuscript->id,
             'user_id' => Auth::id(),
@@ -227,27 +313,28 @@ class EicDashboardController extends Controller
             'recommendation' => $request->decision,
             'remarks' => $remarks,
             'deadline' => $request->deadline,
-            'file_path' => !empty($filePaths) ? json_encode($filePaths) : null,
+            'round' => $manuscript->current_round,
+            'include_annotations' => $request->has('include_annotations'),
+            'file_path' => !empty($request->selected_file_ids) ? json_encode($request->selected_file_ids) : (!empty($filePaths) ? json_encode($filePaths) : null),
+            'pdf_preview_path' => !empty($pdfPreviewPaths) ? json_encode($pdfPreviewPaths) : null,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
-        // 2. Tukuyin ang susunod na stage sa database
         $nextStage = match ($request->decision) {
-            'accept'           => 'production', 
+            // NOTE: 'accept' used to jump straight to 'production', but production
+            // should only be reached once the TWG Coordinator actually endorses the
+            // manuscript (see submitEndorsement()). Setting it to 'production' here
+            // caused the TWG Endorsement page to treat the manuscript as already
+            // endorsed the instant the EIC accepted it, hiding the decision buttons
+            // before TWG ever made a decision.
+            'accept'           => 'twg_endorsement',
             'minor_revision'   => 'revision',
             'major_revision'   => 'revision',
             'reject'           => 'final_editorial_decision',
             default            => 'final_editorial_decision',
         };
 
-        // 3. Kung 'accept', i-update ang is_selected ng mga piniling files
-        if ($request->decision === 'accept' && $request->has('selected_file_ids')) {
-            $manuscript->files()->update(['is_selected' => false]);
-            $manuscript->files()->whereIn('id', $request->selected_file_ids)->update(['is_selected' => true]);
-        }
-
-        // 4. I-update ang stage ng manuscript sa database
         $manuscript->update(['stage' => $nextStage]);
 
         // 5. Notify the assigned editor and the manuscript's author about this decision.
@@ -290,7 +377,6 @@ class EicDashboardController extends Controller
 
         $redirectStage = ($request->decision === 'accept') ? 'twg_endorsement' : $nextStage;
 
-        // 6. I-redirect nang diretso sa tamang workflow stage view sa halip na sa dashboard
         return redirect()->route('eic.manuscripts.stage', [$manuscript, $redirectStage])
             ->with('success', 'Final decision submitted successfully.');
     }

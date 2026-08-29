@@ -16,17 +16,39 @@ class Manuscript extends Model
         'title',
         'subtitle',
         'abstract',
+        'subject_area_id',
         'page_count',
+        'doi',
+        'volume',
+        'issue_number',
+        'starting_page',
+        'published_at',
         'stage',
         'assigned_editor_id',
         'production_stage',
+        'copyediting_substage',
+        'typesetting_substage',
+        'final_proof_substage',
         'assigned_copyeditor_id',
         'assigned_typesetter_id',
+        'current_round',
+        'publication_issue_id',
+        'position'
     ];
 
     public function journal()
     {
         return $this->belongsTo(Journal::class);
+    }
+
+    public function publicationIssue(): BelongsTo
+    {
+        return $this->belongsTo(PublicationIssue::class);
+    }
+
+    public function subjectArea()
+    {
+        return $this->belongsTo(SubjectArea::class);
     }
     public function user(): BelongsTo
     {

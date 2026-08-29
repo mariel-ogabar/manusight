@@ -8,6 +8,14 @@
     </div>
 </a>
 
+<a href="{{ route('author.journals.index') }}" onclick="toggleSidebar();" class="flex items-center gap-3 px-4 py-3 {{ request()->routeIs('author.journals.*') ? 'bg-[#2A3F68] text-white font-semibold' : 'text-gray-300 hover:bg-white/10 hover:text-white' }} rounded-xl text-sm transition-all duration-200">
+    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a2 2 0 012-2h12a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V5z" />
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h8M8 11h8M8 15h5" />
+    </svg>
+    <span class="pointer-events-none">Journal Directory</span>
+</a>
+
 <a href="{{ route('manuscript.create') }}" onclick="toggleSidebar();" class="flex items-center gap-3 px-4 py-3 {{ request()->routeIs('manuscript.create') ? 'bg-[#2A3F68] text-white font-semibold' : 'text-gray-300 hover:bg-white/10 hover:text-white' }} rounded-xl text-sm transition-all duration-200">
     <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />

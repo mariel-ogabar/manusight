@@ -14,6 +14,22 @@
         <!-- Scripts -->
         @vite(['resources/css/app.css', 'resources/js/app.js'])
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/Trumbowyg/2.27.3/ui/trumbowyg.min.css">
+        
+        <style>
+            .trumbowyg-editor ul {
+                list-style-type: disc;
+                padding-left: 2rem;
+            }
+
+            .trumbowyg-editor ol {
+                list-style-type: decimal;
+                padding-left: 2rem;
+            }
+
+            .trumbowyg-editor li {
+                display: list-item;
+            }
+        </style>
     </head>
     <body class="font-sans antialiased bg-[#F8FAFC]">
         
@@ -59,7 +75,9 @@
                         <div>
                             <h2 class="font-semibold text-sm">{{ $user ? $user->first_name . ' ' . $user->last_name : 'Guest' }}</h2>
                             <p class="text-xs text-blue-200 mt-0.5 capitalize">
-                                @if($user && $user->hasRole('eic'))
+                                @if($user && $user->hasRole('publication_director'))
+                                    Publication Director
+                                @elseif($user && $user->hasRole('eic'))
                                     Editor-in-Chief
                                 @elseif($user && $user->hasRole('twg_coordinator'))
                                     TWG Coordinator
@@ -82,7 +100,9 @@
                     @if(Auth::check())
                         @php $currentUser = Auth::user(); @endphp
 
-                        @if($currentUser->hasRole('eic'))
+                        @if($currentUser->hasRole('publication_director'))
+                            @include('layouts.publication-director-navigation')
+                        @elseif($currentUser->hasRole('eic'))
                             @include('layouts.eic-navigation')
                         @elseif($currentUser->hasAnyRole(['twg_coordinator', 'twg_member']))
                             @include('layouts.twg-navigation')

@@ -9,43 +9,58 @@
 
     $stagesKeys = array_keys($stages);
 
-    // Tukuyin ang active stage batay sa URL o sa ipinasang viewingStage
     $currentRouteStage = request()->route('stage') ?? $viewingStage;
     $activeCurrentStage = $currentRouteStage ?? 'reviewer_assignment';
 
-    // CHECKS PARA SA UNLOCKING NG STAGES
-    $hasReviewers = $manuscript->reviewers()->exists();
-    
-    // Ligtas na pag-check kung may isinumiteng review na gamit ang relasyon o kaya ay query builder
-    $hasSubmittedReviews = method_exists($manuscript, 'reviews') 
-        ? $manuscript->reviews()->where('is_submitted', true)->exists() 
-        : DB::table('reviews')->where('manuscript_id', $manuscript->id)->where('is_submitted', true)->exists();
-    
-    // Suriin kung humingi na ba ng revision si EIC (Minor o Major Revision ang huling feedback)
-    $latestEicFeedback = $manuscript->feedbacks
-        ->where('role_type', 'eic')
-        ->sortByDesc('created_at')
-        ->first();
+    $viewingRound = (int)(request()->route('round') ?? $manuscript->current_round ?? 1);
+    $currentActiveRound = (int)($manuscript->current_round ?? 1);
 
-    $isEicRequestedRevision = $latestEicFeedback && in_array($latestEicFeedback->recommendation, ['minor_revision', 'major_revision']);
+    $isCompletedPastRound = $viewingRound < $currentActiveRound;
+    $isAcceptedForProduction = in_array($manuscript->stage, ['twg_endorsement', 'production', 'publication']);
 
-    // 🟢 FIX: Gawing accessible ang Revision stage kapag tapos na ang peer review (kahit diretso Accept pa yan)
-    $stagesAccessibleAfterReview = ['final_editorial_decision', 'production', 'revision'];
-    
-    $isRevisionStageUnlocked = in_array($manuscript->stage, $stagesAccessibleAfterReview) 
-                                || $isEicRequestedRevision 
-                                || ($manuscript->current_round > 1);
-
-    // SET MAX ALLOWED INDEX (0-based)
-    $maxAllowedIndex = 0; // Default: Reviewer Assignment
-    
-    if ($hasReviewers || $hasSubmittedReviews) {
-        $maxAllowedIndex = 1; // Pwede na sa Editor Recommendation (Stage 2)
-    }
-    
-    // 🟢 FIX: Kapag tapos na ang review at unlocked na ang stage, i-unlock ang Stage 3 (Revision)
-    if ($maxAllowedIndex >= 1 && $isRevisionStageUnlocked) {
+    // 🟢 KUNG NA-ACCEPT NA PARA SA PRODUCTION: I-unlock nang buo ang lahat ng steps
+    if ($isAcceptedForProduction) {
         $maxAllowedIndex = 2; 
+    } 
+    // 🟢 KUNG PAST ROUND NA: Suriin ang narating ng round na iyon
+    elseif ($isCompletedPastRound) {
+        $roundHasReviewers = $manuscript->reviewers()->wherePivot('round', $viewingRound)->exists();
+        $roundHasReviews = DB::table('reviews')->where('manuscript_id', $manuscript->id)->where('round', $viewingRound)->where('is_submitted', true)->exists();
+        $roundHasFeedback = $manuscript->feedbacks->where('role_type', 'eic')->where('round', $viewingRound)->isNotEmpty();
+
+        if ($roundHasFeedback || $roundHasReviews) {
+            $maxAllowedIndex = 2; 
+        } elseif ($roundHasReviewers) {
+            $maxAllowedIndex = 1;
+        } else {
+            $maxAllowedIndex = 0; 
+        }
+    } 
+    // 🟢 KUNG KASALUKUYANG ACTIVE ROUND: Normal strict rules
+    else {
+        $hasReviewers = $manuscript->reviewers()->wherePivot('round', $currentActiveRound)->exists();
+        
+        $hasSubmittedReviews = method_exists($manuscript, 'reviews') 
+            ? $manuscript->reviews()->where('round', $currentActiveRound)->where('is_submitted', true)->exists() 
+            : DB::table('reviews')->where('manuscript_id', $manuscript->id)->where('round', $currentActiveRound)->where('is_submitted', true)->exists();
+        
+        $latestEicFeedback = $manuscript->feedbacks
+            ->where('role_type', 'eic')
+            ->where('round', $currentActiveRound)
+            ->sortByDesc('created_at')
+            ->first();
+
+        $isEicRequestedRevision = $latestEicFeedback && in_array($latestEicFeedback->recommendation, ['minor_revision', 'major_revision']);
+
+        $maxAllowedIndex = 0; 
+        
+        if ($hasReviewers || $hasSubmittedReviews) {
+            $maxAllowedIndex = 1; 
+        }
+        
+        if ($isEicRequestedRevision || $manuscript->stage === 'revision') {
+            $maxAllowedIndex = 2; 
+        }
     }
 @endphp
 
@@ -55,18 +70,18 @@
         <h3 class="text-xl font-bold text-gray-900">{{ $manuscript->title }}</h3>
         <p class="text-xs text-gray-500 mt-1 flex items-center space-x-3">
             <span>📄 {{ $manuscript->reference_no }}</span>
-            <span>📚 {{ $manuscript->journal->title ?? 'Environmental Science' }}</span>
+            <span>📚 {{ $manuscript->journal->title ?? 'Research Journal' }}</span>
             <span>📅 Submitted: {{ $manuscript->created_at->format('n/j/Y') }}</span>
         </p>
     </div>
     <div>
         <span class="px-3 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-800 uppercase">
-            Section Editor Stage
+            Peer Review Stage (Round {{ $viewingRound }})
         </span>
     </div>
 </div>
 
-<!-- Tracker Bar -->
+<!-- Tracker Bar (Steps inside Peer Review) -->
 <div class="bg-white p-6 shadow sm:rounded-lg overflow-x-auto mb-6">
     <div class="flex items-center justify-between min-w-[700px]">
         @foreach($stages as $key => $label)
@@ -78,7 +93,7 @@
 
             <div class="flex items-center space-x-2">
                 @if($isPassedOrCurrent)
-                    <a href="{{ route('editor.manuscripts.stage', [$manuscript, $key]) }}" class="flex flex-col items-center group">
+                    <a href="{{ route('editor.manuscripts.stage', [$manuscript, $key, $viewingRound]) }}" class="flex flex-col items-center group">
                         <div class="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm transition {{ $isCurrent ? 'bg-indigo-900 text-white ring-4 ring-indigo-100' : 'bg-emerald-600 text-white hover:bg-emerald-700' }}">
                             {{ $index + 1 }}
                         </div>

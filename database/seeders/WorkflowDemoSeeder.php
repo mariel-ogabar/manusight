@@ -5,10 +5,13 @@ namespace Database\Seeders;
 use App\Models\EditorialFeedback;
 use App\Models\Journal;
 use App\Models\Manuscript;
+use App\Models\ManuscriptAnnotation;
+use App\Models\ManuscriptFile;
 use App\Models\ManuscriptIssue;
 use App\Models\Review;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -78,6 +81,9 @@ class WorkflowDemoSeeder extends Seeder
         $this->stage14FinalProofGeneration();
         $this->stage15ReadyForPublication();
         $this->stage16Published();
+        $this->stage17RevisionFilesAwaitingEditor();
+        $this->stage18SecondRoundPeerReviewInProgress();
+        $this->stage19TwgSentBackThenReAccepted();
 
         $this->command?->info('WorkflowDemoSeeder: seeded ' . ($this->refSeq - 1) . ' manuscripts across every stage.');
     }
@@ -388,7 +394,13 @@ class WorkflowDemoSeeder extends Seeder
     }
 
     // ------------------------------------------------------------------
-    // Stage 10 - accepted, in production, EIC must submit TWG endorsement
+    // Stage 10 - accepted at Final Editorial Decision, awaiting TWG
+    // endorsement. NOTE: stage is 'twg_endorsement' (not 'production') here
+    // because production is only reached once the EIC actually endorses it
+    // via submitEndorsement() - see EicDashboardController. Seeding this as
+    // 'production' would incorrectly surface it in the TWG Coordinator's
+    // queue (TwgController filters on stage === 'production') before any
+    // TWG feedback has been recorded.
     // ------------------------------------------------------------------
     private function stage10TwgEndorsementPending(): void
     {
@@ -396,7 +408,7 @@ class WorkflowDemoSeeder extends Seeder
             'Static Routing and HSRP Failover for Multi-Building Campus Networks',
             'We present a static routing and HSRP-based failover design validated in a multi-VLAN, multi-building campus network simulation.',
             ['HSRP', 'static routing', 'network design'],
-            'production'
+            'twg_endorsement'
         );
 
         $this->selectManuscriptFile($manuscript);
@@ -480,6 +492,7 @@ class WorkflowDemoSeeder extends Seeder
             'assigned_copyeditor_id' => $this->twgCopyeditor->id,
             'assigned_typesetter_id' => $this->twgTypesetter->id,
             'production_stage' => 'copyediting_review',
+            'copyediting_substage' => 'in_review',
         ]);
 
         ManuscriptIssue::create([
@@ -512,6 +525,7 @@ class WorkflowDemoSeeder extends Seeder
             'assigned_copyeditor_id' => $this->twgCopyeditor->id,
             'assigned_typesetter_id' => $this->twgTypesetter->id,
             'production_stage' => 'typesetting_layout_review',
+            'copyediting_substage' => 'completed',
         ]);
 
         $manuscript->feedbacks()->create([
@@ -541,6 +555,7 @@ class WorkflowDemoSeeder extends Seeder
             'assigned_copyeditor_id' => $this->twgCopyeditor->id,
             'assigned_typesetter_id' => $this->twgTypesetter->id,
             'production_stage' => 'final_proof_generation',
+            'copyediting_substage' => 'completed',
         ]);
 
         $manuscript->feedbacks()->create([
@@ -579,6 +594,7 @@ class WorkflowDemoSeeder extends Seeder
             'assigned_copyeditor_id' => $this->twgCopyeditor->id,
             'assigned_typesetter_id' => $this->twgTypesetter->id,
             'production_stage' => 'ready_for_publication',
+            'copyediting_substage' => 'completed',
         ]);
 
         $manuscript->feedbacks()->create([
@@ -625,6 +641,7 @@ class WorkflowDemoSeeder extends Seeder
             'assigned_copyeditor_id' => $this->twgCopyeditor->id,
             'assigned_typesetter_id' => $this->twgTypesetter->id,
             'production_stage' => 'ready_for_publication',
+            'copyediting_substage' => 'completed',
             'stage' => 'publication',
         ]);
 
@@ -633,6 +650,279 @@ class WorkflowDemoSeeder extends Seeder
             'file_type' => 'final_proof',
             'version' => 1,
         ]));
+    }
+
+    // ------------------------------------------------------------------
+    // Stage 17 - round 1 revision requested and the author has already
+    // re-uploaded the revised files. The manuscript sits at the 'revision'
+    // stage waiting on the Editor to either (a) recommend directly, or
+    // (b) send it out for a second round of peer review
+    // (EditorController::storePostRevisionAction). This is the branch that
+    // was previously never exercised by any seeded manuscript - no file in
+    // the whole seeder had version > 1, so AuthorWorkflowController's
+    // $revisionFiles query (whereNull/round_assigned filtering) and the
+    // Editor's "revision" view had nothing real to render.
+    // ------------------------------------------------------------------
+    private function stage17RevisionFilesAwaitingEditor(): void
+    {
+        $manuscript = $this->baseManuscript(
+            'Cold-Start Mitigation Strategies for Reviewer Recommendation Systems',
+            'This paper evaluates hybrid content- and workload-based strategies for mitigating cold-start problems when recommending reviewers with sparse historical data.',
+            ['cold start', 'recommender systems', 'peer review'],
+            'revision'
+        );
+
+        $originalFile = $manuscript->files()->where('file_type', 'manuscript')->first();
+        $originalFile->update(['is_selected' => false]);
+
+        $manuscript->update(['assigned_editor_id' => $this->editor->id]);
+
+        $this->feedback($manuscript, $this->eic, 'eic', null, 'approve', 'Initial assessment approved.');
+
+        // Round 1 - reviewer submitted, requested major revision, and left an
+        // inline PDF comment (the annotation/"comments" feature).
+        $manuscript->reviewers()->sync([
+            $this->reviewer1->id => [
+                'status' => 'review_submitted',
+                'review_type' => 'Double Blind Review',
+                'round' => 1,
+                'date_invited' => now()->subDays(18),
+                'response_due_date' => now()->subDays(13)->toDateString(),
+                'review_due_date' => now()->subDays(3)->toDateString(),
+                'response_date' => now()->subDays(17)->toDateString(),
+                'completed_at' => now()->subDays(4),
+            ],
+        ]);
+
+        $review = Review::create([
+            'manuscript_id' => $manuscript->id,
+            'reviewer_id' => $this->reviewer1->id,
+            'round' => 1,
+            'comments_to_editor' => 'The cold-start baseline comparison is missing key related work; scope is otherwise sound.',
+            'comments_to_author_and_editor' => 'Please expand the related-work comparison and re-run the sparse-data benchmark with a larger sample.',
+            'recommendation' => 'major_revision',
+            'is_submitted' => true,
+        ]);
+
+        $this->annotation(
+            $manuscript,
+            $originalFile,
+            $this->reviewer1,
+            'we mitigate cold-start using a hybrid weighting scheme',
+            'Which baseline is this being compared against? Please cite or add a comparison table.',
+            2
+        );
+
+        $this->feedback($manuscript, $this->editor, 'editor', 'editor_recommendation', 'major_revision',
+            'Agreeing with the reviewer - please have the author expand related work and rerun benchmarks.', null, 1);
+
+        $this->feedback($manuscript, $this->eic, 'eic', 'final_editorial_decision', 'major_revision',
+            'Major revision required before this can proceed to a final decision.',
+            now()->subDays(2)->toDateString(), 1);
+
+        // Author has already re-uploaded the revised manuscript file. Per
+        // ManuscriptController::storeRevision, since the manuscript is at
+        // 'revision' (not 'initial_assessment'), round_assigned is set to the
+        // current round instead of staying null.
+        $revisedFile = $this->storeDummyFile(
+            'manuscripts',
+            $manuscript->title . ' - Manuscript (Revised)',
+            $manuscript->title,
+            $manuscript->reference_no
+        );
+        $manuscript->files()->create(array_merge($revisedFile, [
+            'file_type' => 'manuscript',
+            'version' => 2,
+            'is_selected' => true,
+            'round_assigned' => 1,
+        ]));
+
+        $this->annotation(
+            $manuscript,
+            $originalFile,
+            $this->editor,
+            'sparse-data benchmark',
+            'Confirmed addressed in the revised upload - benchmark now includes the larger sample.',
+            2
+        );
+
+        // Editor login: "revision" step - sees the revised file above and
+        // chooses direct_recommendation vs second_round_review.
+    }
+
+    // ------------------------------------------------------------------
+    // Stage 18 - the Editor chose "second_round_review" after Stage 17,
+    // so the manuscript is now on round 2 of peer review. Exercises
+    // current_round incrementing, the replicated round-2 file copy
+    // (round_assigned bumped per file), and the editor-tracker's
+    // "past round vs active round" branching.
+    // ------------------------------------------------------------------
+    private function stage18SecondRoundPeerReviewInProgress(): void
+    {
+        $manuscript = $this->baseManuscript(
+            'Benchmarking Response-Time Distributions Across Editorial Workflow Stages',
+            'We benchmark response-time distributions for each editorial workflow stage across a multi-journal dataset to identify systemic turnaround bottlenecks.',
+            ['benchmarking', 'editorial workflow', 'turnaround time'],
+            'peer_review'
+        );
+        $manuscript->update([
+            'assigned_editor_id' => $this->editor->id,
+            'current_round' => 2,
+        ]);
+
+        $originalFile = $manuscript->files()->where('file_type', 'manuscript')->first();
+        $originalFile->update(['is_selected' => false]);
+
+        $this->feedback($manuscript, $this->eic, 'eic', null, 'approve', 'Initial assessment approved.');
+
+        // --- Round 1 history (completed) ---
+        $manuscript->reviewers()->sync([
+            $this->reviewer2->id => [
+                'status' => 'review_submitted',
+                'review_type' => 'Double Blind Review',
+                'round' => 1,
+                'date_invited' => now()->subDays(25),
+                'response_due_date' => now()->subDays(20)->toDateString(),
+                'review_due_date' => now()->subDays(10)->toDateString(),
+                'response_date' => now()->subDays(24)->toDateString(),
+                'completed_at' => now()->subDays(11),
+            ],
+        ]);
+
+        Review::create([
+            'manuscript_id' => $manuscript->id,
+            'reviewer_id' => $this->reviewer2->id,
+            'round' => 1,
+            'comments_to_editor' => 'Methodology needs a second dataset before this is publishable.',
+            'comments_to_author_and_editor' => 'Please validate against at least one additional journal dataset.',
+            'recommendation' => 'major_revision',
+            'is_submitted' => true,
+        ]);
+
+        $this->feedback($manuscript, $this->editor, 'editor', 'editor_recommendation', 'major_revision',
+            'Recommend major revision - second dataset needed.', null, 1);
+
+        $this->feedback($manuscript, $this->eic, 'eic', 'final_editorial_decision', 'major_revision',
+            'Major revision required.', now()->subDays(9)->toDateString(), 1);
+
+        // Round 1's revised file (uploaded by the author, same as Stage 17).
+        $round1RevisedFile = $this->storeDummyFile(
+            'manuscripts',
+            $manuscript->title . ' - Manuscript (Revised)',
+            $manuscript->title,
+            $manuscript->reference_no
+        );
+        $round1RevisedFile = $manuscript->files()->create(array_merge($round1RevisedFile, [
+            'file_type' => 'manuscript',
+            'version' => 2,
+            'is_selected' => false,
+            'round_assigned' => 1,
+        ]));
+
+        // Editor reviewed the revision and started round 2, replicating the
+        // selected file forward with round_assigned bumped to the new round
+        // (mirrors EditorController::storePostRevisionAction exactly).
+        $round2File = $round1RevisedFile->replicate();
+        $round2File->round_assigned = 2;
+        $round2File->is_selected = true;
+        $round2File->save();
+
+        $this->feedback($manuscript, $this->editor, 'editor', 'reviewer_assignment', 'new_round_started',
+            'Editor initiated Review Round 2 after the author addressed the second-dataset request.', null, 2);
+
+        // --- Round 2 (in progress) ---
+        // NOTE: attach(), not sync() - sync() matches existing pivot rows by
+        // reviewer_id alone, so reusing it for reviewer2 here would overwrite
+        // their round-1 row instead of adding a separate round-2 one. There's
+        // no unique constraint on (manuscript_id, reviewer_id), so multiple
+        // rounds per reviewer are expected to coexist as separate rows.
+        $manuscript->reviewers()->attach($this->reviewer2->id, [
+            'status' => 'invited',
+            'review_type' => 'Double Blind Review',
+            'round' => 2,
+            'date_invited' => now()->subDays(3),
+            'response_due_date' => now()->addDays(2)->toDateString(),
+            'review_due_date' => now()->addDays(16)->toDateString(),
+        ]);
+
+        $manuscript->reviewers()->attach($this->reviewer3->id, [
+            'status' => 'in_progress',
+            'review_type' => 'Double Blind Review',
+            'round' => 2,
+            'date_invited' => now()->subDays(6),
+            'response_due_date' => now()->addDays(2)->toDateString(),
+            'review_due_date' => now()->addDays(16)->toDateString(),
+            'response_date' => now()->subDays(5)->toDateString(),
+        ]);
+
+        Review::create([
+            'manuscript_id' => $manuscript->id,
+            'reviewer_id' => $this->reviewer3->id,
+            'round' => 2,
+            'comments_to_editor' => 'Second dataset addition looks solid so far - draft in progress.',
+            'comments_to_author_and_editor' => null,
+            'recommendation' => null,
+            'is_submitted' => false,
+        ]);
+
+        $this->annotation(
+            $manuscript,
+            $round2File,
+            $this->reviewer3,
+            'validated against the IJSE 2025 dataset',
+            'Good addition - can you also report the variance across folds?',
+            4
+        );
+
+        // Editor/Reviewer login: "peer_review" step, round 2 - reviewer2
+        // pending invitation, reviewer3 drafting; round 1 is viewable as a
+        // completed past round via the round switcher.
+    }
+
+    // ------------------------------------------------------------------
+    // Stage 19 - regression case for the TWG Endorsement button bug: the
+    // manuscript was previously sent back by the TWG Coordinator
+    // (not_endorse), returned to Final Editorial Decision, and has just
+    // been re-accepted by the EIC. It is back at 'twg_endorsement' awaiting
+    // a fresh decision. Confirms the Endorse/Send Back buttons show up
+    // again instead of staying hidden because of the earlier not_endorse
+    // feedback (or the stale 'production' stage bug) still being in history.
+    // ------------------------------------------------------------------
+    private function stage19TwgSentBackThenReAccepted(): void
+    {
+        $manuscript = $this->baseManuscript(
+            'Duplicate-Submission Detection Using TF-IDF Similarity Thresholds',
+            'We evaluate TF-IDF cosine similarity thresholds for flagging likely duplicate or near-duplicate manuscript submissions prior to editorial assignment.',
+            ['duplicate detection', 'TF-IDF', 'text similarity'],
+            'twg_endorsement'
+        );
+
+        $this->selectManuscriptFile($manuscript);
+        $manuscript->update(['assigned_editor_id' => $this->editor->id]);
+
+        $this->feedback($manuscript, $this->eic, 'eic', null, 'approve', 'Initial assessment approved.');
+
+        $this->feedback($manuscript, $this->editor, 'editor', 'editor_recommendation', 'accept',
+            'Recommend acceptance.', null, 1);
+
+        // First pass: EIC accepted, TWG sent it back.
+        $this->feedback($manuscript, $this->eic, 'eic', 'final_editorial_decision', 'accept',
+            'Accepted for production.', null, 1);
+
+        $this->feedback($manuscript, $this->eic, 'twg', 'twg_endorsement', 'not_endorse',
+            'Please confirm the co-author affiliations before this goes to production - they do not match the submission form.');
+
+        // Editor/EIC addressed the issue and the EIC re-accepted at Final
+        // Editorial Decision, which correctly routes back to
+        // 'twg_endorsement' (not straight to 'production') per the fixed
+        // submitFinalDecision(). No new TWG feedback exists yet for this
+        // second pass, so the Endorse/Send Back buttons must be visible.
+        $this->feedback($manuscript, $this->eic, 'eic', 'final_editorial_decision', 'accept',
+            'Co-author affiliations confirmed with the author. Re-accepted for production.', null, 1);
+
+        // EIC login: "twg_endorsement" step - Endorsement History should show
+        // the earlier "not endorse" entry, but the decision buttons must be
+        // active again (not stuck on "already endorsed").
     }
 
     // ==================================================================
@@ -711,9 +1001,10 @@ class WorkflowDemoSeeder extends Seeder
         ?string $stage,
         string $recommendation,
         ?string $remarks = null,
-        ?string $deadline = null
+        ?string $deadline = null,
+        ?int $round = null
     ): EditorialFeedback {
-        return EditorialFeedback::create([
+        return EditorialFeedback::create(array_filter([
             'manuscript_id' => $manuscript->id,
             'user_id' => $user->id,
             'role_type' => $roleType,
@@ -721,6 +1012,36 @@ class WorkflowDemoSeeder extends Seeder
             'remarks' => $remarks,
             'recommendation' => $recommendation,
             'deadline' => $deadline,
+            'round' => $round,
+        ], fn ($value) => $value !== null));
+    }
+
+    /**
+     * Seeds a reviewer/editor inline PDF annotation (the "comments" feature -
+     * highlighted text + a note, positioned on a specific page of a file).
+     */
+    private function annotation(
+        Manuscript $manuscript,
+        ManuscriptFile $file,
+        User $user,
+        string $selectedText,
+        string $comment,
+        int $page = 1
+    ): ManuscriptAnnotation {
+        return ManuscriptAnnotation::create([
+            'manuscript_id' => $manuscript->id,
+            'manuscript_file_id' => $file->id,
+            'user_id' => $user->id,
+            'selected_text' => $selectedText,
+            'comment' => $comment,
+            'page_number' => $page,
+            'rects' => [
+                ['x' => 72, 'y' => 640, 'width' => 300, 'height' => 14],
+            ],
+            'x' => 72,
+            'y' => 640,
+            'width' => 300,
+            'height' => 14,
         ]);
     }
 

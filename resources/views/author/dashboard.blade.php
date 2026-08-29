@@ -191,20 +191,58 @@
                                     </td>
                                     <td class="py-4 px-3">
                                         @php
-                                            $latestEicFeedback = $manuscript->feedbacks->where('role_type', 'eic')->sortByDesc('created_at')->first();
-                                            $isApproved = $latestEicFeedback && $latestEicFeedback->recommendation === 'approve' && $stageVal === 'initial_assessment';
-                                            $isRevision = $latestEicFeedback && $latestEicFeedback->recommendation === 'revision';
+                                            $currentRound = $manuscript->current_round ?? 1;
+                                            $latestEicFeedbackGlobal = $manuscript->feedbacks->where('role_type', 'eic')->sortByDesc('created_at')->first();
+                                            $latestEicFeedbackThisRound = $manuscript->feedbacks->where('role_type', 'eic')->where('round', $currentRound)->sortByDesc('created_at')->first();
+                                            
+                                            $isApproved = $latestEicFeedbackGlobal && $latestEicFeedbackGlobal->recommendation === 'approve' && $stageVal === 'initial_assessment';
+                                            
+                                            $isInitialAssessmentRevision = $stageVal === 'initial_assessment' && $latestEicFeedbackGlobal && in_array($latestEicFeedbackGlobal->recommendation, ['revision', 'minor_revision', 'major_revision']);
+                                            
+                                            $isPostReviewRevision = in_array($stageVal, ['revision', 'peer_review']) && 
+                                                $latestEicFeedbackThisRound && 
+                                                in_array($latestEicFeedbackThisRound->recommendation, ['minor_revision', 'major_revision', 'revision']);
 
-                                            if ($isRevision) {
+                                            $hasAuthorSubmittedInitialRevision = false;
+                                            if ($isInitialAssessmentRevision && $latestEicFeedbackGlobal) {
+                                                $hasAuthorSubmittedInitialRevision = $manuscript->files->where('created_at', '>', $latestEicFeedbackGlobal->created_at)->isNotEmpty();
+                                            }
+
+                                            $hasAuthorSubmittedPostReviewRevision = false;
+                                            if ($isPostReviewRevision && $latestEicFeedbackThisRound) {
+                                                $hasAuthorSubmittedPostReviewRevision = $manuscript->files->where('round_assigned', $currentRound)->where('created_at', '>', $latestEicFeedbackThisRound->created_at)->isNotEmpty();
+                                            }
+
+                                            if ($stageVal === 'rejected') {
+                                                $statusText = 'Rejected';
+                                                $statusColor = 'bg-red-100 text-red-800 border border-red-200';
+                                                $targetRouteStage = $stageVal;
+                                            } elseif ($stageVal === 'publication') {
+                                                $statusText = 'Published';
+                                                $statusColor = 'bg-emerald-100 text-emerald-800 border border-emerald-200';
+                                                $targetRouteStage = $stageVal;
+                                            } elseif (in_array($stageVal, ['production', 'twg_endorsement'])) {
+                                                $statusText = 'In Production';
+                                                $statusColor = 'bg-indigo-100 text-indigo-800 border border-indigo-200';
+                                                $targetRouteStage = $stageVal;
+                                            } elseif (($isInitialAssessmentRevision && !$hasAuthorSubmittedInitialRevision) || ($isPostReviewRevision && !$hasAuthorSubmittedPostReviewRevision)) {
                                                 $statusText = 'Revision Needed';
                                                 $statusColor = 'bg-orange-100 text-orange-800 border border-orange-200';
+                                                $targetRouteStage = $stageVal;
+                                            } elseif (($isInitialAssessmentRevision && $hasAuthorSubmittedInitialRevision) || ($isPostReviewRevision && $hasAuthorSubmittedPostReviewRevision)) {
+                                                $statusText = 'Revision Submitted';
+                                                $statusColor = 'bg-cyan-100 text-cyan-800 border border-cyan-200';
                                                 $targetRouteStage = $stageVal;
                                             } elseif ($isApproved) {
                                                 $statusText = 'Agreement Required';
                                                 $statusColor = 'bg-amber-100 text-amber-800 border border-amber-200';
                                                 $targetRouteStage = 'agreement_confirmation';
-                                            } elseif ($stageVal === 'initial_assessment' && !$latestEicFeedback) {
-                                                $statusText = 'Pending';
+                                            } elseif ($stageVal === 'peer_review') {
+                                                $statusText = 'Under Review';
+                                                $statusColor = 'bg-indigo-50 text-indigo-700 border border-indigo-200';
+                                                $targetRouteStage = $stageVal;
+                                            } elseif ($stageVal === 'initial_assessment' && !$latestEicFeedbackGlobal) {
+                                                $statusText = 'Pending Assessment';
                                                 $statusColor = 'bg-blue-100 text-blue-800';
                                                 $targetRouteStage = $stageVal;
                                             } else {
@@ -243,7 +281,6 @@
                 </div>
             </div>
         </div>
-    </div>
 
     <!-- Success Modal for Submission -->
     @if(session('success'))

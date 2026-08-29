@@ -8,10 +8,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use App\Models\Manuscript;
 use App\Models\User;
+use App\Models\EditorialFeedback;
 use App\Notifications\ManuscriptNotification;
+use Illuminate\Validation\Rule;
+use App\Traits\ConvertsDocumentsToPdf;
 
 class EditorController extends Controller
 {
+    use ConvertsDocumentsToPdf;
     public function index(Request $request)
     {
         /** @var User $user */
@@ -47,7 +51,7 @@ class EditorController extends Controller
             'acceptedCount'
         ));
     }
-    public function show(Manuscript $manuscript, $stage = null)
+    public function show(Manuscript $manuscript, $stage = null, $round = null)
     {
         /** @var User $user */
         $user = Auth::user();
@@ -67,14 +71,57 @@ class EditorController extends Controller
             'reviews.attachments'
         ]);
 
+        $currentRound = $manuscript->current_round ?? 1;
+        $round = $round ? (int)$round : $currentRound;
+
+        $stage = $stage ?? 'reviewer_assignment';
+
+        $isPastRound = $round < $currentRound;
+        $isAcceptedForProduction = in_array($manuscript->stage, ['twg_endorsement', 'production', 'publication']);
+        
+        if (!$isPastRound && !$isAcceptedForProduction) {
+            $hasReviewers = $manuscript->reviewers()->wherePivot('round', $round)->exists();
+            $hasSubmittedReviews = $manuscript->reviews()->where('round', $round)->where('is_submitted', true)->exists();
+            
+            $latestEicFeedback = $manuscript->feedbacks
+                ->where('role_type', 'eic')
+                ->where('round', $round)
+                ->sortByDesc('created_at')
+                ->first();
+            $isEicRequestedRevision = $latestEicFeedback && in_array($latestEicFeedback->recommendation, ['minor_revision', 'major_revision']);
+
+            if ($stage === 'editor_recommendation' && !$hasReviewers && !$hasSubmittedReviews) {
+                return redirect()->route('editor.manuscripts.stage', [$manuscript, 'reviewer_assignment', $round])
+                                 ->with('error', 'This stage is locked until reviewers are assigned or reviews are submitted.');
+            }
+
+            if ($stage === 'revision' && !$isEicRequestedRevision && $manuscript->stage !== 'revision' && !$isAcceptedForProduction) {
+                return redirect()->route('editor.manuscripts.stage', [$manuscript, 'reviewer_assignment', $round])
+                                 ->with('error', 'Revision stage is currently locked.');
+            }
+        } elseif ($isPastRound && !$isAcceptedForProduction) {
+            $roundHasReviewers = $manuscript->reviewers()->wherePivot('round', $round)->exists();
+            $roundHasReviews = $manuscript->reviews()->where('round', $round)->where('is_submitted', true)->exists();
+            $roundHasFeedback = $manuscript->feedbacks->where('role_type', 'eic')->where('round', $round)->isNotEmpty();
+
+            if ($stage === 'revision' && !$roundHasFeedback && !$roundHasReviews) {
+                $fallback = $roundHasReviewers ? 'editor_recommendation' : 'reviewer_assignment';
+                return redirect()->route('editor.manuscripts.stage', [$manuscript, $fallback, $round])
+                                 ->with('error', 'This stage was not reached in Round ' . $round);
+            }
+        }
+
+        $assignedReviewerIdsForRound = $manuscript->reviewers()
+            ->wherePivot('round', $round)
+            ->pluck('users.id')
+            ->toArray();
+
         $recommendedReviewers = $this->getReviewerRecommendations($manuscript)
-            ->filter(function($reviewer) {
-                return !is_null($reviewer->password);
+            ->filter(function($reviewer) use ($assignedReviewerIdsForRound) {
+                return !is_null($reviewer->password) && !in_array($reviewer->id, $assignedReviewerIdsForRound);
             });
 
         $assignedReviewerIds = $manuscript->reviewers->pluck('id')->toArray();
-
-        $stage = $stage ?? 'reviewer-assignment';
 
         if ($stage === 'editor_recommendation') {
             $viewName = "editor.workflow.evaluation";
@@ -90,17 +137,20 @@ class EditorController extends Controller
             $viewName = "editor.workflow.reviewer-assignment";
         }
 
-        return view($viewName, compact('manuscript', 'stage', 'recommendedReviewers', 'assignedReviewerIds'));
+        return view($viewName, compact('manuscript', 'stage', 'round', 'currentRound', 'recommendedReviewers', 'assignedReviewerIds'));
     }
 
     private function getReviewerRecommendations(Manuscript $manuscript)
     {
         $manuscriptKeywords = $manuscript->keywords->pluck('keyword')->toArray();
 
-        return User::role('reviewer')
+        // Pool is every reviewer in the app, not just this journal's
+        // roster — the roster feature no longer manages reviewers, so any
+        // reviewer is eligible for invitation on any journal, filtered by
+        // keyword/expertise match below.
+        $reviewers = User::role('reviewer')->with('reviewerExpertises')->get();
 
-        ->with(['reviewerExpertises'])
-        ->get()
+        return $reviewers
         ->map(function($reviewer) use ($manuscriptKeywords) {
             $activeWorkload = DB::table('manuscript_reviewer')
                 ->where('reviewer_id', $reviewer->id)
@@ -129,43 +179,172 @@ class EditorController extends Controller
     
     public function assignReviewers(Request $request, Manuscript $manuscript)
     {
+        // Reject any reviewer_id that doesn't actually hold the reviewer
+        // role app-wide — closes the hole where a tampered request could
+        // assign a non-reviewer even though the UI only offers reviewers.
+        // No longer scoped to this journal's roster: any reviewer in the
+        // app is eligible for invitation on any journal.
+        $reviewerIds = User::role('reviewer')->pluck('id')->toArray();
+
         $request->validate([
-            'reviewers_limit' => 'required|integer|min:1',
-            'reviewer_ids' => ['required', 'array', 'min:1', 'max:' . $request->reviewers_limit],
-            'reviewer_ids.*' => 'exists:users,id',
+            // 'reviewers_limit' => 'required|integer|min:1',
+            'reviewer_ids' => ['required', 'array', 'min:1'], /*'max:' . $request->reviewers_limit],*/
+            'reviewer_ids.*' => ['exists:users,id', Rule::in($reviewerIds)],
             'review_type' => 'required|string|in:Single Blind Review,Double Blind Review,Open',
             'response_due_date' => 'required|date',
             'review_due_date' => 'required|date|after_or_equal:response_due_date',
             'message' => 'required|string',
         ], [
             'reviewer_ids.max' => 'The number of selected reviewers cannot exceed the reviewers limit (:max).',
+            'reviewer_ids.*.in' => 'One or more selected users are not reviewers.',
         ]);
 
-        $syncData = [];
-        foreach ($request->reviewer_ids as $reviewerId) {
-            $syncData[$reviewerId] = [
-                'status' => 'invited',
-                'review_type' => $request->review_type,
-                'date_invited' => now(),
-                'response_due_date' => $request->response_due_date,
-                'review_due_date' => $request->review_due_date,
-            ];
+        $targetRound = $request->input('round', $manuscript->current_round ?? 1); 
+        
+        
+        /* $enableLimit = $request->input('enable_limit') === 'yes';
+        $reviewersLimit = $enableLimit ? (int) $request->reviewers_limit : 99;
+
+        // 1. Bilangin kung ilan na ang kasalukuyang accepted o invited sa round na ito
+        $currentAssignedCount = DB::table('manuscript_reviewer')
+            ->where('manuscript_id', $manuscript->id)
+            ->where('round', $targetRound)
+            ->whereIn('status', ['invited', 'accepted', 'in_progress'])
+            ->count();
+
+        $incomingCount = count($request->reviewer_ids);
+
+        // Siguraduhing hindi lalampas sa limit ang kabuuang bilang
+        if (($currentAssignedCount + $incomingCount) > $reviewersLimit) {
+            return back()->withErrors(['reviewer_ids' => 'The total number of assigned reviewers cannot exceed the limit of ' . $reviewersLimit]);
         }
-
-        $manuscript->reviewers()->sync($syncData);
+        */
 
         foreach ($request->reviewer_ids as $reviewerId) {
+            $existing = DB::table('manuscript_reviewer')
+                ->where('manuscript_id', $manuscript->id)
+                ->where('reviewer_id', $reviewerId)
+                ->where('round', $targetRound)
+                ->first();
+
+            if (!$existing) {
+                DB::table('manuscript_reviewer')->insert([
+                    'manuscript_id'     => $manuscript->id,
+                    'reviewer_id'       => $reviewerId,
+                    'round'             => $targetRound,
+                    'status'            => 'invited',
+                    'review_type'       => $request->review_type,
+                    'date_invited'      => now(),
+                    'response_due_date' => $request->response_due_date,
+                    'review_due_date'   => $request->review_due_date,
+                ]);
+            } else {
+                DB::table('manuscript_reviewer')
+                    ->where('manuscript_id', $manuscript->id)
+                    ->where('reviewer_id', $reviewerId)
+                    ->where('round', $targetRound)
+                    ->update([
+                        'status'            => 'invited',
+                        'review_type'       => $request->review_type,
+                        'date_invited'      => now(),
+                        'response_due_date' => $request->response_due_date,
+                        'review_due_date'   => $request->review_due_date,
+                    ]);
+            }
+
+            // Magpadala ng notification sa reviewer
             $reviewer = User::find($reviewerId);
             if ($reviewer) {
+                $emailMessage = "You have been invited to review manuscript: {$manuscript->reference_no} ({$manuscript->title}) for Round {$targetRound}.\n\n" .
+                                "Review Type: {$request->review_type}\n" .
+                                "Response Due Date: {$request->response_due_date}\n" .
+                                "Review Due Date: {$request->review_due_date}\n\n" .
+                                "Editor's Message:\n\"{$request->message}\"";
+
                 $reviewer->notify(new ManuscriptNotification(
-                    "You have been invited to review manuscript: {$manuscript->reference_no} ({$manuscript->title}).",
+                    $emailMessage,
                     route('reviewer.manuscripts.show', $manuscript->id)
                 ));
             }
         }
 
-        return redirect()->route('editor.manuscripts.stage', [$manuscript, 'peer_review_progress'])
+        /* 🟢 AUTO-CANCEL LOGIC (Mag-i-trigger lang kung 'yes' ang pinili sa limit)
+        if ($enableLimit) {
+            $acceptedCount = DB::table('manuscript_reviewer')
+                ->where('manuscript_id', $manuscript->id)
+                ->where('round', $targetRound)
+                ->where('status', 'accepted')
+                ->count();
+
+            if ($acceptedCount >= $reviewersLimit) {
+                $pendingReviewers = DB::table('manuscript_reviewer')
+                    ->where('manuscript_id', $manuscript->id)
+                    ->where('round', $targetRound)
+                    ->where('status', 'invited')
+                    ->get();
+
+                foreach ($pendingReviewers as $pending) {
+                    DB::table('manuscript_reviewer')
+                        ->where('manuscript_id', $manuscript->id)
+                        ->where('reviewer_id', $pending->reviewer_id)
+                        ->where('round', $targetRound)
+                        ->update(['status' => 'cancelled']);
+
+                    $revUser = User::find($pending->reviewer_id);
+                    if ($revUser) {
+                        $revUser->notify(new ManuscriptNotification(
+                            "The review invitation for manuscript {$manuscript->reference_no} ({$manuscript->title}) has been cancelled because the required number of reviewers has already been reached.",
+                            route('reviewer.dashboard')
+                        ));
+                    }
+                }
+            }
+        }
+            */
+
+        return redirect()->route('editor.manuscripts.stage', [$manuscript, 'peer_review_progress', $targetRound])
                          ->with('success', 'Reviewers successfully assigned and notified.');
+    }
+
+    public function cancelReviewer(Request $request, Manuscript $manuscript, User $reviewer)
+    {
+        $request->validate([
+            'reason' => 'required|string',
+            'round' => 'required|integer',
+        ]);
+
+        $targetRound = $request->input('round');
+
+        // Kunin ang kasalukuyang status ng reviewer sa pivot table bago i-cancel
+        $pivotRecord = DB::table('manuscript_reviewer')
+            ->where('manuscript_id', $manuscript->id)
+            ->where('reviewer_id', $reviewer->id)
+            ->where('round', $targetRound)
+            ->first();
+
+        $currentStatus = $pivotRecord->status ?? 'invited';
+
+        // I-update ang status sa pivot table patungong 'cancelled'
+        DB::table('manuscript_reviewer')
+            ->where('manuscript_id', $manuscript->id)
+            ->where('reviewer_id', $reviewer->id)
+            ->where('round', $targetRound)
+            ->update(['status' => 'cancelled']);
+
+        // Notification message gamit ang iisang reason na nilagay mo
+        if ($currentStatus === 'invited') {
+            $notificationText = "Your review invitation for manuscript {$manuscript->reference_no} ({$manuscript->title}) (Round {$targetRound}) has been cancelled.\n\nReason: {$request->reason}";
+        } else {
+            $notificationText = "Your assigned review for manuscript {$manuscript->reference_no} ({$manuscript->title}) (Round {$targetRound}) has been unassigned/cancelled.\n\nReason: {$request->reason}";
+        }
+
+        // Magpadala ng email/notification sa reviewer
+        $reviewer->notify(new ManuscriptNotification(
+            $notificationText,
+            route('reviewer.dashboard')
+        ));
+
+        return back()->with('success', "Reviewer {$reviewer->name} has been successfully cancelled and notified.");
     }
 
     public function showEvaluation(Manuscript $manuscript)
@@ -188,17 +367,6 @@ class EditorController extends Controller
 
         $stageToSave = $request->input('feedback_stage');
 
-        // Suriin kung nakapag-submit na ang editor para hindi na maulit
-        $existingFeedback = DB::table('editorial_feedbacks')
-            ->where('manuscript_id', $manuscript->id)
-            ->where('user_id', Auth::id())
-            ->where('stage', $stageToSave)
-            ->first();
-
-        if ($existingFeedback) {
-            return redirect()->back()->with('error', 'You have already submitted your recommendation. It can no longer be modified.');
-        }
-
         // I-save sa editorial_feedbacks table gamit ang tamang columns mula sa database mo
         DB::table('editorial_feedbacks')->insert([
             'manuscript_id' => $manuscript->id,
@@ -207,6 +375,7 @@ class EditorController extends Controller
             'stage'          => $stageToSave, 
             'recommendation' => $request->editor_recommendation,
             'remarks' => $request->editor_comments,
+            'round' => $manuscript->current_round,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -217,6 +386,35 @@ class EditorController extends Controller
                          ->with('success', 'Recommendation successfully submitted to the Editor-in-Chief.');
     }
 
+    public function updateReviewerDeadline(Request $request, Manuscript $manuscript, User $reviewer)
+    {
+        $request->validate([
+            'response_due_date' => 'required|date',
+            'review_due_date' => 'required|date|after_or_equal:response_due_date',
+            'round' => 'required|integer',
+        ]);
+
+        $targetRound = $request->input('round');
+
+        // I-update ang mga deadlines sa pivot table para sa partikular na round
+        DB::table('manuscript_reviewer')
+            ->where('manuscript_id', $manuscript->id)
+            ->where('reviewer_id', $reviewer->id)
+            ->where('round', $targetRound)
+            ->update([
+                'response_due_date' => $request->response_due_date,
+                'review_due_date' => $request->review_due_date,
+            ]);
+
+        // Magpadala ng notification sa reviewer na binago/in-extend ang kanilang deadline
+        $reviewer->notify(new ManuscriptNotification(
+            "Your review deadlines for manuscript {$manuscript->reference_no} ({$manuscript->title}) (Round {$targetRound}) have been updated.\n\nResponse Due Date: {$request->response_due_date}\nReview Due Date: {$request->review_due_date}",
+            route('reviewer.manuscripts.show', $manuscript->id)
+        ));
+
+        return back()->with('success', "Review deadlines for {$reviewer->name} have been successfully updated.");
+    }
+
     public function storePostRevisionAction(Request $request, Manuscript $manuscript)
     {
         $request->validate([
@@ -224,7 +422,6 @@ class EditorController extends Controller
             'editor_comments' => 'nullable|string',
         ]);
 
-        // ... (Kung ang action ay second_round_review) ...
         if ($request->action_type === 'second_round_review') {
             
             $request->validate([
@@ -234,36 +431,85 @@ class EditorController extends Controller
                 'selected_files.required' => 'Please select at least one file to proceed with the next round.'
             ]);
 
+            // 1. Kunin ang kasalukuyang round at dagdagan ng 1
             $currentRound = $manuscript->current_round ?? 1;
             $nextRound = $currentRound + 1;
 
+            // 2. I-update ang manuscript papunta sa bagong round at ibalik sa reviewer assignment
             $manuscript->update([
                 'stage' => 'peer_review',
                 'current_round' => $nextRound
             ]);
 
-            // 🟢 I-RESET ang pagiging is_selected ng lahat ng files patungong FALSE
-            $manuscript->files()->update(['is_selected' => false]);
-            
-            // 🟢 Gawing TRUE ang is_selected ng mga partikular na files na chineck sa modal
-            $manuscript->files()->whereIn('id', $request->selected_files)->update(['is_selected' => true]);
+            // 3. I-unselect muna ang lahat ng lumang selected files para sa bagong round
+            // $manuscript->files()->update(['is_selected' => false]);
 
-            // I-log ang feedback action
+            // 4. Kopyahin ang row sa database gamit ang replicate() para sa bagong round
+            // Ang orihinal na row ay mananatili sa lumang round (kita pa rin sa revision files ng nakaraan),
+            // at ang bagong row naman ay magsisilbing "Files for Review" para sa bagong round.
+            foreach ($request->selected_files as $fileId) {
+                $originalFile = \App\Models\ManuscriptFile::find($fileId);
+                if ($originalFile) {
+                    $newFileEntry = $originalFile->replicate(); 
+                    $newFileEntry->round_assigned = $nextRound; 
+                    $newFileEntry->is_selected = true;          
+                    
+                    if (!empty($originalFile->pdf_preview_path)) {
+                        $newFileEntry->pdf_preview_path = $originalFile->pdf_preview_path;
+                    } else {
+                        $extension = strtolower(pathinfo($originalFile->file_path, PATHINFO_EXTENSION));
+                        if ($extension === 'pdf') {
+                            $newFileEntry->pdf_preview_path = $originalFile->file_path;
+                        } elseif (in_array($extension, ['docx', 'doc'])) {
+                            // I-convert sa PDF para sa preview ng reviewers
+                            $newFileEntry->pdf_preview_path = $this->convertToPdf($originalFile->file_path, 'manuscripts/previews');
+                        }
+                    }
+
+                    $newFileEntry->save();
+                }
+            }
+
+            // 4. I-save ang feedback record para sa bagong round
             DB::table('editorial_feedbacks')->insert([
-                // ... same feedback logging details as provided before ...
                 'manuscript_id' => $manuscript->id,
                 'user_id' => Auth::id(),
                 'role_type' => 'editor',
-                'stage' => 'revision_action',
-                'recommendation' => 'second_round_review',
-                'round' => $currentRound,
-                'remarks' => $request->editor_comments ?? 'Editor initiated a new peer review round.',
+                'stage' => 'reviewer_assignment',
+                'recommendation' => 'new_round_started',
+                'round' => $nextRound,
+                'remarks' => $request->editor_comments ?? 'Editor initiated Review Round ' . $nextRound,
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
 
-            return redirect()->route('editor.manuscripts.stage', [$manuscript, 'reviewer_assignment'])
-                             ->with('success', "Round {$nextRound} initiated. Selected files are queued. You may now assign reviewers.");
+            return redirect()->route('editor.manuscripts.stage', [$manuscript, 'reviewer_assignment', $nextRound])
+                             ->with('success', "Successfully initiated Round {$nextRound}. Selected files are queued. You may now assign reviewers for this round.");
         }
+    }
+
+    public function startNextReviewRound(Request $request, Manuscript $manuscript)
+    {
+        // 1. Dagdagan ang current round ng manuscript ng 1
+        $manuscript->increment('current_round');
+
+        // 2. I-update ang stage ng manuscript pabalik sa Reviewer Assignment para sa bagong round
+        $manuscript->update([
+            'stage' => 'peer_review'
+        ]);
+
+        // 3. Mag-save ng feedback para i-record ang pagsisimula ng bagong round gamit ang bagong round column
+        EditorialFeedback::create([
+            'manuscript_id' => $manuscript->id,
+            'user_id' => Auth::id(),
+            'role_type' => 'editor',
+            'stage' => 'reviewer_assignment',
+            'round' => $manuscript->current_round,
+            'recommendation' => 'new_round_started',
+            'remarks' => 'Initiated Review Round ' . $manuscript->current_round,
+        ]);
+
+        return redirect()->route('editor.manuscripts.stage', [$manuscript, 'reviewer_assignment', $manuscript->current_round])
+            ->with('success', 'Successfully initiated Round ' . $manuscript->current_round . '. You can now assign reviewers for this round.');
     }
 }

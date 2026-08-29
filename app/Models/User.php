@@ -63,6 +63,7 @@ class User extends Authenticatable
     public function getDashboardRoute(): string
     {
          return match ($this->getRoleNames()->first()) {
+             'publication_director' => 'publication-director.dashboard',
              'eic'                  => 'eic.dashboard',
              'editor'               => 'editor.dashboard',
              'reviewer'             => 'reviewer.dashboard',
@@ -71,6 +72,7 @@ class User extends Authenticatable
              default                => 'author.dashboard',
          };
     }
+    
     public function authorProfile(): HasOne
     {
         return $this->hasOne(AuthorProfile::class);
@@ -79,6 +81,11 @@ class User extends Authenticatable
     public function manuscripts(): HasMany
     {
         return $this->hasMany(Manuscript::class);
+    }
+
+    public function subjectAreas()
+    {
+        return $this->belongsToMany(SubjectArea::class, 'reviewer_subject_area', 'user_id', 'subject_area_id');
     }
 
     public function reviewerProfile(): HasOne
@@ -105,6 +112,46 @@ class User extends Authenticatable
     public function twgAssignedManuscripts()
     {
         return $this->hasMany(Manuscript::class, 'assigned_twg_id');
+    }
+
+    /**
+     * Manuscripts where this user is the assigned Typesetter (per-manuscript
+     * typesetting_layout_review stage).
+     */
+    public function typesetterAssignedManuscripts(): HasMany
+    {
+        return $this->hasMany(Manuscript::class, 'assigned_typesetter_id');
+    }
+
+    /**
+     * Manuscripts where this user is the assigned Copyeditor.
+     */
+    public function copyeditorAssignedManuscripts(): HasMany
+    {
+        return $this->hasMany(Manuscript::class, 'assigned_copyeditor_id');
+    }
+
+    /**
+     * Publication issues where this user is the assigned issue-level
+     * Typesetter (the combined-file layout stage).
+     */
+    public function typesetterAssignedIssues(): HasMany
+    {
+        return $this->hasMany(PublicationIssue::class, 'assigned_issue_typesetter_id');
+    }
+
+    /**
+     * There's no standalone "Typesetter" role/specialty column — a twg_member
+     * qualifies as a Typesetter by having ever been assigned as one, either
+     * on a manuscript (assigned_typesetter_id) or on a publication issue
+     * (assigned_issue_typesetter_id). A member who has only ever been
+     * assigned as Copyeditor does NOT qualify on that basis alone; if they
+     * hold both assignments, they qualify via the typesetter side.
+     */
+    public function isTypesetter(): bool
+    {
+        return $this->typesetterAssignedManuscripts()->exists()
+            || $this->typesetterAssignedIssues()->exists();
     }
 
     //Assignment of EIC and TWG Coordinator to Journals
