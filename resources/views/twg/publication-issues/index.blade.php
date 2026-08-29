@@ -148,7 +148,17 @@
                 </div>
             </div>
         @empty
-            <p class="text-sm text-gray-400 italic text-center py-8">No issues currently awaiting layout.</p>
+            <div class="text-center py-12">
+                @if($isCoordinator)
+                    <p class="text-sm text-gray-400 italic">No issues currently awaiting layout for your journal.</p>
+                @else
+                    <p class="text-sm text-gray-500">You're not currently assigned to lay out any issue.</p>
+                    <p class="text-xs text-gray-400 mt-1">
+                        Once a Coordinator assigns you to build a combined issue file, it'll show up here —
+                        you'll also get a notification when that happens.
+                    </p>
+                @endif
+            </div>
         @endforelse
 
     </div>
