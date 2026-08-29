@@ -318,6 +318,7 @@ class TwgController extends Controller
             'assignedCopyeditor',
             'assignedTypesetter',
             'issues',
+            'publicationIssue',
         ]);
 
         $eicNote = $manuscript->feedbacks
