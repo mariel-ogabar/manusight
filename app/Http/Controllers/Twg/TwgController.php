@@ -530,7 +530,15 @@ class TwgController extends Controller
             ->sortByDesc('created_at')
             ->values();
 
-        $stage = $stage ?? 'twg_role_assignment';
+        // Default to wherever this manuscript's production actually is
+        // (mirrors twg-tracker.blade.php's own production_stage ?? 'twg_role_assignment'
+        // fallback) instead of always landing on Role Assignment. Without this,
+        // every link that doesn't specify a stage explicitly — e.g. the
+        // dashboard and task queue rows, which link via
+        // route('twg.manuscripts.stage', $manuscript) with no stage segment —
+        // sent the Coordinator/member back to Role Assignment even for a
+        // manuscript already in Typesetting, Final Proof, or further along.
+        $stage = $stage ?? ($manuscript->production_stage ?? 'twg_role_assignment');
 
         $viewName = 'twg.workflow.' .
             str_replace('_', '-', $stage);
