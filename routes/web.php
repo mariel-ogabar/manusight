@@ -11,6 +11,7 @@ use App\Http\Controllers\ManuscriptAnnotationController;
 use App\Http\Controllers\Admin\JournalController;
 use App\Http\Controllers\Admin\PublicationDirectorDashboardController;
 use App\Http\Controllers\PublicationDirector\SubjectAreaController;
+use App\Http\Controllers\PublicationDirector\PublicationIssueController;
 use App\Http\Controllers\Admin\StaffInvitationController;
 use App\Http\Controllers\Admin\EicDashboardController;
 use App\Http\Controllers\Eic\JournalController as EicJournalController;
@@ -109,6 +110,15 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
         Route::get('/journals/{journal}/staff/manage', [JournalStaffController::class, 'index'])->name('journals.staff.manage');
         Route::post('/journals/{journal}/staff', [JournalStaffController::class, 'store'])->name('journals.staff.store');
         Route::delete('/journals/{journal}/staff/{staff}', [JournalStaffController::class, 'destroy'])->name('journals.staff.destroy');
+
+        // Publication Issues — assembling and publishing volume/issue
+        // batches of ready_for_publication manuscripts. Distinct from
+        // twg.issues.* (the TWG bug-ticket "Issue" model).
+        Route::get('/publication-issues', [PublicationIssueController::class, 'index'])->name('publication-issues.index');
+        Route::post('/publication-issues', [PublicationIssueController::class, 'store'])->name('publication-issues.store');
+        Route::post('/publication-issues/{issue}/manuscripts', [PublicationIssueController::class, 'attachManuscript'])->name('publication-issues.attach');
+        Route::delete('/publication-issues/{issue}/manuscripts/{manuscript}', [PublicationIssueController::class, 'detachManuscript'])->name('publication-issues.detach');
+        Route::post('/publication-issues/{issue}/publish', [PublicationIssueController::class, 'publish'])->name('publication-issues.publish');
 });
 
 
