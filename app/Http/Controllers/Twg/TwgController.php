@@ -165,11 +165,16 @@ class TwgController extends Controller
         }
 
         // Manuscripts whose journal is assigned to this TWG Coordinator
-        // and have reached the production stage.
+        // and have reached production — including 'publication', so a
+        // manuscript doesn't disappear from this list the moment the PD
+        // actually publishes it. It used to filter to stage='production'
+        // only; PublicationIssueController::publish() flips stage to
+        // 'publication' on every manuscript in the issue, which silently
+        // dropped them from here with no way to click back in.
         $baseQuery = Manuscript::whereHas('journal', function ($q) use ($user) {
                 $q->where('twg_coordinator_id', $user->id);
             })
-            ->where('stage', 'production');
+            ->whereIn('stage', ['production', 'publication']);
 
         $query = (clone $baseQuery)
             ->with([
@@ -235,7 +240,10 @@ class TwgController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
-        $baseQuery = Manuscript::where('stage', 'production')
+        // Same fix as index() above — include 'publication' so a
+        // member's own completed work doesn't vanish from their queue
+        // once the PD actually publishes it.
+        $baseQuery = Manuscript::whereIn('stage', ['production', 'publication'])
             ->where(function ($q) use ($user) {
                 $q->where('assigned_copyeditor_id', $user->id)
                     ->orWhere('assigned_typesetter_id', $user->id);

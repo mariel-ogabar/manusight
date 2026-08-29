@@ -111,6 +111,14 @@
                                     default => 'bg-gray-100 text-gray-800',
                                 };
                                 $isCompleted = $subStage === 'final_proof_generation';
+                                // Same override as twg/dashboard.blade.php — once stage
+                                // flips to 'publication' after the PD publishes the issue,
+                                // show "Published" instead of the stale production badge.
+                                $isPublished = $manuscript->stage === 'publication';
+                                if ($isPublished) {
+                                    $stageLabel = 'Published';
+                                    $badgeColors = 'bg-emerald-100 text-emerald-800';
+                                }
                             @endphp
                             <tr class="hover:bg-gray-50/50 transition">
                                 <td class="py-4 px-3 font-mono text-xs text-gray-500 font-medium">
@@ -128,8 +136,8 @@
                                     </span>
                                 </td>
                                 <td class="py-4 px-3">
-                                    <span class="px-2.5 py-1 rounded-md text-xs font-medium {{ $isCompleted ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-yellow-50 text-yellow-700 border border-yellow-200' }}">
-                                        {{ $isCompleted ? 'Completed' : 'In Progress' }}
+                                    <span class="px-2.5 py-1 rounded-md text-xs font-medium {{ $isPublished ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : ($isCompleted ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-yellow-50 text-yellow-700 border border-yellow-200') }}">
+                                        {{ $isPublished ? 'Published' : ($isCompleted ? 'Completed' : 'In Progress') }}
                                     </span>
                                 </td>
                                 <td class="py-4 px-3 text-gray-500 text-xs">
