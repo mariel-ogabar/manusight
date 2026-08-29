@@ -10,10 +10,11 @@ use App\Notifications\JournalStaffNotification;
 use App\Services\StaffInvitationService;
 
 /**
- * Manages the journal_staff roster (editors eligible for assignment on a
- * journal's manuscripts). Reviewers are not roster-scoped — any user with
- * the reviewer role is eligible for the Reviewer Recommendation module on
- * every journal; see Journal::editorRoster() and
+ * Manages the journal_staff roster (editors + TWG members eligible for
+ * assignment on a journal's manuscripts/production workflow). Reviewers
+ * are not roster-scoped — any user with the reviewer role is eligible for
+ * the Reviewer Recommendation module on every journal; see
+ * Journal::editorRoster() and
  * EditorController::getReviewerRecommendations().
  *
  * Mounted under both the `eic` and `publication-director` route groups
@@ -30,6 +31,18 @@ class JournalStaffController extends Controller
     ) {
     }
 
+    /**
+     * Human-readable label for a roster role, for notification text.
+     * ucfirst() alone renders 'twg_member' as "Twg_member".
+     */
+    private function roleLabel(string $role): string
+    {
+        return match ($role) {
+            'twg_member' => 'TWG Member',
+            default => ucfirst($role),
+        };
+    }
+
     public function index(Journal $journal)
     {
         $this->authorize('manageStaff', $journal);
@@ -43,29 +56,28 @@ class JournalStaffController extends Controller
         $rolePrefix = str($currentRouteName)->before('.journals')->toString();
         $routePrefix = str($currentRouteName)->beforeLast('.manage')->toString();
 
-        // Query JournalStaff entries directly (not Journal::editorRoster(),
-        // which returns plain User models with no journal_staff.id) — the
-        // view needs each entry's own id to build the "Remove" delete
-        // route. The roster only manages editors now — reviewers are no
-        // longer scoped per journal (see Journal::editorRoster() and
-        // EditorController::getReviewerRecommendations()) — so there's
-        // nothing to group by role anymore.
-        $editorEntries = $journal->staff()->where('role', 'editor')->with('user')->get();
+        // Query JournalStaff entries directly (not
+        // Journal::editorRoster()/twgMemberRoster(), which return plain
+        // User models with no journal_staff.id) — the view needs each
+        // entry's own id to build the "Remove" delete route.
+        $roster = $journal->staff()->with('user')->get()->groupBy('role');
 
         // Candidates for the "existing user" picker: anyone already
-        // holding the editor role globally. Selectable by name/email, not
-        // by raw ID.
-        $eligibleUsers = User::role('editor')
+        // holding the editor or twg_member role globally. Selectable by
+        // name/email, not by raw ID.
+        $eligibleUsers = User::role(['editor', 'twg_member'])
             ->get(['id', 'first_name', 'last_name', 'email'])
             ->map(fn (User $user) => [
                 'id' => $user->id,
                 'name' => trim("{$user->first_name} {$user->last_name}"),
                 'email' => $user->email,
+                'roles' => $user->getRoleNames()->intersect(['editor', 'twg_member'])->values(),
             ]);
 
         return view('journals.staff-manage', [
             'journal' => $journal,
-            'editorEntries' => $editorEntries,
+            'editorEntries' => $roster->get('editor', collect()),
+            'twgMemberEntries' => $roster->get('twg_member', collect()),
             'eligibleUsers' => $eligibleUsers,
             'routePrefix' => $routePrefix,
             'backRoute' => $rolePrefix.'.journals.show',
@@ -103,7 +115,7 @@ class JournalStaffController extends Controller
         // re-notify anyone.
         if ($entry->wasRecentlyCreated) {
             $actor = auth()->user();
-            $roleLabel = ucfirst($data['role']);
+            $roleLabel = $this->roleLabel($data['role']);
 
             $user->notify(new JournalStaffNotification(
                 "You've been added to {$journal->title}'s staff roster as {$roleLabel}.",
@@ -140,7 +152,7 @@ class JournalStaffController extends Controller
 
         // Capture what we need for notifications before the row is gone.
         $removedUser = $staff->user;
-        $roleLabel = ucfirst($staff->role);
+        $roleLabel = $this->roleLabel($staff->role);
 
         $staff->delete();
 

@@ -78,14 +78,28 @@ class Journal extends Model
     }
 
     /**
-     * The roster only manages editors now — reviewers are no longer
-     * scoped per journal. Any user holding the reviewer role app-wide is
+     * The roster manages editors and TWG members. Reviewers are not
+     * scoped per journal — any user holding the reviewer role app-wide is
      * eligible for the Reviewer Recommendation module on every journal;
      * see EditorController::getReviewerRecommendations().
      */
     public function editorRoster()
     {
         return $this->rosterUsers('editor');
+    }
+
+    /**
+     * TWG members (Copyeditor/Typesetter pool) on this journal's roster.
+     * Scopes the candidate list in Twg\TwgController::assignRoles() so
+     * only members the Coordinator (or PD) has explicitly added here are
+     * offered — not every twg_member in the app. The journal's own TWG
+     * Coordinator (twg_coordinator_id) isn't roster-managed and is added
+     * to the eligible pool separately, since that's already a 1:1 field
+     * on this model.
+     */
+    public function twgMemberRoster()
+    {
+        return $this->rosterUsers('twg_member');
     }
 
     public function activeEditors()

@@ -12,11 +12,11 @@ class JournalStaff extends Model
      * so validation and UI options share one source of truth.
      *
      * Reviewer was removed from the roster: reviewers are no longer
-     * scoped per journal, so new journal_staff rows can only be 'editor'.
-     * Existing role='reviewer' rows may still exist in the DB from before
-     * this change; they're simply never queried anymore.
+     * scoped per journal. Existing role='reviewer' rows may still exist
+     * in the DB from before that change; they're simply never queried
+     * anymore.
      */
-    public const ROLES = ['editor'];
+    public const ROLES = ['editor', 'twg_member'];
 
     protected $fillable = [
         'journal_id',

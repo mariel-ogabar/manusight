@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Auth;
 use App\Models\Manuscript;
 use App\Models\User;
 use App\Notifications\ManuscriptNotification;
+use Illuminate\Validation\Rule;
 
 class TwgController extends Controller
 {
@@ -548,9 +549,23 @@ class TwgController extends Controller
             $stage = 'twg_role_assignment';
         }
 
-        $twgMembers = User::whereHas('roles', function ($q) {
-            $q->whereIn('name', ['twg_coordinator', 'twg_member']);
-        })->get()->map(function (User $member) {
+        // Scoped to this journal's roster (journal_staff, role =
+        // twg_member) instead of every twg_member in the app — mirrors
+        // how the reviewer/editor pickers are scoped. The journal's own
+        // TWG Coordinator is included too, since that's a 1:1 field on
+        // Journal rather than a roster entry, and they should be able to
+        // assign themselves as Copyeditor/Typesetter on their own journal.
+        $twgMembers = $manuscript->journal
+            ? $manuscript->journal->twgMemberRoster()
+            : collect();
+
+        if ($manuscript->journal && $manuscript->journal->twgCoordinator) {
+            $twgMembers = $twgMembers
+                ->push($manuscript->journal->twgCoordinator)
+                ->unique('id');
+        }
+
+        $twgMembers = $twgMembers->map(function (User $member) {
             $member->active_workload = Manuscript::where(function ($q) {
                     $q->whereNull('production_stage')
                         ->orWhere('production_stage', '!=', 'ready_for_publication');
@@ -612,19 +627,34 @@ class TwgController extends Controller
         Request $request,
         Manuscript $manuscript
     ) {
-        $request->validate([
-            'assigned_copyeditor_id' => 'required|exists:users,id',
-            'assigned_typesetter_id' => 'required|exists:users,id',
-            'copyediting_note'      => 'nullable|string|max:2000',
-            'typesetting_note'      => 'nullable|string|max:2000',
-        ]);
-
         if (
             !$manuscript->journal ||
             $manuscript->journal->twg_coordinator_id !== Auth::id()
         ) {
             abort(403, 'Only the assigned TWG Coordinator can assign roles.');
         }
+
+        // Eligible pool mirrors the one shown in show(): this journal's
+        // twg_member roster plus its own TWG Coordinator (who's allowed
+        // to self-assign as Copyeditor/Typesetter). Rejects a tampered
+        // request that picks someone outside that pool even though the
+        // UI only offers roster members.
+        $eligibleIds = $manuscript->journal->twgMemberRoster()
+            ->push($manuscript->journal->twgCoordinator)
+            ->filter()
+            ->pluck('id')
+            ->unique()
+            ->all();
+
+        $request->validate([
+            'assigned_copyeditor_id' => ['required', 'exists:users,id', Rule::in($eligibleIds)],
+            'assigned_typesetter_id' => ['required', 'exists:users,id', Rule::in($eligibleIds)],
+            'copyediting_note'      => 'nullable|string|max:2000',
+            'typesetting_note'      => 'nullable|string|max:2000',
+        ], [
+            'assigned_copyeditor_id.in' => 'Selected copyeditor is not on this journal\'s TWG roster.',
+            'assigned_typesetter_id.in' => 'Selected typesetter is not on this journal\'s TWG roster.',
+        ]);
 
         if (!is_null($manuscript->assigned_copyeditor_id)) {
             return redirect()

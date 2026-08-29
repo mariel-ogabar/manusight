@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Notifications\ManuscriptNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 
 /**
  * Per-issue layout — the combined issue file (cover, TOC, merged
@@ -69,15 +70,27 @@ class PublicationIssueLayoutController extends Controller
 
         $issues = $query->latest('updated_at')->get();
 
-        // Same query TwgController::show() already uses to populate its
-        // assign-roles dropdown — not scoped to a single journal in that
-        // controller either, so kept consistent here rather than
-        // introducing a new, narrower scoping rule.
-        $twgMembers = User::whereHas('roles', function ($q) {
-            $q->whereIn('name', ['twg_coordinator', 'twg_member']);
-        })->get();
+        // Per-journal TWG member roster (+ that journal's own Coordinator)
+        // for each issue's Typesetter picker — mirrors
+        // Journal::twgMemberRoster() and TwgController::show(), which
+        // scope the same per-manuscript picker to the journal's roster
+        // instead of every twg_member in the app. Keyed by journal_id
+        // since $issues can span more than one journal in this list.
+        $twgMembersByJournal = $issues
+            ->pluck('journal')
+            ->filter()
+            ->unique('id')
+            ->mapWithKeys(function ($journal) {
+                $members = $journal->twgMemberRoster();
 
-        return view('twg.publication-issues.index', compact('issues', 'twgMembers'));
+                if ($journal->twgCoordinator) {
+                    $members = $members->push($journal->twgCoordinator)->unique('id');
+                }
+
+                return [$journal->id => $members];
+            });
+
+        return view('twg.publication-issues.index', compact('issues', 'twgMembersByJournal'));
     }
 
     /**
@@ -92,8 +105,22 @@ class PublicationIssueLayoutController extends Controller
             return back()->with('error', 'This issue is not currently awaiting layout.');
         }
 
+        // Eligible pool mirrors index()'s $twgMembersByJournal and
+        // TwgController::assignRoles() — this issue's journal's
+        // twg_member roster plus its own TWG Coordinator. Rejects a
+        // tampered request that picks someone outside that pool even
+        // though the UI only offers roster members.
+        $eligibleIds = $issue->journal->twgMemberRoster()
+            ->push($issue->journal->twgCoordinator)
+            ->filter()
+            ->pluck('id')
+            ->unique()
+            ->all();
+
         $validated = $request->validate([
-            'assigned_issue_typesetter_id' => 'required|exists:users,id',
+            'assigned_issue_typesetter_id' => ['required', 'exists:users,id', Rule::in($eligibleIds)],
+        ], [
+            'assigned_issue_typesetter_id.in' => 'Selected typesetter is not on this journal\'s TWG roster.',
         ]);
 
         $issue->update([
