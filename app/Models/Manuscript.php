@@ -32,7 +32,8 @@ class Manuscript extends Model
         'assigned_copyeditor_id',
         'assigned_typesetter_id',
         'current_round',
-        'publication_issue_id'
+        'publication_issue_id',
+        'position'
     ];
 
     public function journal()
