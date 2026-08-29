@@ -28,7 +28,10 @@ class PublicationIssue extends Model
 
     public function manuscripts(): HasMany
     {
-        return $this->hasMany(Manuscript::class);
+        // Ordered by the PD-controlled `position` column so publish() can
+        // walk them in sequence for starting_page computation, and so
+        // index()/attachManuscript() views show them in the same order.
+        return $this->hasMany(Manuscript::class)->orderBy('position');
     }
 
     public function createdBy(): BelongsTo
