@@ -1,66 +1,234 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# MANUSIGHT: Centralized Manuscript Management System with Reviewer Recommendation and Random Forest Regression-Based Timeline Estimation
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A journal editorial management platform built on **Laravel 11**, using **Tailwind CSS** and **Alpine.js** for the front end. MANUSIGHT digitizes the full academic publishing lifecycle — from manuscript submission and peer review to copyediting, typesetting, production, and final publication — for authors, reviewers, editors, Editors-in-Chief, Technical Working Group (TWG) members, and Publication Directors.
 
-## About Laravel
+---
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## 📑 Table of Contents
+- [📋 Project Overview](#-project-overview)
+- [🎓 Course Information](#-course-information)
+- [✨ Project Features](#-project-features)
+- [⚡ Quick Start](#-quick-start)
+- [🔐 Roles & Demo Accounts](#-roles--demo-accounts)
+- [📂 Database Architecture](#-database-architecture)
+- [🛣️ Route & Access Structure](#️-route--access-structure)
+- [🏗️ Code Organization](#️-code-organization)
+- [🚧 Status & Remaining Work](#-status--remaining-work)
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+---
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## 📋 Project Overview
 
-## Learning Laravel
+**MANUSIGHT** addresses the coordination problems of fragmented, manual editorial workflows — scattered files, unclear reviewer assignments, missed deadlines, and inconsistent communication — by consolidating manuscript submission, peer review, revision tracking, copyediting, production, and publication into a single centralized platform.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+On top of the core workflow, MANUSIGHT adds two intelligence-driven modules:
+- A **Reviewer Recommendation** module that matches manuscripts to suitable reviewers by subject area/keyword expertise, current workload, and availability.
+- A **Random Forest Regression-based Timeline Estimation** module that forecasts how long each editorial stage will take, based on manuscript metadata, reviewer factors, and historical workflow data.
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+Real-time notifications and deadline reminders keep authors, reviewers, and editors in sync throughout the process.
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+---
 
-## Laravel Sponsors
+## 🎓 Course Information
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+- **Institution**: Polytechnic University of the Philippines (PUP), College of Computer and Information Sciences
+- **Program**: BS Information Technology
+- **Project Type**: Capstone Project
+- **Project Title**: MANUSIGHT — Centralized Manuscript Management System with Reviewer Recommendation and Random Forest Regression-Based Timeline Estimation
+- **Group**: Group 5
 
-### Premium Partners
+---
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
+## ✨ Project Features
 
-## Contributing
+### 1. Centralized Manuscript Dashboard
+Covers the full manuscript lifecycle in one platform — submission, initial screening, peer review, revision, copyediting, typesetting, production, and final publication — with role-specific dashboards for each user type.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+### 2. Role-Based Access Control (RBAC)
+Built on **Spatie Laravel-Permission**, with seven distinct roles: `publication_director`, `eic` (Editor-in-Chief), `author`, `reviewer`, `editor`, `twg_coordinator`, and `twg_member`. Each role has its own route group, dashboard, and permitted actions.
 
-## Code of Conduct
+### 3. Multi-Stage Editorial Workflow
+Manuscripts move through tracked stages and sub-stages — initial assessment, peer review (with multiple rounds), editorial decision, copyediting, typesetting, final proofing, and production — each with its own substage tracking fields.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+### 4. Reviewer Recommendation *(in progress)*
+Matches manuscripts to reviewers using subject area/keyword overlap (`ReviewerExpertise`), current workload, and availability (`ReviewerProfile`). Scoring logic and the recommendation UI are still being built.
 
-## Security Vulnerabilities
+### 5. Random Forest Regression Timeline Estimation *(in progress)*
+Planned to forecast expected duration per editorial stage using manuscript metadata (subject area, keywords, type, page count), reviewer factors (workload, average review duration), and workflow factors (historical stage durations, revision cycles, current stage). Due to the absence of real historical publishing data at this stage, the model will be trained on a simulated dataset, as documented in the paper's limitations.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+### 6. Notifications & Deadline Reminders
+Automated in-app notifications (`ManuscriptNotification`, `JournalStaffNotification`) keep authors, reviewers, and editors updated on status changes, assignments, and pending actions.
 
-## License
+### 7. Manuscript Annotation & Revision Tracking
+Reviewers and editors can annotate manuscripts directly, with annotations tied to specific manuscript files and linked into the revision history.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+### 8. Publication Issue Management
+TWG and Publication Director roles can assemble publication issues, attach/detach manuscripts, send issues to layout, and publish finalized issues — including DOI and page metadata handling.
+
+---
+
+## ⚡ Quick Start
+
+### I. System Requirements
+- **PHP:** 8.2 or higher
+- **Composer:** Latest version
+- **Node.js & NPM:** for frontend asset compilation
+- **Local Server:** Laragon (recommended) or XAMPP
+- **Database:** MySQL / MariaDB (SQLite also supported for local dev)
+
+### II. Installation Steps
+
+**1. Obtain the source code**
+```bash
+git clone <this-repository-url>
+cd manusight2
+```
+
+**2. Install dependencies**
+```bash
+# PHP dependencies
+composer install
+
+# Frontend dependencies
+npm install
+npm run build
+```
+
+**3. Configure environment variables**
+```bash
+cp .env.example .env
+php artisan key:generate
+```
+
+**4. Database setup**
+
+Using Laragon/XAMPP, create a database (e.g. `manusight_db`), then update `.env`:
+```
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=manusight_db
+DB_USERNAME=root
+DB_PASSWORD=
+```
+
+**5. Run migrations and seeders**
+```bash
+php artisan migrate --seed
+```
+This creates roles/permissions, subject areas, demo journals, an admin account, and demo users/workflow data.
+
+**6. Serve the application**
+```bash
+php artisan serve
+```
+
+---
+
+## 🔐 Roles & Demo Accounts
+
+MANUSIGHT uses **Spatie Laravel-Permission** for RBAC, seeded via `RoleSeeder`. Available roles:
+
+| Role | Responsibilities |
+|---|---|
+| `publication_director` | Manages journals, staff invitations, subject areas, and publication issues |
+| `eic` | Editor-in-Chief — initial manuscript assessment, editor assignment, final decisions, journal staff |
+| `author` | Submits manuscripts, tracks status, uploads revisions, responds to editorial actions |
+| `reviewer` | Reviews assigned manuscripts, submits recommendations, uploads review attachments |
+| `editor` | Assigns reviewers, sets deadlines, records recommendations, manages review rounds |
+| `twg_coordinator` / `twg_member` | Manages copyediting/typesetting/production workflow and publication issue layout |
+
+Demo accounts are created by `AdminUserSeeder` and `DemoUsersSeeder` — check those seeder files for current credentials after running `migrate --seed`.
+
+---
+
+## 📂 Database Architecture
+
+### 👤 Identity & Security
+- **`users`** — core account data
+- **`roles` / `permissions` / `model_has_roles`** — Spatie RBAC tables
+- **`author_profiles`**, **`reviewer_profiles`**, **`reviewer_expertises`** — role-specific profile data
+
+### 📦 Editorial Workflow
+- **`journals`** — journal definitions, staffed by EIC/TWG coordinators
+- **`manuscripts`** — master record: stage, production/copyediting/typesetting/final-proof substages, assigned editor/copyeditor/typesetter, current review round
+- **`manuscript_reviewer`** — pivot tracking reviewer status, review type, invitation/response/due dates per round
+- **`reviews`** / **`review_attachments`** — reviewer submissions and supporting files
+- **`manuscript_files`** — versioned manuscript file uploads, including PDF preview paths
+- **`manuscript_annotations`** — in-document comments tied to specific files and regions
+- **`editorial_feedbacks`** — stage-specific editorial feedback, with optional annotation/PDF preview support
+- **`subject_areas`** / **`journal_subject_area`** / **`reviewer_subject_area`** — subject-area taxonomy linking journals, manuscripts, and reviewer expertise
+- **`publication_issues`** / **`manuscript_issues`** — publication issue assembly and manuscript-to-issue linkage
+- **`journal_staff`** — journal-level staff assignments
+
+---
+
+## 🛣️ Route & Access Structure
+
+Routes are grouped by role under `auth`/`verified` middleware, each with a `role:<name>` guard and named prefix:
+
+| Prefix | Role Guard | Key Actions |
+|---|---|---|
+| `/author` | `author` | View journals, manuscript workflow, submit agreements/reviews, upload revisions |
+| `/publication-director` | `publication_director` | Manage journals, staff, subject areas, publication issues |
+| `/eic` | `eic` | Dashboard, journal/staff management, manuscript assessment, editor assignment, final decisions |
+| `/reviewer` | `reviewer` | Dashboard, manuscript review, responses, review attachments |
+| `/editor` | `editor` | Assign/cancel reviewers, set deadlines, evaluations, recommendations, review rounds |
+| `/twg` | `twg_coordinator\|twg_member` | Copyediting/typesetting/production workflow, task queue, issue layout |
+
+---
+
+## 🏗️ Code Organization
+
+```
+manusight2/
+├── app/
+│   ├── Http/
+│   │   ├── Controllers/
+│   │   │   ├── Admin/                        # Journal & staff invitation management
+│   │   │   ├── Author/                       # Author workflow & manuscript submission
+│   │   │   ├── Editor/                       # Reviewer assignment, evaluation, recommendations
+│   │   │   ├── Eic/                          # Editor-in-Chief journal management
+│   │   │   ├── PublicationDirector/          # Publication issues, subject areas
+│   │   │   ├── Twg/                          # Copyediting/typesetting/production workflow
+│   │   │   ├── NotificationController.php
+│   │   │   ├── ReviewerController.php        # Reviewer dashboard, review submission
+│   │   │   └── ManuscriptAnnotationController.php
+│   │   └── Middleware/
+│   ├── Models/                               # Eloquent entities
+│   │   ├── Manuscript.php                    # Core record — stage, substages, assignments
+│   │   ├── Review.php / ReviewAttachment.php
+│   │   ├── ReviewerProfile.php / ReviewerExpertise.php
+│   │   ├── Journal.php / JournalStaff.php
+│   │   ├── SubjectArea.php
+│   │   ├── PublicationIssue.php / ManuscriptIssue.php
+│   │   ├── ManuscriptAnnotation.php / ManuscriptFile.php
+│   │   └── EditorialFeedback.php
+│   └── Notifications/
+│       ├── ManuscriptNotification.php
+│       └── JournalStaffNotification.php
+├── database/
+│   ├── migrations/                           # 60+ migrations tracking schema evolution
+│   └── seeders/
+│       ├── RoleSeeder.php                    # 7 editorial roles
+│       ├── SubjectAreaSeeder.php
+│       ├── DemoJournalSeeder.php / DemoUsersSeeder.php
+│       ├── AdminUserSeeder.php
+│       └── WorkflowDemoSeeder.php            # Sample manuscripts across workflow stages
+├── resources/
+│   ├── css/ js/                              # Tailwind + Alpine.js
+│   └── views/                                # Blade views, organized per role
+├── routes/
+│   └── web.php                               # Role-gated route groups
+├── composer.json / package.json
+└── vite.config.js
+```
+
+---
+
+## 🚧 Status & Remaining Work
+
+As of this write-up, the core editorial workflow (submission → review → revision → copyediting → typesetting → production → publication) and the notification infrastructure are implemented. Two objectives are still in progress:
+
+- **Reviewer Recommendation** — data models exist (`ReviewerProfile`, `ReviewerExpertise`); the matching/scoring logic and recommendation UI are not yet built.
+- **Random Forest Timeline Estimation** — not yet started; requires building a synthetic training dataset (per the paper's documented limitation), a training pipeline, and an inference endpoint integrated into the Laravel app.
