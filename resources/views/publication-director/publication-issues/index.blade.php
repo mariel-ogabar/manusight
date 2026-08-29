@@ -57,6 +57,29 @@
                 </div>
 
                 <div class="p-5 space-y-5">
+                    <!-- READY FOR PUBLICATION QUEUE — always visible, independent of
+                         whether any issue exists yet. Without this, a journal with zero
+                         issues has no way to show the PD who's actually waiting; the
+                         attach dropdown only renders inside a draft issue block below. -->
+                    <div class="border border-gray-200 rounded-xl overflow-hidden">
+                        <div class="px-4 py-3 bg-sky-50 border-b border-sky-100">
+                            <h3 class="font-bold text-gray-900 text-sm">Ready for Publication</h3>
+                            <p class="text-[11px] text-gray-500">Not yet attached to any issue.</p>
+                        </div>
+                        <div class="divide-y divide-gray-100">
+                            @forelse($journalUnassigned as $candidate)
+                                <div class="px-4 py-2.5 text-xs">
+                                    <span class="font-semibold text-gray-900">{{ $candidate->reference_no }}</span>
+                                    <span class="text-gray-500">— {{ $candidate->title }}</span>
+                                </div>
+                            @empty
+                                <div class="px-4 py-4 text-center text-xs text-gray-400">
+                                    Nothing waiting right now.
+                                </div>
+                            @endforelse
+                        </div>
+                    </div>
+
                     @forelse($journal->publicationIssues as $issue)
                         <div class="border border-gray-200 rounded-xl overflow-hidden">
                             <div class="px-4 py-3 bg-gray-50 flex items-center justify-between">
