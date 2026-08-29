@@ -77,14 +77,15 @@ class Journal extends Model
         )->get();
     }
 
+    /**
+     * The roster only manages editors now — reviewers are no longer
+     * scoped per journal. Any user holding the reviewer role app-wide is
+     * eligible for the Reviewer Recommendation module on every journal;
+     * see EditorController::getReviewerRecommendations().
+     */
     public function editorRoster()
     {
         return $this->rosterUsers('editor');
-    }
-
-    public function reviewerRoster()
-    {
-        return $this->rosterUsers('reviewer');
     }
 
     public function activeEditors()

@@ -259,9 +259,7 @@
                                     </div>
                                 @empty
                                     <div class="p-6 text-center text-sm text-gray-500">
-                                        No reviewers on this journal's staff roster yet.
-                                        Ask your EIC or the Publication Director to add reviewers
-                                        from the journal's Manage Staff page.
+                                        No reviewers are registered in the app yet.
                                     </div>
                                 @endforelse
                             </div>

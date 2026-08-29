@@ -10,8 +10,13 @@ class JournalStaff extends Model
     /**
      * Roster roles currently supported. Kept here (rather than a DB enum)
      * so validation and UI options share one source of truth.
+     *
+     * Reviewer was removed from the roster: reviewers are no longer
+     * scoped per journal, so new journal_staff rows can only be 'editor'.
+     * Existing role='reviewer' rows may still exist in the DB from before
+     * this change; they're simply never queried anymore.
      */
-    public const ROLES = ['editor', 'reviewer'];
+    public const ROLES = ['editor'];
 
     protected $fillable = [
         'journal_id',

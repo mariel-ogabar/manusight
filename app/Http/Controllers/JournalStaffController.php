@@ -10,8 +10,11 @@ use App\Notifications\JournalStaffNotification;
 use App\Services\StaffInvitationService;
 
 /**
- * Manages the journal_staff roster (editors + reviewers eligible for
- * assignment on a journal's manuscripts).
+ * Manages the journal_staff roster (editors eligible for assignment on a
+ * journal's manuscripts). Reviewers are not roster-scoped — any user with
+ * the reviewer role is eligible for the Reviewer Recommendation module on
+ * every journal; see Journal::editorRoster() and
+ * EditorController::getReviewerRecommendations().
  *
  * Mounted under both the `eic` and `publication-director` route groups
  * (see routes/web.php) — the EIC can only manage their own journal's
@@ -40,28 +43,29 @@ class JournalStaffController extends Controller
         $rolePrefix = str($currentRouteName)->before('.journals')->toString();
         $routePrefix = str($currentRouteName)->beforeLast('.manage')->toString();
 
-        // Query JournalStaff entries directly (not
-        // Journal::editorRoster()/reviewerRoster(), which return plain
-        // User models with no journal_staff.id) — the view needs each
-        // entry's own id to build the "Remove" delete route.
-        $roster = $journal->staff()->with('user')->get()->groupBy('role');
+        // Query JournalStaff entries directly (not Journal::editorRoster(),
+        // which returns plain User models with no journal_staff.id) — the
+        // view needs each entry's own id to build the "Remove" delete
+        // route. The roster only manages editors now — reviewers are no
+        // longer scoped per journal (see Journal::editorRoster() and
+        // EditorController::getReviewerRecommendations()) — so there's
+        // nothing to group by role anymore.
+        $editorEntries = $journal->staff()->where('role', 'editor')->with('user')->get();
 
         // Candidates for the "existing user" picker: anyone already
-        // holding the editor or reviewer role globally. Selectable by
-        // name/email, not by raw ID.
-        $eligibleUsers = User::role(['editor', 'reviewer'])
+        // holding the editor role globally. Selectable by name/email, not
+        // by raw ID.
+        $eligibleUsers = User::role('editor')
             ->get(['id', 'first_name', 'last_name', 'email'])
             ->map(fn (User $user) => [
                 'id' => $user->id,
                 'name' => trim("{$user->first_name} {$user->last_name}"),
                 'email' => $user->email,
-                'roles' => $user->getRoleNames()->intersect(['editor', 'reviewer'])->values(),
             ]);
 
         return view('journals.staff-manage', [
             'journal' => $journal,
-            'editorEntries' => $roster->get('editor', collect()),
-            'reviewerEntries' => $roster->get('reviewer', collect()),
+            'editorEntries' => $editorEntries,
             'eligibleUsers' => $eligibleUsers,
             'routePrefix' => $routePrefix,
             'backRoute' => $rolePrefix.'.journals.show',

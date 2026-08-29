@@ -144,12 +144,11 @@ class EditorController extends Controller
     {
         $manuscriptKeywords = $manuscript->keywords->pluck('keyword')->toArray();
 
-        // Scoped to this journal's roster (journal_staff, role = reviewer)
-        // instead of every reviewer in the system. reviewerRoster() already
-        // returns an executed Collection, so eager-load onto it with
-        // ->load() rather than chaining ->with() (which needs a builder).
-        $reviewers = $manuscript->journal->reviewerRoster();
-        $reviewers->load('reviewerExpertises');
+        // Pool is every reviewer in the app, not just this journal's
+        // roster — the roster feature no longer manages reviewers, so any
+        // reviewer is eligible for invitation on any journal, filtered by
+        // keyword/expertise match below.
+        $reviewers = User::role('reviewer')->with('reviewerExpertises')->get();
 
         return $reviewers
         ->map(function($reviewer) use ($manuscriptKeywords) {
@@ -180,22 +179,24 @@ class EditorController extends Controller
     
     public function assignReviewers(Request $request, Manuscript $manuscript)
     {
-        // Reject any reviewer_id not on this journal's roster — closes the
-        // hole where a tampered request could still assign someone outside
-        // the roster even though the UI only offers roster members.
-        $rosterIds = $manuscript->journal->reviewerRoster()->pluck('id')->toArray();
+        // Reject any reviewer_id that doesn't actually hold the reviewer
+        // role app-wide — closes the hole where a tampered request could
+        // assign a non-reviewer even though the UI only offers reviewers.
+        // No longer scoped to this journal's roster: any reviewer in the
+        // app is eligible for invitation on any journal.
+        $reviewerIds = User::role('reviewer')->pluck('id')->toArray();
 
         $request->validate([
             // 'reviewers_limit' => 'required|integer|min:1',
             'reviewer_ids' => ['required', 'array', 'min:1'], /*'max:' . $request->reviewers_limit],*/
-            'reviewer_ids.*' => 'exists:users,id',
+            'reviewer_ids.*' => ['exists:users,id', Rule::in($reviewerIds)],
             'review_type' => 'required|string|in:Single Blind Review,Double Blind Review,Open',
             'response_due_date' => 'required|date',
             'review_due_date' => 'required|date|after_or_equal:response_due_date',
             'message' => 'required|string',
         ], [
             'reviewer_ids.max' => 'The number of selected reviewers cannot exceed the reviewers limit (:max).',
-            'reviewer_ids.*.in' => 'One or more selected reviewers are not on this journal\'s staff roster.',
+            'reviewer_ids.*.in' => 'One or more selected users are not reviewers.',
         ]);
 
         $targetRound = $request->input('round', $manuscript->current_round ?? 1); 
