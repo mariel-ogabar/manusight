@@ -18,11 +18,18 @@ class AuthorWorkflowController extends Controller
         }
 
         // The tracker's "Production" step links to stage=production;
-        // internally we route that straight to the Copyediting Review
-        // view (the only production sub-stage the Author interacts with
-        // for now).
+        // internally we route that to whichever production sub-stage the
+        // manuscript is actually at (same effective-stage mapping as
+        // production-tabs.blade.php and the sub-stage weight gate below) —
+        // NOT always Copyediting Review, which used to strand the Author
+        // back at Copyediting even after moving on to Typesetting, Final
+        // Proof, or Ready for Publication.
+        $effectiveProductionStage = $manuscript->production_stage === 'ready_for_publication'
+            ? 'final_proof_generation'
+            : ($manuscript->production_stage ?? 'copyediting_review');
+
         if ($stage === 'production') {
-            $stage = 'copyediting_review';
+            $stage = $effectiveProductionStage;
         }
 
         $latestEicFeedback = $manuscript->feedbacks->where('role_type', 'eic')->sortByDesc('created_at')->first();
@@ -36,10 +43,11 @@ class AuthorWorkflowController extends Controller
                 $defaultStage = 'peer_review';
             }
 
-            // Kung production ang nasa database, copyediting_review muna
-            // ang i-load (production sub-stage view para sa Author).
+            // Kung production ang nasa database, i-load ang aktwal na
+            // production sub-stage kung nasaan na ang manuscript (hindi na
+            // laging copyediting_review — tingnan ang comment sa itaas).
             if ($defaultStage === 'production') {
-                $defaultStage = 'copyediting_review';
+                $defaultStage = $effectiveProductionStage;
             }
 
             return redirect()->route('author.manuscripts.stage', ['manuscript' => $manuscript->id, 'stage' => $defaultStage]);
