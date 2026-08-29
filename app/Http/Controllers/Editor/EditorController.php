@@ -227,29 +227,27 @@ class EditorController extends Controller
                 ->where('round', $targetRound)
                 ->first();
 
+            $payload = [
+                'status'            => 'invited',
+                'review_type'       => $request->review_type,
+                'date_invited'      => now(),
+                'response_due_date' => $request->response_due_date,
+                'review_due_date'   => $request->review_due_date,
+                'message'           => $request->message,
+            ];
+
             if (!$existing) {
-                DB::table('manuscript_reviewer')->insert([
-                    'manuscript_id'     => $manuscript->id,
-                    'reviewer_id'       => $reviewerId,
-                    'round'             => $targetRound,
-                    'status'            => 'invited',
-                    'review_type'       => $request->review_type,
-                    'date_invited'      => now(),
-                    'response_due_date' => $request->response_due_date,
-                    'review_due_date'   => $request->review_due_date,
-                ]);
+                DB::table('manuscript_reviewer')->insert(array_merge([
+                    'manuscript_id' => $manuscript->id,
+                    'reviewer_id'   => $reviewerId,
+                    'round'         => $targetRound,
+                ], $payload));
             } else {
                 DB::table('manuscript_reviewer')
                     ->where('manuscript_id', $manuscript->id)
                     ->where('reviewer_id', $reviewerId)
                     ->where('round', $targetRound)
-                    ->update([
-                        'status'            => 'invited',
-                        'review_type'       => $request->review_type,
-                        'date_invited'      => now(),
-                        'response_due_date' => $request->response_due_date,
-                        'review_due_date'   => $request->review_due_date,
-                    ]);
+                    ->update($payload);
             }
 
             // Magpadala ng notification sa reviewer
