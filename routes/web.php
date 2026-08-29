@@ -15,6 +15,7 @@ use App\Http\Controllers\PublicationDirector\PublicationIssueController;
 use App\Http\Controllers\Admin\StaffInvitationController;
 use App\Http\Controllers\Admin\EicDashboardController;
 use App\Http\Controllers\Eic\JournalController as EicJournalController;
+use App\Http\Controllers\Author\JournalController as AuthorJournalController;
 use App\Http\Controllers\JournalStaffController;
 use App\Http\Controllers\Twg\TwgController;
 use App\Http\Controllers\Twg\IssueController; 
@@ -73,14 +74,31 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
 
     Route::post('/manuscripts', [ManuscriptController::class, 'store'])->name('manuscripts.store');
 
-   // Multi-stage workflow tracking and dynamic stage routing for author
     Route::middleware(['role:author'])->prefix('author')->name('author.')->group(function () {
-        Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [AuthorWorkflowController::class, 'show'])->name('manuscripts.stage');
-        Route::get('/manuscripts/{manuscript}/workflow/{stage?}/{round?}', [AuthorWorkflowController::class, 'show'])->name('manuscripts.stage');
-        Route::post('/manuscripts/{manuscript}/agreement', [AuthorWorkflowController::class, 'storeAgreement'])->name('manuscripts.agreement.store');
-        Route::post('/manuscripts/{manuscript}/copyediting-review', [AuthorWorkflowController::class, 'submitCopyeditingReview'])->name('manuscripts.copyediting-review.store');
-        Route::post('/manuscripts/{manuscript}/final-proof-review', [AuthorWorkflowController::class, 'submitFinalProofReview'])->name('manuscripts.final-proof-review.store');
-        Route::post('/manuscripts/{manuscript}/upload-revision', [ManuscriptController::class, 'storeRevision'])->name('manuscripts.upload-revision');
+
+        Route::get('/journals', [AuthorJournalController::class, 'index'])
+            ->name('journals.index');
+
+        Route::get('/journals/{journal}', [AuthorJournalController::class, 'show'])
+            ->name('journals.show');
+
+        Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [AuthorWorkflowController::class, 'show'])
+            ->name('manuscripts.stage');
+
+        Route::get('/manuscripts/{manuscript}/workflow/{stage?}/{round?}', [AuthorWorkflowController::class, 'show'])
+            ->name('manuscripts.stage');
+
+        Route::post('/manuscripts/{manuscript}/agreement', [AuthorWorkflowController::class, 'storeAgreement'])
+            ->name('manuscripts.agreement.store');
+
+        Route::post('/manuscripts/{manuscript}/copyediting-review', [AuthorWorkflowController::class, 'submitCopyeditingReview'])
+            ->name('manuscripts.copyediting-review.store');
+
+        Route::post('/manuscripts/{manuscript}/final-proof-review', [AuthorWorkflowController::class, 'submitFinalProofReview'])
+            ->name('manuscripts.final-proof-review.store');
+
+        Route::post('/manuscripts/{manuscript}/upload-revision', [ManuscriptController::class, 'storeRevision'])
+            ->name('manuscripts.upload-revision');
     });
 
     // PUBLICATION DIRECTOR ROUTES

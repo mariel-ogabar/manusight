@@ -14,6 +14,22 @@
         <!-- Scripts -->
         @vite(['resources/css/app.css', 'resources/js/app.js'])
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/Trumbowyg/2.27.3/ui/trumbowyg.min.css">
+        
+        <style>
+            .trumbowyg-editor ul {
+                list-style-type: disc;
+                padding-left: 2rem;
+            }
+
+            .trumbowyg-editor ol {
+                list-style-type: decimal;
+                padding-left: 2rem;
+            }
+
+            .trumbowyg-editor li {
+                display: list-item;
+            }
+        </style>
     </head>
     <body class="font-sans antialiased bg-[#F8FAFC]">
         
