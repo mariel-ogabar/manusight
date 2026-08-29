@@ -66,7 +66,7 @@ class PublicationIssueController extends Controller
     public function attachManuscript(Request $request, PublicationIssue $issue)
     {
         if (!$issue->isDraft()) {
-            return back()->with('error', 'This issue has already been published and can no longer be modified.');
+            return back()->with('error', 'This issue has already been sent to layout or published and can no longer be modified.');
         }
 
         $validated = $request->validate([
@@ -105,7 +105,7 @@ class PublicationIssueController extends Controller
     public function detachManuscript(PublicationIssue $issue, Manuscript $manuscript)
     {
         if (!$issue->isDraft()) {
-            return back()->with('error', 'This issue has already been published and can no longer be modified.');
+            return back()->with('error', 'This issue has already been sent to layout or published and can no longer be modified.');
         }
 
         if ($manuscript->publication_issue_id !== $issue->id) {
@@ -123,14 +123,49 @@ class PublicationIssueController extends Controller
     }
 
     /**
-     * Publish a draft issue: assign every attached manuscript a sequential
+     * Hand a fully-assembled draft issue off to the TWG Coordinator to
+     * produce the combined issue file (cover, TOC, merged pagination).
+     * PD can no longer attach/detach/reorder manuscripts once this runs —
+     * see attachManuscript()/detachManuscript()'s isDraft() guards, which
+     * now correctly block on layout_in_progress too since they only
+     * proceed when isDraft() is true.
+     */
+    public function sendToLayout(PublicationIssue $issue)
+    {
+        if (!$issue->isDraft()) {
+            return back()->with('error', 'Only a draft issue can be sent to layout.');
+        }
+
+        if ($issue->manuscripts()->count() === 0) {
+            return back()->with('error', 'Attach at least one manuscript before sending this issue to layout.');
+        }
+
+        $issue->update(['status' => 'layout_in_progress']);
+
+        if ($coordinator = $issue->journal?->twgCoordinator) {
+            $coordinator->notify(new ManuscriptNotification(
+                "{$issue->label()} has been assembled and is ready for layout.",
+                route('twg.publication-issues.index')
+            ));
+        }
+
+        return back()->with('success', "{$issue->label()} sent to TWG for layout.");
+    }
+
+    /**
+     * Publish an issue whose combined layout file has been approved by
+     * the TWG Coordinator: assign every attached manuscript a sequential
      * starting_page and a unique DOI, set published_at and stage, lock the
      * issue, and notify each manuscript's EIC, TWG coordinator, and author.
      */
     public function publish(Request $request, PublicationIssue $issue)
     {
-        if (!$issue->isDraft()) {
+        if ($issue->isPublished()) {
             return back()->with('error', 'This issue has already been published.');
+        }
+
+        if (!$issue->isReadyToPublish()) {
+            return back()->with('error', 'This issue can\'t be published until its combined layout file has been approved by the TWG Coordinator.');
         }
 
         $manuscripts = $issue->manuscripts()->get();
