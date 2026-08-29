@@ -34,6 +34,11 @@ class Journal extends Model
     {
         return $this->hasMany(\App\Models\Manuscript::class);
     }
+
+    public function publicationIssues()
+    {
+        return $this->hasMany(\App\Models\PublicationIssue::class);
+    }
     
     public function subjectAreas()
     {
