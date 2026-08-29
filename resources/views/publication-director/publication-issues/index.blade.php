@@ -87,17 +87,34 @@
                                     <span class="font-bold text-gray-900 text-sm">{{ $issue->label() }}</span>
                                     @if($issue->isDraft())
                                         <span class="px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-700 rounded-full uppercase">Draft</span>
+                                    @elseif($issue->isLayoutInProgress())
+                                        <span class="px-2 py-0.5 text-[10px] font-bold bg-sky-100 text-sky-700 rounded-full uppercase">Awaiting Layout</span>
+                                    @elseif($issue->isReadyToPublish())
+                                        <span class="px-2 py-0.5 text-[10px] font-bold bg-violet-100 text-violet-700 rounded-full uppercase">Ready to Publish</span>
                                     @else
                                         <span class="px-2 py-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-700 rounded-full uppercase">Published</span>
                                     @endif
                                 </div>
                                 @if($issue->isDraft())
+                                    <form action="{{ route('publication-director.publication-issues.send-to-layout', $issue) }}" method="POST"
+                                        onsubmit="return confirm('Send {{ $issue->label() }} to TWG for layout? You won\'t be able to attach or remove manuscripts once it\'s in layout.');">
+                                        @csrf
+                                        <button type="submit"
+                                            class="px-3 py-1.5 text-xs font-semibold text-white bg-[#11244E] rounded-lg hover:bg-opacity-90 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                            @if($issue->manuscripts->isEmpty()) disabled title="Attach at least one manuscript first" @endif>
+                                            Send to Layout
+                                        </button>
+                                    </form>
+                                @elseif($issue->isLayoutInProgress())
+                                    <span class="text-[11px] text-gray-500 italic">
+                                        Waiting on TWG Coordinator to approve the combined issue file.
+                                    </span>
+                                @elseif($issue->isReadyToPublish())
                                     <form action="{{ route('publication-director.publication-issues.publish', $issue) }}" method="POST"
                                         onsubmit="return confirm('Publish {{ $issue->label() }} with {{ $issue->manuscripts->count() }} manuscript(s)? DOIs and page numbers will be assigned and this cannot be undone.');">
                                         @csrf
                                         <button type="submit"
-                                            class="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                                            @if($issue->manuscripts->isEmpty()) disabled title="Attach at least one manuscript first" @endif>
+                                            class="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 transition-colors cursor-pointer">
                                             Publish Issue
                                         </button>
                                     </form>

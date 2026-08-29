@@ -1,0 +1,155 @@
+<x-app-layout>
+    <div class="py-6 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full">
+
+        @if(session('success'))
+            <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded-xl relative shadow-sm mb-6">
+                {{ session('success') }}
+            </div>
+        @endif
+
+        @if(session('error'))
+            <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-xl relative shadow-sm mb-6">
+                {{ session('error') }}
+            </div>
+        @endif
+
+        @if($errors->any())
+            <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-xl relative shadow-sm mb-6">
+                <ul class="list-disc list-inside text-xs">
+                    @foreach($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        <div class="mb-6 text-left">
+            <a href="{{ route('twg.dashboard') }}" class="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#11244E] transition-colors mb-2">
+                ← Back to Dashboard
+            </a>
+            <h1 class="text-3xl font-bold text-[#11244E]">Publication Issue Layout</h1>
+            <p class="text-gray-500 mt-1 text-sm">
+                Build the combined issue file — cover, table of contents, and merged pagination —
+                for issues the Publication Director has assembled and sent to layout.
+            </p>
+        </div>
+
+        @php
+            $isCoordinator = auth()->user()->hasRole('twg_coordinator');
+        @endphp
+
+        @forelse($issues as $issue)
+            @php
+                $combinedFile = $issue->combinedFile();
+                $isAssignedTypesetter = auth()->id() === $issue->assigned_issue_typesetter_id;
+            @endphp
+
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-6 overflow-hidden">
+                <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-lg font-bold text-gray-900">{{ $issue->journal?->title }} — {{ $issue->label() }}</h2>
+                            @if($issue->isReadyToPublish())
+                                <span class="px-2 py-0.5 text-[10px] font-bold bg-violet-100 text-violet-700 rounded-full uppercase">Ready to Publish</span>
+                            @else
+                                <span class="px-2 py-0.5 text-[10px] font-bold bg-sky-100 text-sky-700 rounded-full uppercase">Awaiting Layout</span>
+                            @endif
+                        </div>
+                        <p class="text-xs text-gray-500 mt-0.5">
+                            {{ $issue->manuscripts->count() }} manuscript(s) in this issue
+                        </p>
+                    </div>
+                </div>
+
+                <div class="p-5 space-y-5">
+                    <!-- Manuscripts in this issue, in PD-assigned order -->
+                    <div class="border border-gray-200 rounded-xl overflow-hidden">
+                        <div class="divide-y divide-gray-100">
+                            @foreach($issue->manuscripts as $manuscript)
+                                <div class="px-4 py-2.5 text-xs">
+                                    <span class="font-semibold text-gray-900">{{ $manuscript->reference_no }}</span>
+                                    <span class="text-gray-500">— {{ $manuscript->title }}</span>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <!-- Typesetter assignment — Coordinator only -->
+                    <div class="border border-gray-200 rounded-xl p-4">
+                        <h3 class="font-bold text-gray-900 text-sm mb-2">Typesetter</h3>
+
+                        @if($issue->issueTypesetter)
+                            <p class="text-xs text-gray-600">
+                                Assigned to <span class="font-semibold text-gray-900">{{ $issue->issueTypesetter->first_name }} {{ $issue->issueTypesetter->last_name }}</span>
+                            </p>
+                        @elseif($isCoordinator && $issue->isLayoutInProgress())
+                            <form action="{{ route('twg.publication-issues.assign-typesetter', $issue) }}" method="POST" class="flex items-center gap-2">
+                                @csrf
+                                <select name="assigned_issue_typesetter_id" required class="flex-1 text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#11244E]">
+                                    <option value="">Select a Typesetter…</option>
+                                    @foreach($twgMembers as $member)
+                                        <option value="{{ $member->id }}">{{ $member->first_name }} {{ $member->last_name }}</option>
+                                    @endforeach
+                                </select>
+                                <button type="submit" class="px-3 py-1.5 text-xs font-semibold text-white bg-[#11244E] rounded-lg hover:bg-opacity-90 cursor-pointer">
+                                    Assign
+                                </button>
+                            </form>
+                        @else
+                            <p class="text-xs text-gray-400 italic">Not yet assigned.</p>
+                        @endif
+                    </div>
+
+                    <!-- Combined issue file -->
+                    <div class="border border-gray-200 rounded-xl p-4">
+                        <h3 class="font-bold text-gray-900 text-sm mb-2">Combined Issue File</h3>
+
+                        @if($combinedFile)
+                            <p class="text-xs text-gray-600 mb-3">
+                                <span class="font-semibold text-gray-900">{{ $combinedFile->original_name }}</span>
+                                <span class="text-gray-400">(v{{ $combinedFile->version }})</span>
+                            </p>
+                        @else
+                            <p class="text-xs text-gray-400 italic mb-3">No file uploaded yet.</p>
+                        @endif
+
+                        @if($isAssignedTypesetter && $issue->isLayoutInProgress())
+                            <form action="{{ route('twg.publication-issues.upload-layout', $issue) }}" method="POST" enctype="multipart/form-data" class="flex items-center gap-2">
+                                @csrf
+                                <input type="file" name="combined_file" accept="application/pdf" required
+                                    class="flex-1 text-xs border border-gray-200 rounded-lg px-2 py-1.5 file:mr-3 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-gray-100 file:text-gray-700">
+                                <button type="submit" class="px-3 py-1.5 text-xs font-semibold text-white bg-[#11244E] rounded-lg hover:bg-opacity-90 cursor-pointer">
+                                    Upload
+                                </button>
+                            </form>
+                        @endif
+
+                        @if($isCoordinator && $issue->isLayoutInProgress())
+                            <form action="{{ route('twg.publication-issues.approve-layout', $issue) }}" method="POST"
+                                class="mt-3"
+                                onsubmit="return confirm('Approve this layout? The Publication Director will be able to publish {{ $issue->label() }} once approved.');">
+                                @csrf
+                                <button type="submit"
+                                    class="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                    @if(!$combinedFile) disabled title="Upload the combined issue file first" @endif>
+                                    Approve Layout
+                                </button>
+                            </form>
+                        @endif
+
+                        @if($issue->isReadyToPublish())
+                            <p class="text-xs text-emerald-700 mt-2">
+                                Approved {{ $issue->layout_approved_at?->format('M d, Y') }}
+                                by {{ $issue->layoutApprovedBy?->first_name }} {{ $issue->layoutApprovedBy?->last_name }}.
+                                Waiting on the Publication Director to publish.
+                            </p>
+                        @endif
+                    </div>
+                </div>
+            </div>
+        @empty
+            <p class="text-sm text-gray-400 italic text-center py-8">No issues currently awaiting layout.</p>
+        @endforelse
+
+    </div>
+</x-app-layout>

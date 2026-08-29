@@ -69,7 +69,15 @@ class PublicationIssueLayoutController extends Controller
 
         $issues = $query->latest('updated_at')->get();
 
-        return view('twg.publication-issues.index', compact('issues'));
+        // Same query TwgController::show() already uses to populate its
+        // assign-roles dropdown — not scoped to a single journal in that
+        // controller either, so kept consistent here rather than
+        // introducing a new, narrower scoping rule.
+        $twgMembers = User::whereHas('roles', function ($q) {
+            $q->whereIn('name', ['twg_coordinator', 'twg_member']);
+        })->get();
+
+        return view('twg.publication-issues.index', compact('issues', 'twgMembers'));
     }
 
     /**
