@@ -33,20 +33,22 @@ class EicDashboardController extends Controller
         if (!$stage) {
             if ($dbStage === 'initial_assessment') {
                 $targetStage = $isApproved ? 'agreement_confirmation' : 'initial_assessment';
-            } 
+            }
+            elseif (in_array($dbStage, ['twg_endorsement', 'production', 'publication'], true)) {
+                // Checked BEFORE the assigned_editor_id branch below on purpose:
+                // assigned_editor_id is set once during Editor Assignment and never
+                // cleared afterward, so if this check came after that one (as it used
+                // to), every manuscript that ever had an editor — i.e. virtually all
+                // of them by the time they reach these stages — would always match
+                // that branch first and get forced back to final_editorial_decision,
+                // even from TWG Endorsement, Production, or Publication.
+                $targetStage = $dbStage;
+            }
             elseif ($manuscript->assigned_editor_id) {
-                $targetStage = ($dbStage === 'revision') ? 'final_editorial_decision' : 'final_editorial_decision';
+                $targetStage = 'final_editorial_decision';
             }
             elseif ($dbStage === 'peer_review') {
                 $targetStage = 'editor_assignment';
-            } 
-            elseif ($dbStage === 'production' || $dbStage === 'twg_endorsement') {
-                // Trust the stage column directly now that submitFinalDecision() and
-                // submitEndorsement() keep it accurate. The previous $hasTwgFeedback
-                // check looked at ALL historical TWG feedback rather than the current
-                // state, so a manuscript sent back after a prior TWG decision would
-                // incorrectly route straight to 'production' again.
-                $targetStage = $dbStage;
             } else {
                 $targetStage = $dbStage;
             }
