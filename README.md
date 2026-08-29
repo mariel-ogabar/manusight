@@ -37,6 +37,17 @@ Real-time notifications and deadline reminders keep authors, reviewers, and edit
 - **Project Title**: MANUSIGHT — Centralized Manuscript Management System with Reviewer Recommendation and Random Forest Regression-Based Timeline Estimation
 - **Group**: Group 5
 
+### Team
+
+| Name | Role |
+|---|---|
+| Mariel L. Ogabar | Project Manager / ML Lead |
+| Princess Hanna C. Jurada | Backend Lead |
+| Marylyn T. Japitan | Documentation Lead |
+| Mikylla P. Remigio | Frontend Lead |
+
+*Roles reflect primary ownership — all members collaborate across areas as needed.*
+
 ---
 
 ## ✨ Project Features
