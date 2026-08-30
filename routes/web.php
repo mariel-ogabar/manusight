@@ -76,6 +76,9 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
 
     Route::middleware(['role:author'])->prefix('author')->name('author.')->group(function () {
 
+        Route::get('/home', [AuthorJournalController::class, 'index'])
+            ->name('home');
+
         Route::get('/journals', [AuthorJournalController::class, 'index'])
             ->name('journals.index');
 
