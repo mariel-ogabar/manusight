@@ -237,7 +237,8 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
         Route::get('/journals/{journal}/manuscripts', [TwgController::class, 'journalManuscripts'])->name('journals.manuscripts');
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [TwgController::class, 'show'])
             ->name('manuscripts.stage');
-        Route::get('/taskqueue', [TwgController::class, 'taskQueue'])->name('taskqueue');    
+        Route::get('/taskqueue', [TwgController::class, 'taskQueue'])->name('taskqueue');
+        Route::get('/taskqueue/journals/{journal}', [TwgController::class, 'taskQueueJournal'])->name('taskqueue.journal');
     
         Route::post('/manuscripts/{manuscript}/assign-roles', [TwgController::class, 'assignRoles'])
             ->name('manuscripts.assign-roles');
