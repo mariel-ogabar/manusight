@@ -77,7 +77,24 @@ class JournalController extends Controller
 
         $manuscripts = $query->get();
 
-        return view('eic.journals.manuscripts', compact('journal', 'manuscripts'));
+        // Stage counters for this journal, unaffected by the search/stage
+        // filters above so the cards always reflect the journal's full
+        // totals (mirrors eic/dashboard.blade.php's bucketing).
+        $baseCounts = Manuscript::where('journal_id', $journal->id);
+
+        $totalCount = (clone $baseCounts)->count();
+        $awaitingAssessmentCount = (clone $baseCounts)->where('stage', 'initial_assessment')->count();
+        $productionCount = (clone $baseCounts)->whereIn('stage', ['production', 'twg_endorsement'])->count();
+        $publishedCount = (clone $baseCounts)->where('stage', 'publication')->count();
+
+        return view('eic.journals.manuscripts', compact(
+            'journal',
+            'manuscripts',
+            'totalCount',
+            'awaitingAssessmentCount',
+            'productionCount',
+            'publishedCount'
+        ));
     }
 
     /**
