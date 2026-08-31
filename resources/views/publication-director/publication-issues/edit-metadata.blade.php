@@ -93,10 +93,15 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-4">
+            <div class="grid grid-cols-3 gap-4">
                 <div>
                     <label class="block text-xs font-semibold text-gray-700 mb-1">Starting Page</label>
                     <input type="number" min="1" name="starting_page" value="{{ old('starting_page', $manuscript->starting_page) }}"
+                        class="w-full text-sm rounded-lg border-gray-300 focus:border-[#11244E] focus:ring-[#11244E]">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Ending Page</label>
+                    <input type="number" min="1" name="ending_page" value="{{ old('ending_page', $manuscript->ending_page) }}"
                         class="w-full text-sm rounded-lg border-gray-300 focus:border-[#11244E] focus:ring-[#11244E]">
                 </div>
                 <div>
@@ -105,6 +110,9 @@
                         class="w-full text-sm rounded-lg border-gray-300 focus:border-[#11244E] focus:ring-[#11244E]">
                 </div>
             </div>
+            @error('ending_page')
+                <p class="text-xs text-red-500 mt-1">{{ $message }}</p>
+            @enderror
 
             @if($isPublished)
                 <div>

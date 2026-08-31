@@ -71,7 +71,13 @@
                             </td>
                             <td class="px-5 py-3 text-gray-600">{{ $manuscript->doi ?? '—' }}</td>
                             <td class="px-5 py-3 text-gray-600">{{ $manuscript->license ?? '—' }}</td>
-                            <td class="px-5 py-3 text-gray-600">{{ $manuscript->starting_page ?? '—' }}</td>
+                            <td class="px-5 py-3 text-gray-600">
+                                @if($manuscript->starting_page && $manuscript->ending_page)
+                                    {{ $manuscript->starting_page }}–{{ $manuscript->ending_page }}
+                                @else
+                                    {{ $manuscript->starting_page ?? '—' }}
+                                @endif
+                            </td>
                             <td class="px-5 py-3 text-gray-600">
                                 {{ $manuscript->published_at ? \Carbon\Carbon::parse($manuscript->published_at)->format('M d, Y') : '—' }}
                             </td>

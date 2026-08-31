@@ -313,14 +313,17 @@ class PublicationIssueController extends Controller
         }
 
         $request->validate([
-            'published_at'         => 'nullable|date',
-            'manuscript_dates'     => 'nullable|array',
-            'manuscript_dates.*'   => 'nullable|date',
-            'manuscript_pages'     => 'required|array',
-            'manuscript_pages.*'   => 'required|integer|min:1',
+            'published_at'          => 'nullable|date',
+            'manuscript_dates'      => 'nullable|array',
+            'manuscript_dates.*'    => 'nullable|date',
+            'manuscript_pages'      => 'required|array',
+            'manuscript_pages.*'    => 'required|integer|min:1',
+            'manuscript_pages_end'   => 'nullable|array',
+            'manuscript_pages_end.*' => 'nullable|integer|min:1',
         ], [
             'manuscript_pages.required'   => 'A starting page is required for every manuscript before publishing.',
             'manuscript_pages.*.required' => 'A starting page is required for every manuscript before publishing.',
+            'manuscript_pages_end.*.integer' => 'The ending page must be a whole number.',
         ]);
 
         $publishedAt = $request->date('published_at') ?? now()->toDateString();
@@ -329,6 +332,10 @@ class PublicationIssueController extends Controller
         // wouldn't fall back to $publishedAt for those rows).
         $manuscriptDateOverrides = array_filter($request->input('manuscript_dates', []));
         $manuscriptPages = $request->input('manuscript_pages', []);
+        // Ending page is optional per-manuscript — a manuscript published
+        // without one simply has no recorded page range end (e.g. legacy
+        // issues published before this field existed).
+        $manuscriptPagesEnd = array_filter($request->input('manuscript_pages_end', []));
 
         // Every manuscript in the issue needs a page entry — checked here
         // (rather than relying only on the 'required' rule above, which
@@ -339,9 +346,16 @@ class PublicationIssueController extends Controller
             if (empty($manuscriptPages[$manuscript->id])) {
                 return back()->with('error', "Missing a starting page for {$manuscript->reference_no}.")->withInput();
             }
+
+            if (
+                !empty($manuscriptPagesEnd[$manuscript->id])
+                && (int) $manuscriptPagesEnd[$manuscript->id] < (int) $manuscriptPages[$manuscript->id]
+            ) {
+                return back()->with('error', "The ending page for {$manuscript->reference_no} can't be earlier than its starting page.")->withInput();
+            }
         }
 
-        DB::transaction(function () use ($manuscripts, $issue, $publishedAt, $manuscriptDateOverrides, $manuscriptPages) {
+        DB::transaction(function () use ($manuscripts, $issue, $publishedAt, $manuscriptDateOverrides, $manuscriptPages, $manuscriptPagesEnd) {
             foreach ($manuscripts as $manuscript) {
                 // Per-manuscript override, if the PD set one for this
                 // row; otherwise every manuscript defaults to the
@@ -350,6 +364,9 @@ class PublicationIssueController extends Controller
 
                 $manuscript->update([
                     'starting_page' => (int) $manuscriptPages[$manuscript->id],
+                    'ending_page'   => isset($manuscriptPagesEnd[$manuscript->id])
+                        ? (int) $manuscriptPagesEnd[$manuscript->id]
+                        : null,
                     'published_at'  => $manuscriptPublishedAt,
                     'stage'         => 'publication',
                 ]);
@@ -418,6 +435,7 @@ class PublicationIssueController extends Controller
             'volume'         => 'nullable|string|max:50',
             'issue_number'   => 'nullable|string|max:50',
             'starting_page'  => 'nullable|integer|min:1',
+            'ending_page'    => 'nullable|integer|min:1|gte:starting_page',
             'published_at'   => 'nullable|date',
         ];
 
@@ -436,6 +454,7 @@ class PublicationIssueController extends Controller
             'volume'        => $validated['volume'] ?? null,
             'issue_number'  => $validated['issue_number'] ?? null,
             'starting_page' => $validated['starting_page'] ?? null,
+            'ending_page'   => $validated['ending_page'] ?? null,
             'published_at'  => $validated['published_at'] ?? null,
         ]);
 

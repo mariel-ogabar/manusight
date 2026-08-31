@@ -23,6 +23,7 @@ class Manuscript extends Model
         'volume',
         'issue_number',
         'starting_page',
+        'ending_page',
         'published_at',
         'stage',
         'assigned_editor_id',

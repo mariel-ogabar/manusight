@@ -360,12 +360,16 @@
                                         </div>
 
                                         <div class="space-y-2">
-                                            <label class="block text-xs font-semibold text-gray-700">Starting page <span class="text-red-500">*</span> &amp; date override (optional)</label>
+                                            <label class="block text-xs font-semibold text-gray-700">Page range <span class="text-red-500">*</span> &amp; date override (optional)</label>
                                             @foreach($issue->manuscripts as $manuscript)
                                                 <div class="flex items-center gap-2">
                                                     <span class="flex-1 text-[11px] text-gray-600 truncate">{{ $manuscript->reference_no }}</span>
                                                     <input type="number" min="1" name="manuscript_pages[{{ $manuscript->id }}]" required
-                                                        placeholder="Page" value="{{ $manuscript->starting_page }}"
+                                                        placeholder="Start" value="{{ $manuscript->starting_page }}"
+                                                        class="w-16 text-xs rounded-lg border-gray-300 focus:border-[#11244E] focus:ring-[#11244E]">
+                                                    <span class="text-[11px] text-gray-400">–</span>
+                                                    <input type="number" min="1" name="manuscript_pages_end[{{ $manuscript->id }}]"
+                                                        placeholder="End" value="{{ $manuscript->ending_page }}"
                                                         class="w-16 text-xs rounded-lg border-gray-300 focus:border-[#11244E] focus:ring-[#11244E]">
                                                     <input type="date" name="manuscript_dates[{{ $manuscript->id }}]"
                                                         class="text-xs rounded-lg border-gray-300 focus:border-[#11244E] focus:ring-[#11244E]">
