@@ -190,14 +190,48 @@
                                 Waiting on TWG Coordinator to approve the combined issue file.
                             </span>
                         @elseif($issue->isReadyToPublish())
-                            <form action="{{ route('publication-director.publication-issues.publish', $issue) }}" method="POST"
-                                onsubmit="return confirm('Publish {{ $issue->label() }} with {{ $issue->manuscripts->count() }} manuscript(s)? DOIs and page numbers will be assigned and this cannot be undone.');">
-                                @csrf
-                                <button type="submit"
-                                    class="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 transition-colors cursor-pointer">
-                                    Publish Issue
+                            <div class="flex items-center gap-2">
+                                <button type="button"
+                                    onclick="document.getElementById('reopen-modal-{{ $issue->id }}').classList.remove('hidden')"
+                                    class="px-3 py-1.5 text-xs font-semibold text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors cursor-pointer">
+                                    Reopen for Corrections
                                 </button>
-                            </form>
+                                <form action="{{ route('publication-director.publication-issues.publish', $issue) }}" method="POST"
+                                    onsubmit="return confirm('Publish {{ $issue->label() }} with {{ $issue->manuscripts->count() }} manuscript(s)? DOIs and page numbers will be assigned and this cannot be undone.');">
+                                    @csrf
+                                    <button type="submit"
+                                        class="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 transition-colors cursor-pointer">
+                                        Publish Issue
+                                    </button>
+                                </form>
+                            </div>
+
+                            <!-- Reopen for Corrections modal -->
+                            <div id="reopen-modal-{{ $issue->id }}" class="hidden fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+                                <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6 space-y-4">
+                                    <h3 class="text-sm font-bold text-gray-900">Reopen {{ $issue->label() }} for corrections?</h3>
+                                    <p class="text-xs text-gray-500">
+                                        This sends the issue back to the TWG Coordinator for a corrected combined file.
+                                        The current layout approval will be cleared and must be re-approved before you can publish again.
+                                    </p>
+                                    <form action="{{ route('publication-director.publication-issues.reopen-layout', $issue) }}" method="POST" class="space-y-3">
+                                        @csrf
+                                        <textarea name="reason" rows="3" placeholder="Optional: describe what needs fixing"
+                                            class="w-full text-xs rounded-lg border-gray-300 focus:border-[#11244E] focus:ring-[#11244E]"></textarea>
+                                        <div class="flex justify-end gap-2">
+                                            <button type="button"
+                                                onclick="document.getElementById('reopen-modal-{{ $issue->id }}').classList.add('hidden')"
+                                                class="px-3 py-1.5 text-xs font-semibold text-gray-600 hover:text-gray-800">
+                                                Cancel
+                                            </button>
+                                            <button type="submit"
+                                                class="px-3 py-1.5 text-xs font-semibold text-white bg-amber-600 rounded-lg hover:bg-amber-700 transition-colors cursor-pointer">
+                                                Reopen for Corrections
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
                         @else
                             <span class="text-[11px] text-gray-500">
                                 Published {{ \Carbon\Carbon::parse($issue->published_at)->format('M d, Y') }}

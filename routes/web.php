@@ -76,9 +76,6 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
 
     Route::middleware(['role:author'])->prefix('author')->name('author.')->group(function () {
 
-        Route::get('/home', [AuthorJournalController::class, 'index'])
-            ->name('home');
-
         Route::get('/journals', [AuthorJournalController::class, 'index'])
             ->name('journals.index');
 
@@ -142,6 +139,7 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
         Route::post('/publication-issues/{issue}/manuscripts', [PublicationIssueController::class, 'attachManuscript'])->name('publication-issues.attach');
         Route::delete('/publication-issues/{issue}/manuscripts/{manuscript}', [PublicationIssueController::class, 'detachManuscript'])->name('publication-issues.detach');
         Route::post('/publication-issues/{issue}/send-to-layout', [PublicationIssueController::class, 'sendToLayout'])->name('publication-issues.send-to-layout');
+        Route::post('/publication-issues/{issue}/reopen-layout', [PublicationIssueController::class, 'reopenLayout'])->name('publication-issues.reopen-layout');
         Route::post('/publication-issues/{issue}/publish', [PublicationIssueController::class, 'publish'])->name('publication-issues.publish');
 });
 
