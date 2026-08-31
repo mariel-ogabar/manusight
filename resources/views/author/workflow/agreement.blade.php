@@ -7,7 +7,7 @@
 
     <div class="py-6 px-4 sm:px-6 max-w-7xl mx-auto w-full">
 
-        <a href="{{ route('dashboard') }}"
+        <a href="{{ route('author.journals.manuscripts', $manuscript->journal_id) }}"
            class="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#11244E] transition-colors mb-4">
             <svg xmlns="http://www.w3.org/2000/svg"
                  class="w-3.5 h-3.5 mr-1"
@@ -150,7 +150,7 @@
 
                         <div class="flex justify-between items-center">
 
-                            <a href="{{ route('dashboard') }}"
+                            <a href="{{ route('author.journals.manuscripts', $manuscript->journal_id) }}"
                                class="px-5 py-2.5 bg-gray-200 text-gray-700 rounded-xl text-sm font-bold hover:bg-gray-300 transition">
                                 ← Back to Dashboard
                             </a>
