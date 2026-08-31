@@ -32,14 +32,14 @@ class CheckManuscriptDeadlines extends Command
             if ($today->copy()->addDay()->equalTo($deadline)) {
                 $author->notify(new ManuscriptNotification(
                     "Urgent: Your revision deadline for manuscript ({$manuscript->reference_no}) is tomorrow (" . $deadline->format('F d, Y') . "). Please submit your updates soon.",
-                    route('author.manuscripts.show', $manuscript)
+                    route('author.manuscripts.stage', [$manuscript, 'revision'])
                 ));
             }
 
             elseif ($today->greaterThan($deadline)) {
                 $author->notify(new ManuscriptNotification(
                     "Overdue Notice: The submission deadline for your manuscript ({$manuscript->reference_no}) revision was on " . $deadline->format('F d, Y') . ". Please submit immediately.",
-                    route('author.manuscripts.show', $manuscript)
+                    route('author.manuscripts.stage', [$manuscript, 'revision'])
                 ));
             }
         }

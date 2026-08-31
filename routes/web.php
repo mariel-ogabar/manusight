@@ -76,6 +76,9 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
 
     Route::middleware(['role:author'])->prefix('author')->name('author.')->group(function () {
 
+        Route::get('/home', [AuthorJournalController::class, 'index'])
+            ->name('home');
+
         Route::get('/journals', [AuthorJournalController::class, 'index'])
             ->name('journals.index');
 
@@ -141,6 +144,14 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
         Route::post('/publication-issues/{issue}/send-to-layout', [PublicationIssueController::class, 'sendToLayout'])->name('publication-issues.send-to-layout');
         Route::post('/publication-issues/{issue}/reopen-layout', [PublicationIssueController::class, 'reopenLayout'])->name('publication-issues.reopen-layout');
         Route::post('/publication-issues/{issue}/publish', [PublicationIssueController::class, 'publish'])->name('publication-issues.publish');
+
+        // Journal-scoped published-manuscripts list, and the consolidated
+        // per-manuscript publication-details edit form. Separate from the
+        // publication-issues.* routes above since these operate on a
+        // single manuscript's metadata rather than issue assembly.
+        Route::get('/journals/{journal}/published-manuscripts', [PublicationIssueController::class, 'publishedManuscripts'])->name('publication-issues.published');
+        Route::get('/manuscripts/{manuscript}/publication-details', [PublicationIssueController::class, 'editMetadata'])->name('manuscripts.publication-details.edit');
+        Route::put('/manuscripts/{manuscript}/publication-details', [PublicationIssueController::class, 'updateMetadata'])->name('manuscripts.publication-details.update');
 });
 
 

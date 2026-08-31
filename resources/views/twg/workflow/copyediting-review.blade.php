@@ -512,7 +512,7 @@
 
                             <!-- Return to TWG Copyeditor -->
                             <button type="button" @click="openReturnModal = true" class="w-full flex items-center justify-center space-x-2 py-3 px-4 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold text-sm shadow-sm transition {{ $copyeditingSubstage === 'author_responded' && !$authorApproved ? 'ring-2 ring-red-200' : '' }}">
-                                <span>Return to TWG</span>
+                                <span>Return to Copyeditor</span>
                             </button>
 
                             <!-- Forward to Author -->

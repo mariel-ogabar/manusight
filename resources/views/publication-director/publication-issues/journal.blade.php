@@ -38,6 +38,47 @@
             <p class="text-gray-500 mt-1 text-sm">
                 Assemble ready-for-publication manuscripts into volume/issue batches and publish them together.
             </p>
+            <a href="{{ route('publication-director.publication-issues.published', $journal) }}"
+                class="inline-flex items-center text-xs font-semibold text-[#11244E] hover:underline mt-2">
+                View all published manuscripts for this journal →
+            </a>
+        </div>
+
+        <!-- FLOW GUIDE — purely informational, shows the 4 statuses an issue
+             moves through and what to click at each one. Colors match the
+             status badges below so it's easy to map a row to its stage. -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-6 px-5 py-4">
+            <h3 class="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-3">How an issue moves from draft to published</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 sm:gap-3">
+                <div class="flex items-start gap-2">
+                    <span class="flex-shrink-0 w-5 h-5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-bold flex items-center justify-center">1</span>
+                    <div>
+                        <p class="text-xs font-bold text-gray-900">Draft</p>
+                        <p class="text-[11px] text-gray-500 leading-snug">Attach manuscripts below, then open the issue and click <span class="font-semibold text-gray-700">Send to Layout</span>.</p>
+                    </div>
+                </div>
+                <div class="flex items-start gap-2">
+                    <span class="flex-shrink-0 w-5 h-5 rounded-full bg-sky-100 text-sky-700 text-[10px] font-bold flex items-center justify-center">2</span>
+                    <div>
+                        <p class="text-xs font-bold text-gray-900">Awaiting Layout</p>
+                        <p class="text-[11px] text-gray-500 leading-snug">TWG combines &amp; approves the issue file. Nothing to click here yet.</p>
+                    </div>
+                </div>
+                <div class="flex items-start gap-2">
+                    <span class="flex-shrink-0 w-5 h-5 rounded-full bg-violet-100 text-violet-700 text-[10px] font-bold flex items-center justify-center">3</span>
+                    <div>
+                        <p class="text-xs font-bold text-gray-900">Ready to Publish</p>
+                        <p class="text-[11px] text-gray-500 leading-snug">Open the issue and click <span class="font-semibold text-gray-700">Publish Issue</span>, or <span class="font-semibold text-gray-700">Reopen for Corrections</span> to send it back.</p>
+                    </div>
+                </div>
+                <div class="flex items-start gap-2">
+                    <span class="flex-shrink-0 w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold flex items-center justify-center">4</span>
+                    <div>
+                        <p class="text-xs font-bold text-gray-900">Published</p>
+                        <p class="text-[11px] text-gray-500 leading-snug">Live with page numbers &amp; DOIs assigned. Nothing more to do.</p>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-8 overflow-hidden">
@@ -87,7 +128,27 @@
                                 {{ $issue->published_at ? \Carbon\Carbon::parse($issue->published_at)->format('M d, Y') : '—' }}
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                                <button type="button" onclick="openIssueModal({{ $issue->id }})" class="text-blue-600 hover:text-blue-900 cursor-pointer">View</button>
+                                <div class="flex items-center gap-2">
+                                    {{-- Always available, on every issue regardless of status:
+                                         a READ-ONLY look at the manuscripts under this issue.
+                                         No attach/send-to-layout/publish controls live here. --}}
+                                    <button type="button" onclick="openViewModal({{ $issue->id }})"
+                                        class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors cursor-pointer">
+                                        View
+                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                                        </svg>
+                                    </button>
+
+                                    {{-- Only shown while the issue still needs work — hidden once
+                                         it's published, since there's nothing left to manage. --}}
+                                    @if(!$issue->isPublished())
+                                        <button type="button" onclick="openManageModal({{ $issue->id }})"
+                                            class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-[#11244E] hover:bg-opacity-90 rounded-lg transition-colors cursor-pointer">
+                                            Manage &amp; Send to Layout
+                                        </button>
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                     @empty
@@ -106,9 +167,15 @@
                 <p class="text-[11px] text-gray-500 mb-2">Not yet attached to any issue.</p>
                 <div class="border border-gray-200 rounded-xl overflow-hidden divide-y divide-gray-100">
                     @forelse($journalUnassigned as $candidate)
-                        <div class="px-4 py-2.5 text-xs">
-                            <span class="font-semibold text-gray-900">{{ $candidate->reference_no }}</span>
-                            <span class="text-gray-500">— {{ $candidate->title }}</span>
+                        <div class="px-4 py-2.5 text-xs flex items-center justify-between">
+                            <div>
+                                <span class="font-semibold text-gray-900">{{ $candidate->reference_no }}</span>
+                                <span class="text-gray-500">— {{ $candidate->title }}</span>
+                            </div>
+                            <a href="{{ route('publication-director.manuscripts.publication-details.edit', $candidate) }}"
+                                class="text-[#11244E] font-semibold hover:underline">
+                                View Details
+                            </a>
                         </div>
                     @empty
                         <div class="px-4 py-4 text-center text-xs text-gray-400">
@@ -145,18 +212,99 @@
             </div>
         </div>
 
-        <!-- ISSUE DETAIL MODAL (one per issue) — houses everything that used
-             to live inline in the old card view: manuscript list, attach/
-             detach, send-to-layout, publish. -->
+        <!-- VIEW MODAL (one per issue, ALL statuses) — read-only. Shows the
+             status and the manuscripts attached, nothing else. If the issue
+             isn't published yet, a banner says so and links to the Manage
+             panel instead of hiding the management controls in here. -->
         @foreach($journal->publicationIssues as $issue)
-            <div id="issueModal-{{ $issue->id }}" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden backdrop-blur-xs">
+            <div id="viewModal-{{ $issue->id }}" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden backdrop-blur-xs">
                 <div class="bg-white rounded-2xl shadow-2xl border border-gray-100 w-full max-w-lg mx-4 overflow-hidden max-h-[85vh] flex flex-col">
                     <div class="px-6 pt-6 pb-4 border-b border-gray-100 flex items-center justify-between">
                         <div>
+                            <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wide mb-0.5">Issue Details</p>
                             <h3 class="text-xl font-bold text-gray-900">{{ $issue->label() }}</h3>
                             <p class="text-xs text-gray-500 mt-0.5">{{ $journal->title }}</p>
                         </div>
-                        <button type="button" onclick="closeIssueModal({{ $issue->id }})" class="text-gray-400 hover:text-gray-600 cursor-pointer">
+                        <button type="button" onclick="closeViewModal({{ $issue->id }})" class="text-gray-400 hover:text-gray-600 cursor-pointer">
+                            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                        </button>
+                    </div>
+
+                    <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                        @if($issue->isDraft())
+                            <span class="px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-700 rounded-full uppercase">Draft</span>
+                        @elseif($issue->isLayoutInProgress())
+                            <span class="px-2 py-0.5 text-[10px] font-bold bg-sky-100 text-sky-700 rounded-full uppercase">Awaiting Layout</span>
+                        @elseif($issue->isReadyToPublish())
+                            <span class="px-2 py-0.5 text-[10px] font-bold bg-violet-100 text-violet-700 rounded-full uppercase">Ready to Publish</span>
+                        @else
+                            <span class="px-2 py-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-700 rounded-full uppercase">Published</span>
+                        @endif
+
+                        @if($issue->isPublished())
+                            <span class="text-[11px] text-gray-500">
+                                Published {{ \Carbon\Carbon::parse($issue->published_at)->format('M d, Y') }}
+                            </span>
+                        @endif
+                    </div>
+
+                    @unless($issue->isPublished())
+                        <div class="px-6 py-3 bg-amber-50 border-b border-amber-100 text-[11px] text-amber-800 flex items-center justify-between gap-3">
+                            <span>This issue hasn't been published yet.</span>
+                            <button type="button"
+                                onclick="closeViewModal({{ $issue->id }}); openManageModal({{ $issue->id }})"
+                                class="flex-shrink-0 text-[#11244E] font-semibold hover:underline whitespace-nowrap">
+                                Manage this issue →
+                            </button>
+                        </div>
+                    @endunless
+
+                    <div class="divide-y divide-gray-100 overflow-y-auto">
+                        @forelse($issue->manuscripts as $manuscript)
+                            <div class="px-6 py-2.5 flex items-center justify-between text-xs">
+                                <div>
+                                    <span class="font-semibold text-gray-900">{{ $manuscript->reference_no }}</span>
+                                    <span class="text-gray-500">— {{ $manuscript->title }}</span>
+                                    @if($issue->isPublished())
+                                        <span class="text-gray-400 ml-2">
+                                            DOI: {{ $manuscript->doi ?? '—' }} · p.{{ $manuscript->starting_page ?? '—' }}
+                                            @if($manuscript->license)
+                                                · {{ $manuscript->license }}
+                                            @endif
+                                        </span>
+                                    @endif
+                                </div>
+                                <a href="{{ route('publication-director.manuscripts.publication-details.edit', $manuscript) }}"
+                                    class="text-[#11244E] font-semibold hover:underline flex-shrink-0 ml-3">
+                                    View Details
+                                </a>
+                            </div>
+                        @empty
+                            <div class="px-6 py-4 text-center text-xs text-gray-400">
+                                No manuscripts attached yet.
+                            </div>
+                        @endforelse
+                    </div>
+                </div>
+            </div>
+        @endforeach
+
+        <!-- MANAGE MODAL (one per issue, only issues NOT yet published) —
+             everything that changes state: attach/detach manuscripts,
+             send to layout, reopen, publish. -->
+        @foreach($journal->publicationIssues as $issue)
+            @unless($issue->isPublished())
+            <div id="manageModal-{{ $issue->id }}" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden backdrop-blur-xs">
+                <div class="bg-white rounded-2xl shadow-2xl border border-gray-100 w-full max-w-lg mx-4 overflow-hidden max-h-[85vh] flex flex-col">
+                    <div class="px-6 pt-6 pb-4 border-b border-gray-100 flex items-center justify-between">
+                        <div>
+                            <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wide mb-0.5">Manage Issue</p>
+                            <h3 class="text-xl font-bold text-gray-900">{{ $issue->label() }}</h3>
+                            <p class="text-xs text-gray-500 mt-0.5">{{ $journal->title }}</p>
+                        </div>
+                        <button type="button" onclick="closeManageModal({{ $issue->id }})" class="text-gray-400 hover:text-gray-600 cursor-pointer">
                             <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                             </svg>
@@ -169,10 +317,8 @@
                                 <span class="px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-700 rounded-full uppercase">Draft</span>
                             @elseif($issue->isLayoutInProgress())
                                 <span class="px-2 py-0.5 text-[10px] font-bold bg-sky-100 text-sky-700 rounded-full uppercase">Awaiting Layout</span>
-                            @elseif($issue->isReadyToPublish())
-                                <span class="px-2 py-0.5 text-[10px] font-bold bg-violet-100 text-violet-700 rounded-full uppercase">Ready to Publish</span>
                             @else
-                                <span class="px-2 py-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-700 rounded-full uppercase">Published</span>
+                                <span class="px-2 py-0.5 text-[10px] font-bold bg-violet-100 text-violet-700 rounded-full uppercase">Ready to Publish</span>
                             @endif
                         </div>
                         @if($issue->isDraft())
@@ -235,7 +381,7 @@
                                 <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6 space-y-4 max-h-[85vh] overflow-y-auto">
                                     <h3 class="text-sm font-bold text-gray-900">Publish {{ $issue->label() }}?</h3>
                                     <p class="text-xs text-gray-500">
-                                        DOIs and page numbers will be assigned to all {{ $issue->manuscripts->count() }} manuscript(s) and this cannot be undone.
+                                        Page numbers will be assigned to all {{ $issue->manuscripts->count() }} manuscript(s) and this cannot be undone.
                                     </p>
                                     <form action="{{ route('publication-director.publication-issues.publish', $issue) }}" method="POST" class="space-y-4">
                                         @csrf
@@ -247,10 +393,13 @@
                                         </div>
 
                                         <div class="space-y-2">
-                                            <label class="block text-xs font-semibold text-gray-700">Per-manuscript override (optional)</label>
+                                            <label class="block text-xs font-semibold text-gray-700">Starting page <span class="text-red-500">*</span> &amp; date override (optional)</label>
                                             @foreach($issue->manuscripts as $manuscript)
                                                 <div class="flex items-center gap-2">
                                                     <span class="flex-1 text-[11px] text-gray-600 truncate">{{ $manuscript->reference_no }}</span>
+                                                    <input type="number" min="1" name="manuscript_pages[{{ $manuscript->id }}]" required
+                                                        placeholder="Page" value="{{ $manuscript->starting_page }}"
+                                                        class="w-16 text-xs rounded-lg border-gray-300 focus:border-[#11244E] focus:ring-[#11244E]">
                                                     <input type="date" name="manuscript_dates[{{ $manuscript->id }}]"
                                                         class="text-xs rounded-lg border-gray-300 focus:border-[#11244E] focus:ring-[#11244E]">
                                                 </div>
@@ -271,10 +420,6 @@
                                     </form>
                                 </div>
                             </div>
-                        @else
-                            <span class="text-[11px] text-gray-500">
-                                Published {{ \Carbon\Carbon::parse($issue->published_at)->format('M d, Y') }}
-                            </span>
                         @endif
                     </div>
 
@@ -284,23 +429,21 @@
                                 <div>
                                     <span class="font-semibold text-gray-900">{{ $manuscript->reference_no }}</span>
                                     <span class="text-gray-500">— {{ $manuscript->title }}</span>
-                                    @if($issue->isPublished())
-                                        <span class="text-gray-400 ml-2">
-                                            DOI: {{ $manuscript->doi ?? '—' }} · p.{{ $manuscript->starting_page ?? '—' }}
-                                            @if($manuscript->license)
-                                                · {{ $manuscript->license }}
-                                            @endif
-                                        </span>
+                                </div>
+                                <div class="flex items-center gap-3">
+                                    <a href="{{ route('publication-director.manuscripts.publication-details.edit', $manuscript) }}"
+                                        class="text-[#11244E] font-semibold hover:underline">
+                                        View Details
+                                    </a>
+                                    @if($issue->isDraft())
+                                        <form action="{{ route('publication-director.publication-issues.detach', [$issue, $manuscript]) }}" method="POST"
+                                            onsubmit="return confirm('Remove {{ $manuscript->reference_no }} from this issue?');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="text-red-500 hover:text-red-700 font-semibold cursor-pointer">Remove</button>
+                                        </form>
                                     @endif
                                 </div>
-                                @if($issue->isDraft())
-                                    <form action="{{ route('publication-director.publication-issues.detach', [$issue, $manuscript]) }}" method="POST"
-                                        onsubmit="return confirm('Remove {{ $manuscript->reference_no }} from this issue?');">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="text-red-500 hover:text-red-700 font-semibold cursor-pointer">Remove</button>
-                                    </form>
-                                @endif
                             </div>
                         @empty
                             <div class="px-6 py-4 text-center text-xs text-gray-400">
@@ -322,6 +465,8 @@
                                             <option value="{{ $candidate->id }}">{{ $candidate->reference_no }} — {{ $candidate->title }}</option>
                                         @endforeach
                                     </select>
+                                    <input type="text" name="doi" placeholder="DOI (optional)"
+                                        class="w-40 text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#11244E]">
                                     <button type="submit" class="px-3 py-1.5 text-xs font-semibold text-white bg-[#11244E] rounded-lg hover:bg-opacity-90 cursor-pointer">
                                         Attach
                                     </button>
@@ -331,6 +476,7 @@
                     @endif
                 </div>
             </div>
+            @endunless
         @endforeach
 
     </div>
@@ -342,11 +488,17 @@
         function closeCreateModal(journalId) {
             document.getElementById(`createModal-${journalId}`).classList.add('hidden');
         }
-        function openIssueModal(issueId) {
-            document.getElementById(`issueModal-${issueId}`).classList.remove('hidden');
+        function openViewModal(issueId) {
+            document.getElementById(`viewModal-${issueId}`).classList.remove('hidden');
         }
-        function closeIssueModal(issueId) {
-            document.getElementById(`issueModal-${issueId}`).classList.add('hidden');
+        function closeViewModal(issueId) {
+            document.getElementById(`viewModal-${issueId}`).classList.add('hidden');
+        }
+        function openManageModal(issueId) {
+            document.getElementById(`manageModal-${issueId}`).classList.remove('hidden');
+        }
+        function closeManageModal(issueId) {
+            document.getElementById(`manageModal-${issueId}`).classList.add('hidden');
         }
 
         document.addEventListener('DOMContentLoaded', function() {
