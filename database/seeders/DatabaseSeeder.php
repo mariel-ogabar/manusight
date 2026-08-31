@@ -19,7 +19,7 @@ class DatabaseSeeder extends Seeder
             DemoUsersSeeder::class,
 
             // Skipped for now — content will be entered manually through the app:
-            // SubjectAreaSeeder::class,
+            SubjectAreaSeeder::class,
             // DemoJournalSeeder::class,
             // WorkflowDemoSeeder::class,
         ]);

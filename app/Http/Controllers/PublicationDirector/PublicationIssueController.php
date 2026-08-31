@@ -9,6 +9,7 @@ use App\Models\PublicationIssue;
 use App\Notifications\ManuscriptNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class PublicationIssueController extends Controller
 {
@@ -55,14 +56,44 @@ class PublicationIssueController extends Controller
 
     /**
      * Create a new draft issue for a journal.
+     *
+     * The volume/issue_number uniqueness check is done here via a scoped
+     * Rule::unique(), matching the DB-level unique(['journal_id', 'volume',
+     * 'issue_number']) index from the create_publication_issues_table
+     * migration — that index is still the source of truth (protects
+     * against races), but validating it here first means a duplicate
+     * submission fails with a normal validation error instead of an
+     * uncaught QueryException / raw 500 page.
      */
     public function store(Request $request)
     {
         $validated = $request->validate([
             'journal_id'   => 'required|exists:journals,id',
             'volume'       => 'required|string|max:50',
-            'issue_number' => 'required|string|max:50',
+            'issue_number' => [
+                'required',
+                'string',
+                'max:50',
+                Rule::unique('publication_issues')->where(
+                    fn ($query) => $query
+                        ->where('journal_id', $request->input('journal_id'))
+                        ->where('volume', $request->input('volume'))
+                ),
+            ],
+        ], [
+            'issue_number.unique' => 'This journal already has an issue with that volume and issue number.',
         ]);
+
+        $journal = Journal::find($validated['journal_id']);
+
+        // DOI config is optional by design — a journal without doi_prefix
+        // simply publishes without DOIs (see publish()'s `if
+        // ($journal?->doi_prefix)` guard). Flagging it here just makes
+        // that a visible, deliberate choice for the PD rather than a
+        // silent gap discovered only after the issue is published.
+        $warning = !$journal?->doi_prefix
+            ? "Heads up: {$journal->title} has no DOI prefix configured, so articles in this issue will publish without a DOI."
+            : null;
 
         PublicationIssue::create([
             'journal_id'   => $validated['journal_id'],
@@ -71,6 +102,10 @@ class PublicationIssueController extends Controller
             'status'       => 'draft',
             'created_by'   => $request->user()->id,
         ]);
+
+        if ($warning) {
+            return back()->with('success', 'Draft issue created.')->with('warning', $warning);
+        }
 
         return back()->with('success', 'Draft issue created.');
     }
