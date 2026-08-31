@@ -1,4 +1,44 @@
 <x-app-layout>
+    @php
+        $user = auth()->user();
+
+        $allUserManuscripts = $user->manuscripts();
+        $totalCount = $allUserManuscripts->count();
+        $underReviewCount = (clone $allUserManuscripts)->whereIn('stage', ['initial_assessment', 'peer_review', 'revision'])->count();
+        $productionCount = (clone $allUserManuscripts)->where('stage', 'production')->count();
+        $publishedCount = (clone $allUserManuscripts)->where('stage', 'publication')->count();
+
+        // Group the author's manuscripts by journal so different journals'
+        // manuscripts never show up mixed together in one list.
+        $journalFilter = request('journal_search');
+
+        $journalsQuery = \App\Models\Journal::whereIn('id', $user->manuscripts()->pluck('journal_id')->unique())
+            ->withCount([
+                'manuscripts as total_manuscripts_count' => function ($q) use ($user) {
+                    $q->where('user_id', $user->id);
+                },
+                'manuscripts as under_review_count' => function ($q) use ($user) {
+                    $q->where('user_id', $user->id)
+                      ->whereIn('stage', ['initial_assessment', 'peer_review', 'revision']);
+                },
+                'manuscripts as production_count' => function ($q) use ($user) {
+                    $q->where('user_id', $user->id)
+                      ->whereIn('stage', ['production', 'twg_endorsement']);
+                },
+                'manuscripts as published_count' => function ($q) use ($user) {
+                    $q->where('user_id', $user->id)
+                      ->where('stage', 'publication');
+                },
+            ]);
+
+        if ($journalFilter) {
+            $journalsQuery->where('title', 'like', "%{$journalFilter}%");
+        }
+
+        $userJournals = $journalsQuery->orderBy('title')->get();
+    @endphp
+
+    
     <div class="py-6 px-4 sm:px-6 max-w-[1200px] mx-auto w-full font-sans text-sm space-y-5">
 
         <!-- Back link -->

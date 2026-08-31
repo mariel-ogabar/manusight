@@ -175,12 +175,12 @@
                                 <!-- Per-journal manuscript stats -->
                                 <div class="grid grid-cols-3 gap-2 mb-4">
                                     <div class="bg-gray-50 rounded-lg py-2 text-center">
-                                        <div class="text-sm font-bold text-gray-900">{{ $journal->total_manuscripts_count }}</div>
-                                        <div class="text-[10px] text-gray-500 font-medium">Total</div>
+                                        <div class="text-sm font-bold text-gray-900">{{ $journal->under_review_count }}</div>
+                                        <div class="text-[10px] text-gray-500 font-medium">In Review</div>
                                     </div>
                                     <div class="bg-yellow-50 rounded-lg py-2 text-center">
-                                        <div class="text-sm font-bold text-yellow-700">{{ $journal->under_review_count }}</div>
-                                        <div class="text-[10px] text-yellow-600 font-medium">In Review</div>
+                                        <div class="text-sm font-bold text-yellow-700">{{ $journal->production_count}}</div>
+                                        <div class="text-[10px] text-yellow-600 font-medium">Production</div>
                                     </div>
                                     <div class="bg-green-50 rounded-lg py-2 text-center">
                                         <div class="text-sm font-bold text-green-700">{{ $journal->published_count }}</div>
