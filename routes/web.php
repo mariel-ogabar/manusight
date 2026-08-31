@@ -234,6 +234,7 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
     Route::middleware(['role:twg_coordinator|twg_member'])->prefix('twg')->name('twg.')->group(function () {
         Route::get('/dashboard', [TwgController::class, 'index'])->name('dashboard');
         Route::get('/manuscripts', [TwgController::class, 'index'])->name('manuscripts.index');
+        Route::get('/journals/{journal}/manuscripts', [TwgController::class, 'journalManuscripts'])->name('journals.manuscripts');
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [TwgController::class, 'show'])
             ->name('manuscripts.stage');
         Route::get('/taskqueue', [TwgController::class, 'taskQueue'])->name('taskqueue');    

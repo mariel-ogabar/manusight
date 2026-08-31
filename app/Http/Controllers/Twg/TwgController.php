@@ -167,7 +167,7 @@ class TwgController extends Controller
 
         // Manuscripts whose journal is assigned to this TWG Coordinator
         // and have reached production — including 'publication', so a
-        // manuscript doesn't disappear from this list the moment the PD
+        // manuscript doesn't disappear from these counts the moment the PD
         // actually publishes it. It used to filter to stage='production'
         // only; PublicationIssueController::publish() flips stage to
         // 'publication' on every manuscript in the issue, which silently
@@ -176,34 +176,6 @@ class TwgController extends Controller
                 $q->where('twg_coordinator_id', $user->id);
             })
             ->whereIn('stage', ['production', 'publication']);
-
-        $query = (clone $baseQuery)
-            ->with([
-                'journal',
-                'user',
-                'assignedCopyeditor',
-                'assignedTypesetter',
-            ])
-            ->latest();
-
-        // Search
-        if ($request->filled('search')) {
-            $search = $request->input('search');
-
-            $query->where(function ($q) use ($search) {
-                $q->where('title', 'like', "%{$search}%")
-                    ->orWhere('reference_no', 'like', "%{$search}%");
-            });
-        }
-
-        if ($request->filled('production_stage')) {
-            $query->where(
-                'production_stage',
-                $request->input('production_stage')
-            );
-        }
-
-        $list = $query->get();
 
         $totalCount = (clone $baseQuery)->count();
 
@@ -223,7 +195,109 @@ class TwgController extends Controller
             ->where('status', '!=', 'resolved')
             ->count();
 
+        // Group the coordinator's in-production manuscripts by journal so
+        // different journals' manuscripts never show up mixed together in
+        // one list (mirrors author/eic/editor dashboards).
+        $journalFilter = $request->input('journal_search');
+
+        $journalsQuery = \App\Models\Journal::where('twg_coordinator_id', $user->id)
+            ->withCount([
+                'manuscripts as total_manuscripts_count' => function ($q) {
+                    $q->whereIn('stage', ['production', 'publication']);
+                },
+                'manuscripts as completed_count' => function ($q) {
+                    $q->whereIn('stage', ['production', 'publication'])
+                      ->where('production_stage', 'ready_for_publication');
+                },
+            ]);
+
+        if ($journalFilter) {
+            $journalsQuery->where('title', 'like', "%{$journalFilter}%");
+        }
+
+        $twgJournals = $journalsQuery->orderBy('title')->get();
+
+        // in_progress isn't a stored count — it's whatever isn't completed —
+        // so derive it per journal after the query the same way the top
+        // metric cards above derive $inProgressCount.
+        $twgJournals->each(function ($journal) {
+            $journal->in_progress_count = $journal->total_manuscripts_count - $journal->completed_count;
+        });
+
         return view('twg.dashboard', compact(
+            'totalCount',
+            'inProgressCount',
+            'completedCount',
+            'openIssuesCount',
+            'twgJournals'
+        ));
+    }
+
+    /**
+     * List the TWG Coordinator's in-production manuscripts, scoped to a
+     * single journal, so manuscripts from different journals never mix
+     * (mirrors Author\JournalController::manuscripts(),
+     * Eic\JournalController::manuscripts(), and
+     * EditorController::journalManuscripts()).
+     */
+    public function journalManuscripts(Request $request, \App\Models\Journal $journal)
+    {
+        /** @var User $user */
+        $user = Auth::user();
+
+        abort_unless($journal->twg_coordinator_id === $user->id, 403, 'Only the TWG Coordinator for this journal can view its manuscripts.');
+
+        $baseQuery = Manuscript::where('journal_id', $journal->id)
+            ->whereIn('stage', ['production', 'publication']);
+
+        $query = (clone $baseQuery)
+            // Same working-queue behavior as the main TWG dashboard — once
+            // published, a manuscript drops off this list (it's still
+            // counted in the totals below, just not in the table).
+            ->where('stage', '!=', 'publication')
+            ->with([
+                'journal',
+                'user',
+                'assignedCopyeditor',
+                'assignedTypesetter',
+            ])
+            ->latest();
+
+        if ($request->filled('search')) {
+            $search = $request->input('search');
+
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                    ->orWhere('reference_no', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('production_stage')) {
+            $query->where('production_stage', $request->input('production_stage'));
+        }
+
+        $list = $query->get();
+
+        // Stage counters for this journal, unaffected by the search/stage
+        // filters above so the cards always reflect the journal's full
+        // totals.
+        $totalCount = (clone $baseQuery)->count();
+
+        $completedCount = (clone $baseQuery)
+            ->where('production_stage', 'ready_for_publication')
+            ->count();
+
+        $inProgressCount = $totalCount - $completedCount;
+
+        $openIssuesCount = \App\Models\ManuscriptIssue::whereIn(
+                'manuscript_id',
+                (clone $baseQuery)->pluck('id')
+            )
+            ->where('status', '!=', 'resolved')
+            ->count();
+
+        return view('twg.journals.manuscripts', compact(
+            'journal',
             'list',
             'totalCount',
             'inProgressCount',
