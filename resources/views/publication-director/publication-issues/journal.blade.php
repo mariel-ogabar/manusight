@@ -162,15 +162,31 @@
                 <p class="text-[11px] text-gray-500 mb-2">Not yet attached to any issue.</p>
                 <div class="border border-gray-200 rounded-xl overflow-hidden divide-y divide-gray-100">
                     @forelse($journalUnassigned as $candidate)
+                        @php $candidateFile = $candidate->getLatestFile('final_proof'); @endphp
                         <div class="px-4 py-2.5 text-xs flex items-center justify-between">
                             <div>
                                 <span class="font-semibold text-gray-900">{{ $candidate->reference_no }}</span>
                                 <span class="text-gray-500">— {{ $candidate->title }}</span>
                             </div>
-                            <a href="{{ route('publication-director.manuscripts.publication-details.edit', $candidate) }}"
-                                class="text-[#11244E] font-semibold hover:underline">
-                                View Details
-                            </a>
+                            <div class="flex items-center gap-3">
+                                @if($candidateFile)
+                                    <a href="{{ route('manuscripts.preview', [$candidate->id, $candidateFile->id]) }}?back={{ urlencode(route('publication-director.publication-issues.journal', $journal)) }}" target="_blank"
+                                        class="text-gray-400 hover:text-indigo-600 transition" title="Preview File">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                        </svg>
+                                    </a>
+                                    <a href="{{ Storage::url($candidateFile->file_path) }}" download
+                                        class="text-gray-400 hover:text-gray-600 transition" title="Download File">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                    </a>
+                                @endif
+                                <a href="{{ route('publication-director.manuscripts.publication-details.edit', $candidate) }}"
+                                    class="text-[#11244E] font-semibold hover:underline">
+                                    View Details
+                                </a>
+                            </div>
                         </div>
                     @empty
                         <div class="px-4 py-4 text-center text-xs text-gray-400">
@@ -266,6 +282,10 @@
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
                                         </svg>
                                     </a>
+                                    <a href="{{ Storage::url($combinedFile->file_path) }}" download
+                                        class="text-gray-400 hover:text-gray-600 transition flex-shrink-0" title="Download File">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                    </a>
                                 @endif
                             </div>
                         @elseif($issue->isReadyToPublish())
@@ -278,6 +298,10 @@
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
                                         </svg>
                                         Preview File
+                                    </a>
+                                    <a href="{{ Storage::url($combinedFile->file_path) }}" download
+                                        class="inline-flex items-center px-2 py-1.5 text-gray-500 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer" title="Download File">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                                     </a>
                                 @endif
                                 <button type="button"
@@ -382,6 +406,10 @@
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
                                             </svg>
+                                        </a>
+                                        <a href="{{ Storage::url($finalProofFile->file_path) }}" download
+                                            class="text-gray-400 hover:text-gray-600 transition" title="Download File">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                                         </a>
                                     @endif
                                     <a href="{{ route('publication-director.manuscripts.publication-details.edit', $manuscript) }}"
