@@ -28,6 +28,10 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
+        if ($request->user()->hasRole('author')) {
+            return redirect()->route('author.home');
+        }
+
         return redirect()->intended(route('dashboard'));
     }
 
