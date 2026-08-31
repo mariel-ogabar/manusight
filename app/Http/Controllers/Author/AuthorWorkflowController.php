@@ -458,12 +458,15 @@ class AuthorWorkflowController extends Controller
 
         $request->validate([
             'agree_terms' => 'required|accepted',
+            'license'     => 'required|in:CC BY 4.0,CC BY-NC 4.0,CC BY-NC-ND 4.0,CC BY-SA 4.0,All Rights Reserved',
         ], [
             'agree_terms.accepted' => 'You must agree to the terms and conditions to proceed.',
+            'license.required'     => 'Please select a license for your manuscript.',
         ]);
 
         $manuscript->update([
-            'stage' => 'peer_review',
+            'stage'   => 'peer_review',
+            'license' => $request->license,
         ]);
 
         $eics = User::role('eic')->get();

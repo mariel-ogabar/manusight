@@ -287,6 +287,9 @@
                                     @if($issue->isPublished())
                                         <span class="text-gray-400 ml-2">
                                             DOI: {{ $manuscript->doi ?? '—' }} · p.{{ $manuscript->starting_page ?? '—' }}
+                                            @if($manuscript->license)
+                                                · {{ $manuscript->license }}
+                                            @endif
                                         </span>
                                     @endif
                                 </div>
