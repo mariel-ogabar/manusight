@@ -48,7 +48,16 @@
         $user = auth()->user();
         $isReviewerInvited = false;
 
-        if ($user->hasRole('author')) {
+        // Explicit back destination takes priority — several pages (PD's
+        // publication-issues views, TWG's layout page) link into this
+        // shared preview from more than one place, so a single role-based
+        // guess can't get all of them right. Falls back to the old
+        // per-role guesses only when no back= param is given.
+        $explicitBack = request()->query('back');
+
+        if ($explicitBack) {
+            $backUrl = $explicitBack;
+        } elseif ($user->hasRole('author')) {
             $backUrl = route('author.manuscripts.stage', [$manuscript->id, $manuscript->stage]);
         } elseif ($user->hasAnyRole(['twg_coordinator', 'twg_member'])) {
             $backUrl = route('twg.manuscripts.stage', $manuscript->id);
@@ -65,6 +74,8 @@
             }
         } elseif ($user->hasRole('editor')) {
             $backUrl = route('editor.manuscripts.stage', [$manuscript->id, $manuscript->stage ?? 'reviewer-assignment']);
+        } elseif ($user->hasRole('publication_director')) {
+            $backUrl = route('publication-director.manuscripts.publication-details.edit', $manuscript->id);
         } else {
             $backUrl = route('eic.manuscripts.stage', [$manuscript->id, $manuscript->stage]);
         }

@@ -63,7 +63,7 @@
                                 <td class="px-5 py-3 text-right">
                                     <div class="flex items-center justify-end gap-3">
                                         @if($finalProofFile)
-                                            <a href="{{ route('manuscripts.preview', [$manuscript->id, $finalProofFile->id]) }}" target="_blank"
+                                            <a href="{{ route('manuscripts.preview', [$manuscript->id, $finalProofFile->id]) }}?back={{ urlencode(url()->current()) }}" target="_blank"
                                                 class="text-gray-400 hover:text-indigo-600 transition" title="Preview File">
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
