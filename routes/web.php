@@ -68,11 +68,10 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
    // AUTHOR ROUTES
 
     // Route to show the submission form
-    Route::get('/manuscript/create', function () {
-        return view('author.submission_form');
-    })->name('manuscript.create');
-
-    Route::post('/manuscripts', [ManuscriptController::class, 'store'])->name('manuscripts.store');
+    Route::middleware(['role:author'])->group(function () {
+        Route::get('/manuscript/create', [ManuscriptController::class, 'create'])->name('manuscript.create');
+        Route::post('/manuscripts', [ManuscriptController::class, 'store'])->name('manuscripts.store');
+    });
 
     Route::middleware(['role:author'])->prefix('author')->name('author.')->group(function () {
 
