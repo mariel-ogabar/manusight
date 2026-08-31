@@ -2,6 +2,7 @@
     @php
         $issue = $manuscript->publicationIssue;
         $isPublished = $issue?->isPublished() ?? false;
+        $finalProofFile = $manuscript->getLatestFile('final_proof');
     @endphp
 
     <div class="py-6 px-4 sm:px-6 lg:px-8 max-w-3xl mx-auto w-full">
@@ -32,6 +33,22 @@
             <div class="p-4 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-xs font-medium shadow-sm mb-6">
                 This manuscript is already published in {{ $issue->label() }}. Any change here is a correction to
                 live, citable metadata — the author will be notified, and a reason is required.
+            </div>
+        @endif
+
+        @if($finalProofFile)
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-6 flex items-center justify-between">
+                <div class="flex items-center gap-2 text-sm text-gray-700">
+                    <span class="font-semibold text-gray-900">{{ $finalProofFile->original_name ?: basename($finalProofFile->file_path) }}</span>
+                    <span class="text-gray-400 text-xs">v{{ $finalProofFile->version ?? 1 }}</span>
+                </div>
+                <a href="{{ route('manuscripts.preview', [$manuscript->id, $finalProofFile->id]) }}" target="_blank"
+                    class="text-gray-400 hover:text-indigo-600 transition" title="Preview File">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                    </svg>
+                </a>
             </div>
         @endif
 
