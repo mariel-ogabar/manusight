@@ -99,9 +99,9 @@ class ReviewerController extends Controller
 
         $reviewStatus = $pivotData->status ?? 'invited';
 
-        if ($reviewStatus === 'cancelled') {
-            return redirect()->route('reviewer.dashboard')->with('error', 'This review invitation has been cancelled or closed.');
-        }
+        //if ($reviewStatus === 'cancelled') {
+        //    return redirect()->route('reviewer.dashboard')->with('error', 'This review invitation has been cancelled or closed.');
+        //}
 
         if (!$stage) {
             $hasReachedReview = session('reached_review_' . $manuscript->id . '_round_' . $currentReviewRound, false) ||
