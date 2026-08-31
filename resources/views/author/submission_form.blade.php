@@ -68,6 +68,8 @@
             <form action="{{ route('manuscripts.store') }}" method="POST" enctype="multipart/form-data" id="submitManuscriptForm">
                 @csrf
 
+                <input type="hidden" name="journal_id" value="{{ request()->query('journal') }}">
+
                 <!-- STEP 1: Manuscript Details -->
                 <div class="form-step active" id="step-1">
                     <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
