@@ -7,6 +7,7 @@ use App\Models\Journal;
 use App\Models\Manuscript;
 use App\Models\PublicationIssue;
 use App\Notifications\ManuscriptNotification;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -271,58 +272,80 @@ class PublicationIssueController extends Controller
         $publishedAt = $request->date('published_at') ?? now()->toDateString();
         $journal = $issue->journal;
 
-        DB::transaction(function () use ($manuscripts, $journal, $issue, $publishedAt) {
-            $runningPage = 1;
+        // The doi column has a DB-level unique index specifically to catch
+        // a race between two concurrent publish() calls generating the
+        // same candidate DOI (see add_unique_index_to_manuscripts
+        // migration) — the do-while loop below only guards against
+        // duplicates within this single request. Wrapping the transaction
+        // lets a genuine collision surface as a normal flash message and
+        // an intact, unpublished issue the PD can just retry, instead of
+        // an uncaught QueryException reaching the browser as a raw error
+        // page while leaving the transaction's rollback state unclear to
+        // the user.
+        try {
+            DB::transaction(function () use ($manuscripts, $journal, $issue, $publishedAt) {
+                $runningPage = 1;
 
-            // Seed the DOI sequence the same way the old TwgController
-            // auto-generation did: continue from the highest existing
-            // numeric suffix for this journal, or the journal's configured
-            // start number if none exist yet.
-            $nextDoiNumber = null;
-            if ($journal?->doi_prefix) {
-                $latestWithDoi = Manuscript::where('journal_id', $journal->id)
-                    ->whereNotNull('doi')
-                    ->latest('id')
-                    ->first();
+                // Seed the DOI sequence the same way the old TwgController
+                // auto-generation did: continue from the highest existing
+                // numeric suffix for this journal, or the journal's configured
+                // start number if none exist yet.
+                $nextDoiNumber = null;
+                if ($journal?->doi_prefix) {
+                    $latestWithDoi = Manuscript::where('journal_id', $journal->id)
+                        ->whereNotNull('doi')
+                        ->latest('id')
+                        ->first();
 
-                $nextDoiNumber = ($latestWithDoi && preg_match('/\.(\d+)$/', $latestWithDoi->doi, $matches))
-                    ? intval($matches[1]) + 1
-                    : ($journal->doi_start_number ?? 1);
-            }
-
-            foreach ($manuscripts as $manuscript) {
-                $doi = $manuscript->doi;
-
-                if (!$doi && $journal?->doi_prefix) {
-                    do {
-                        $candidateDoi = "{$journal->doi_prefix}.{$journal->doi_year}.{$nextDoiNumber}";
-                        $exists = Manuscript::where('doi', $candidateDoi)->exists();
-                        if ($exists) {
-                            $nextDoiNumber++;
-                        }
-                    } while ($exists);
-
-                    $doi = $candidateDoi;
-                    $nextDoiNumber++;
+                    $nextDoiNumber = ($latestWithDoi && preg_match('/\.(\d+)$/', $latestWithDoi->doi, $matches))
+                        ? intval($matches[1]) + 1
+                        : ($journal->doi_start_number ?? 1);
                 }
 
-                $manuscript->update([
-                    'doi'            => $doi,
-                    'starting_page'  => $runningPage,
-                    'published_at'   => $publishedAt,
-                    'stage'          => 'publication',
+                foreach ($manuscripts as $manuscript) {
+                    $doi = $manuscript->doi;
+
+                    if (!$doi && $journal?->doi_prefix) {
+                        do {
+                            $candidateDoi = "{$journal->doi_prefix}.{$journal->doi_year}.{$nextDoiNumber}";
+                            $exists = Manuscript::where('doi', $candidateDoi)->exists();
+                            if ($exists) {
+                                $nextDoiNumber++;
+                            }
+                        } while ($exists);
+
+                        $doi = $candidateDoi;
+                        $nextDoiNumber++;
+                    }
+
+                    $manuscript->update([
+                        'doi'            => $doi,
+                        'starting_page'  => $runningPage,
+                        'published_at'   => $publishedAt,
+                        'stage'          => 'publication',
+                    ]);
+
+                    $runningPage += max((int) ($manuscript->page_count ?? 1), 1);
+
+                    $this->notifyPublished($manuscript, $issue);
+                }
+
+                $issue->update([
+                    'status'       => 'published',
+                    'published_at' => $publishedAt,
                 ]);
-
-                $runningPage += max((int) ($manuscript->page_count ?? 1), 1);
-
-                $this->notifyPublished($manuscript, $issue);
+            });
+        } catch (QueryException $e) {
+            // Unique constraint violation (SQLSTATE 23000) means the DOI
+            // race actually happened — everything above rolled back
+            // automatically, so the issue is still intact at
+            // ready_to_publish and safe to retry.
+            if ((int) $e->getCode() === 23000 || str_contains($e->getMessage(), 'Duplicate entry')) {
+                return back()->with('error', 'A DOI conflict occurred while publishing — this can happen if two publish actions ran at the same time. Nothing was changed; please try publishing again.');
             }
 
-            $issue->update([
-                'status'       => 'published',
-                'published_at' => $publishedAt,
-            ]);
-        });
+            throw $e;
+        }
 
         return back()->with('success', "{$issue->label()} published with {$manuscripts->count()} manuscript(s).");
     }
