@@ -107,8 +107,14 @@
                                     <span>{{ $manuscript->issue_number ?? '—' }}</span>
                                 </div>
                                 <div class="flex justify-between">
-                                    <span class="font-bold text-gray-900 uppercase tracking-wide">Starting Page</span>
-                                    <span>{{ $manuscript->starting_page ?? '—' }}</span>
+                                    <span class="font-bold text-gray-900 uppercase tracking-wide">Pages</span>
+                                    <span>
+                                        @if($manuscript->starting_page && $manuscript->ending_page)
+                                            {{ $manuscript->starting_page }}–{{ $manuscript->ending_page }}
+                                        @else
+                                            {{ $manuscript->starting_page ?? '—' }}
+                                        @endif
+                                    </span>
                                 </div>
                                 <div class="flex justify-between">
                                     <span class="font-bold text-gray-900 uppercase tracking-wide">Published</span>
@@ -126,6 +132,21 @@
                                 @endif
                             </div>
                         </div>
+
+                        @if($isPublished)
+                            <div class="bg-white p-6 shadow sm:rounded-lg space-y-3">
+                                <div class="flex items-center justify-between border-b pb-3">
+                                    <h3 class="text-lg font-bold text-gray-900">How to Cite</h3>
+                                    <button type="button" onclick="copyAuthorCitation(this)"
+                                        class="text-xs font-semibold text-[#11244E] hover:underline cursor-pointer">
+                                        Copy
+                                    </button>
+                                </div>
+                                <p id="author-citation-text" class="text-xs text-gray-600 leading-relaxed">
+                                    {{ $manuscript->citation }}
+                                </p>
+                            </div>
+                        @endif
                     </div>
                 </div>
 
@@ -133,4 +154,17 @@
         </div>
 
     </div>
+
+    @if($isPublished)
+        <script>
+            function copyAuthorCitation(button) {
+                const text = document.getElementById('author-citation-text').innerText;
+                navigator.clipboard.writeText(text).then(function() {
+                    const original = button.innerText;
+                    button.innerText = 'Copied!';
+                    setTimeout(function() { button.innerText = original; }, 1200);
+                });
+            }
+        </script>
+    @endif
 </x-app-layout>

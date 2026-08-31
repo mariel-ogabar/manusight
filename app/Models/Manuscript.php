@@ -122,4 +122,50 @@ class Manuscript extends Model
     {
         return $this->hasMany(\App\Models\Review::class, 'manuscript_id');
     }
+
+    /**
+     * A citable reference string for this manuscript — author(s), title,
+     * journal, volume(issue), page range, year, and DOI, in that order.
+     * Purely computed/presentation logic: nothing here is stored, since
+     * every piece already lives on the manuscript, its author, its
+     * co-authors, or its journal. Only meaningful once published (or at
+     * least once starting_page/ending_page are set), but works with
+     * whatever's available — missing pieces are simply omitted rather
+     * than shown as blanks or placeholders.
+     */
+    public function getCitationAttribute(): string
+    {
+        $authorNames = collect([
+            $this->user
+                ? trim("{$this->user->last_name}, {$this->user->first_name}")
+                : null,
+        ])
+            ->merge($this->coAuthors->pluck('name'))
+            ->filter()
+            ->implode(', ');
+
+        $pages = $this->starting_page
+            ? ($this->ending_page ? "{$this->starting_page}–{$this->ending_page}" : (string) $this->starting_page)
+            : null;
+
+        $issueLabel = $this->volume
+            ? "Vol. {$this->volume}" . ($this->issue_number ? ", No. {$this->issue_number}" : '')
+            : null;
+
+        $year = $this->published_at
+            ? \Carbon\Carbon::parse($this->published_at)->format('Y')
+            : null;
+
+        $parts = array_filter([
+            $authorNames ?: null,
+            $this->title ? "\"{$this->title}\"" : null,
+            $this->journal?->title,
+            $issueLabel,
+            $pages ? "pp. {$pages}" : null,
+            $year,
+            $this->doi ? "https://doi.org/{$this->doi}" : null,
+        ]);
+
+        return implode('. ', $parts) . '.';
+    }
 }

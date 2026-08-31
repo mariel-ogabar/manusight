@@ -56,7 +56,13 @@
                                 </td>
                                 <td class="px-5 py-3 text-gray-600">{{ $manuscript->doi ?? '—' }}</td>
                                 <td class="px-5 py-3 text-gray-600">{{ $manuscript->license ?? '—' }}</td>
-                                <td class="px-5 py-3 text-gray-600">{{ $manuscript->starting_page ?? '—' }}</td>
+                                <td class="px-5 py-3 text-gray-600">
+                                    @if($manuscript->starting_page && $manuscript->ending_page)
+                                        {{ $manuscript->starting_page }}–{{ $manuscript->ending_page }}
+                                    @else
+                                        {{ $manuscript->starting_page ?? '—' }}
+                                    @endif
+                                </td>
                                 <td class="px-5 py-3 text-gray-600">
                                     {{ $manuscript->published_at ? \Carbon\Carbon::parse($manuscript->published_at)->format('M d, Y') : '—' }}
                                 </td>
@@ -75,10 +81,27 @@
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                                             </a>
                                         @endif
+                                        <button type="button" onclick="toggleCitation({{ $manuscript->id }})"
+                                            class="text-gray-500 font-semibold hover:text-[#11244E] cursor-pointer">
+                                            Cite
+                                        </button>
                                         <a href="{{ route('publication-director.manuscripts.publication-details.edit', $manuscript) }}"
                                             class="text-[#11244E] font-semibold hover:underline">
                                             View Details
                                         </a>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr id="citation-row-{{ $manuscript->id }}" class="hidden bg-gray-50">
+                                <td colspan="6" class="px-5 py-3">
+                                    <div class="flex items-start justify-between gap-3">
+                                        <p id="citation-text-{{ $manuscript->id }}" class="text-[11px] text-gray-600 leading-relaxed">
+                                            {{ $manuscript->citation }}
+                                        </p>
+                                        <button type="button" onclick="copyCitation({{ $manuscript->id }}, this)"
+                                            class="flex-shrink-0 text-[11px] font-semibold text-[#11244E] hover:underline cursor-pointer">
+                                            Copy
+                                        </button>
                                     </div>
                                 </td>
                             </tr>
@@ -99,4 +122,19 @@
         @endforelse
 
     </div>
+
+    <script>
+        function toggleCitation(manuscriptId) {
+            document.getElementById(`citation-row-${manuscriptId}`).classList.toggle('hidden');
+        }
+
+        function copyCitation(manuscriptId, button) {
+            const text = document.getElementById(`citation-text-${manuscriptId}`).innerText;
+            navigator.clipboard.writeText(text).then(function() {
+                const original = button.innerText;
+                button.innerText = 'Copied!';
+                setTimeout(function() { button.innerText = original; }, 1200);
+            });
+        }
+    </script>
 </x-app-layout>
