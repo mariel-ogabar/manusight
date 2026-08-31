@@ -8,7 +8,7 @@
     <div class="py-6 px-4 sm:px-6 max-w-7xl mx-auto w-full">
 
         <!-- Back to Dashboard -->
-        <a href="{{ route('twg.dashboard') }}"
+        <a href="{{ auth()->user()->hasRole('twg_coordinator') ? route('twg.journals.manuscripts', $manuscript->journal_id) : route('twg.dashboard') }}"
            class="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#11244E] transition-colors mb-4">
 
             <svg xmlns="http://www.w3.org/2000/svg"
