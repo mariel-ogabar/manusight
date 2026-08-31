@@ -161,24 +161,6 @@
                     <!-- Right: Author Navigation, Date, Notifications, Profile -->
                     <div class="flex items-center gap-4 sm:gap-6 ml-auto">
 
-                        @if($user && $user->hasRole('author'))
-                            <div class="hidden md:flex items-center gap-5 text-sm font-medium">
-                                <a
-                                    href="{{ route('author.home') }}"
-                                    class="{{ request()->routeIs('author.home', 'author.journals.*') ? 'text-[#11244E] font-semibold' : 'text-gray-500 hover:text-[#11244E]' }} transition"
-                                >
-                                    Home
-                                </a>
-
-                                <a
-                                    href="{{ route('dashboard') }}"
-                                    class="{{ request()->routeIs('dashboard') ? 'text-[#11244E] font-semibold' : 'text-gray-500 hover:text-[#11244E]' }} transition"
-                                >
-                                    My Dashboard
-                                </a>
-                            </div>
-                        @endif
-
                         <div class="hidden md:block text-sm text-gray-500 font-medium">
                             {{ now()->format('D, M d, Y') }}
                         </div>

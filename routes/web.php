@@ -85,6 +85,9 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
         Route::get('/journals/{journal}', [AuthorJournalController::class, 'show'])
             ->name('journals.show');
 
+        Route::get('/journals/{journal}/manuscripts', [AuthorJournalController::class, 'manuscripts'])
+            ->name('journals.manuscripts');
+
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [AuthorWorkflowController::class, 'show'])
             ->name('manuscripts.stage');
 
