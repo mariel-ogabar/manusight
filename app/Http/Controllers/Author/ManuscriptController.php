@@ -164,6 +164,17 @@ class ManuscriptController extends Controller
         ])->with('success', 'Manuscript submitted successfully!');
     }
 
+    public function create(Request $request)
+    {
+        $selectedJournalId = $request->query('journal');
+        $journals = Journal::with('subjectAreas')->where('is_active', true)->get();
+        
+        $journal = $selectedJournalId ? Journal::with('subjectAreas')->find($selectedJournalId) : null;
+        $initialSubjectAreas = $journal ? $journal->subjectAreas : \App\Models\SubjectArea::all();
+
+        return view('author.submission_form', compact('journals', 'initialSubjectAreas', 'selectedJournalId', 'journal'));
+    }
+
     public function storeRevision(Request $request, Manuscript $manuscript)
     {
         if ($manuscript->user_id !== Auth::id()) {

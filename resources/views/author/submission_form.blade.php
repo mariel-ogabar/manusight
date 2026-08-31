@@ -13,13 +13,17 @@
         $user = auth()->user();
         $authorProfile = $user ? $user->authorProfile : null;
         $journals = \App\Models\Journal::with('subjectAreas')->where('is_active', true)->get();
-        $allSubjectAreas = \App\Models\SubjectArea::all();
+
+        $selectedJournalId = request()->query('journal');
+        $selectedJournal = $selectedJournalId ? $journals->firstWhere('id', $selectedJournalId) : null;
+        
+        $allSubjectAreas = $selectedJournal ? $selectedJournal->subjectAreas : \App\Models\SubjectArea::all();
     @endphp
 
     <div class="py-6 px-4 sm:px-6 max-w-4xl mx-auto w-full font-sans text-sm">
         
         <!-- MAIN FORM CONTAINER -->
-        <div id="formContainer">
+        <div id="formContainer" data-journals='@json($journals)'>
             <!-- Back Link -->
             <a href="{{ route('dashboard') }}" class="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#11244E] transition-colors mb-4">
                 <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -71,11 +75,13 @@
                         
                         <div class="space-y-4">
                             <div>
-                                <label class="block text-xs font-medium text-gray-700 mb-1">Target Journal <span class="text-gray-400 font-normal">(optional)</span></label>
-                                <select name="journal_id" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none bg-white">
-                                    <option value="" selected>Select a journal to submit to...</option>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">Target Journal <span class="text-red-500">*</span></label>
+                                <select id="journalSelect" class="w-full border border-gray-300 bg-gray-50 text-gray-700 rounded-lg px-3 py-2 text-xs focus:ring-0 outline-none cursor-not-allowed" disabled>
+                                    <option value="" disabled>Select a journal to submit to...</option>
                                     @foreach($journals as $journal)
-                                        <option value="{{ $journal->id }}">{{ $journal->title }}</option>
+                                        <option value="{{ $journal->id }}" @selected(old('journal_id', $selectedJournalId) == $journal->id)>
+                                            {{ $journal->title }}
+                                        </option>
                                     @endforeach
                                 </select>
                             </div>
@@ -99,8 +105,8 @@
                                 <label class="block text-xs font-medium text-gray-700 mb-1">Subject Area <span class="text-red-500">*</span></label>
                                 <select name="subject_area_id" id="subjectAreaSelect" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none bg-white" required>
                                     <option value="" disabled selected>Subject area...</option>
-                                    @foreach($allSubjectAreas as $area)
-                                        <option value="{{ $area->id }}">{{ $area->name }}</option>
+                                    @foreach($initialSubjectAreas as $area)
+                                        <option value="{{ $area->id }}" @selected(old('subject_area_id') == $area->id)>{{ $area->name }}</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -755,6 +761,43 @@
                 finalSubmitBtn.disabled = false;
                 finalSubmitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
             });
+
+            // I-pass ang lahat ng journals at subject areas mula sa PHP papunta sa JavaScript
+            const formContainer = document.getElementById('formContainer');
+            const journalsData = JSON.parse(formContainer.getAttribute('data-journals'));
+
+            const journalSelect = document.getElementById('journalSelect');
+            const subjectAreaSelect = document.getElementById('subjectAreaSelect');
+
+            function updateSubjectAreas(journalId, preselectedSubjectId = null) {
+                subjectAreaSelect.innerHTML = '<option value="" disabled selected>Subject area...</option>';
+                
+                if (!journalId) return;
+
+                const selectedJournal = journalsData.find(j => j.id == journalId);
+                if (selectedJournal && selectedJournal.subject_areas) {
+                    selectedJournal.subject_areas.forEach(area => {
+                        const option = document.createElement('option');
+                        option.value = area.id;
+                        option.textContent = area.name;
+                        if (preselectedSubjectId && area.id == preselectedSubjectId) {
+                            option.selected = true;
+                        }
+                        subjectAreaSelect.appendChild(option);
+                    });
+                }
+            }
+
+            if (journalSelect) {
+                journalSelect.addEventListener('change', function() {
+                    updateSubjectAreas(this.value);
+                });
+
+                if (journalSelect.value) {
+                    const oldSubjectArea = "{{ old('subject_area_id') }}";
+                    updateSubjectAreas(journalSelect.value, oldSubjectArea);
+                }
+            }
         });
     </script>
 </x-app-layout>
