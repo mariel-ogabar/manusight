@@ -116,14 +116,9 @@
 
         <!-- Manuscripts by Journal Section -->
          <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-6 mt-5">
-            <div class="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div>
-                    <h2 class="text-lg font-bold text-gray-900">My Manuscripts by Journal</h2>
-                    <p class="text-gray-500 text-xs">Each journal's manuscripts are kept separate — pick a journal to view its manuscripts.</p>
-                </div>
-                <a href="{{ route('manuscript.create') }}" class="inline-flex items-center justify-center bg-[#11244E] hover:bg-[#1E386B] text-white font-semibold py-2 px-4 rounded-xl transition duration-150 ease-in-out text-xs shadow-sm whitespace-nowrap">
-                    + Submit Manuscript
-                </a>
+            <div class="mb-4">
+                <h2 class="text-lg font-bold text-gray-900">My Manuscripts by Journal</h2>
+                <p class="text-gray-500 text-xs">Each journal's manuscripts are kept separate — pick a journal to view its manuscripts.</p>
             </div>
 
             <!-- Search Row -->
