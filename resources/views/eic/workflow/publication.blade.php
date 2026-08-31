@@ -72,6 +72,10 @@
                         <dl class="grid grid-cols-2 gap-x-6 gap-y-1 text-xs text-emerald-900">
                             <dt class="font-semibold">DOI</dt>
                             <dd>{{ $manuscript->doi ?? '—' }}</dd>
+                            <dt class="font-semibold">Volume</dt>
+                            <dd>{{ $manuscript->volume ?? '—' }}</dd>
+                            <dt class="font-semibold">Issue</dt>
+                            <dd>{{ $manuscript->issue_number ?? '—' }}</dd>
                             <dt class="font-semibold">Starting page</dt>
                             <dd>{{ $manuscript->starting_page ?? '—' }}</dd>
                             <dt class="font-semibold">Published</dt>

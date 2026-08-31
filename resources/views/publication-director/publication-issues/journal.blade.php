@@ -38,10 +38,6 @@
             <p class="text-gray-500 mt-1 text-sm">
                 Assemble ready-for-publication manuscripts into volume/issue batches and publish them together.
             </p>
-            <a href="{{ route('publication-director.publication-issues.published', $journal) }}"
-                class="inline-flex items-center text-xs font-semibold text-[#11244E] hover:underline mt-2">
-                View all published manuscripts for this journal →
-            </a>
         </div>
 
         <!-- FLOW GUIDE — purely informational, shows the 4 statuses an issue
@@ -216,6 +212,12 @@
              send to layout, reopen, publish. -->
         @foreach($journal->publicationIssues as $issue)
             @unless($issue->isPublished())
+            @php
+                // Needed here (not just on the TWG side) so the PD can
+                // actually open the combined issue file before approving
+                // it via Publish, instead of deciding blind.
+                $combinedFile = $issue->combinedFile();
+            @endphp
             <div id="manageModal-{{ $issue->id }}" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden backdrop-blur-xs">
                 <div class="bg-white rounded-2xl shadow-2xl border border-gray-100 w-full max-w-lg mx-4 overflow-hidden max-h-[85vh] flex flex-col">
                     <div class="px-6 pt-6 pb-4 border-b border-gray-100 flex items-center justify-between">
@@ -252,11 +254,32 @@
                                 </button>
                             </form>
                         @elseif($issue->isLayoutInProgress())
-                            <span class="text-[11px] text-gray-500 italic">
-                                Waiting on TWG Coordinator to approve the combined issue file.
-                            </span>
+                            <div class="flex items-center gap-2">
+                                <span class="text-[11px] text-gray-500 italic">
+                                    Waiting on TWG Coordinator to approve the combined issue file.
+                                </span>
+                                @if($combinedFile)
+                                    <a href="{{ route('files.stream', $combinedFile->id) }}" target="_blank"
+                                        class="text-gray-400 hover:text-indigo-600 transition flex-shrink-0" title="Preview File">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                        </svg>
+                                    </a>
+                                @endif
+                            </div>
                         @elseif($issue->isReadyToPublish())
                             <div class="flex items-center gap-2">
+                                @if($combinedFile)
+                                    <a href="{{ route('files.stream', $combinedFile->id) }}" target="_blank"
+                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#11244E] border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                        </svg>
+                                        Preview File
+                                    </a>
+                                @endif
                                 <button type="button"
                                     onclick="document.getElementById('reopen-modal-{{ $issue->id }}').classList.remove('hidden')"
                                     class="px-3 py-1.5 text-xs font-semibold text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors cursor-pointer">
