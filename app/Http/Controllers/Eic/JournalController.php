@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Eic;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Eic\UpdateJournalRequest as EicUpdateJournalRequest;
 use App\Models\Journal;
+use App\Models\Manuscript;
+use Illuminate\Http\Request;
 
 class JournalController extends Controller
 {
@@ -46,6 +48,36 @@ class JournalController extends Controller
         return redirect()
             ->route('eic.journals.index')
             ->with('success', 'Journal updated successfully!');
+    }
+
+    /**
+     * List manuscripts submitted to a single journal, so an EIC who
+     * oversees multiple journals never sees manuscripts mixed together
+     * across journals.
+     */
+    public function manuscripts(Request $request, Journal $journal)
+    {
+        $this->authorize('update', $journal);
+
+        $query = Manuscript::where('journal_id', $journal->id)
+            ->with(['user', 'journal', 'feedbacks'])
+            ->latest();
+
+        if ($request->filled('search')) {
+            $search = $request->input('search');
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                  ->orWhere('reference_no', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('stage')) {
+            $query->where('stage', $request->input('stage'));
+        }
+
+        $manuscripts = $query->get();
+
+        return view('eic.journals.manuscripts', compact('journal', 'manuscripts'));
     }
 
     /**

@@ -174,6 +174,9 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
         Route::get('/journals/{journal}', [EicJournalController::class, 'show'])
             ->name('journals.show');
 
+        Route::get('/journals/{journal}/manuscripts', [EicJournalController::class, 'manuscripts'])
+            ->name('journals.manuscripts');
+
         Route::get('/journals/{journal}/edit', [EicJournalController::class, 'edit'])
             ->name('journals.edit');
 
