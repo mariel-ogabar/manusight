@@ -206,6 +206,47 @@ class PublicationIssueController extends Controller
     }
 
     /**
+     * Send an approved-but-not-yet-published issue back to the TWG
+     * Coordinator for corrections. Fills the gap where, before this
+     * method existed, an issue that reached ready_to_publish had no way
+     * back to layout_in_progress — the PD's only options were to publish
+     * an issue they'd spotted a problem in, or leave it stuck. Clears the
+     * approval so approveLayout() must be re-run on the corrected file;
+     * keeps the same assigned Typesetter rather than forcing a
+     * reassignment for what's usually a small fix.
+     */
+    public function reopenLayout(Request $request, PublicationIssue $issue)
+    {
+        if (!$issue->isReadyToPublish()) {
+            return back()->with('error', 'Only an issue that is ready to publish can be reopened for corrections.');
+        }
+
+        $request->validate([
+            'reason' => 'nullable|string|max:2000',
+        ]);
+
+        $issue->update([
+            'status'             => 'layout_in_progress',
+            'layout_approved_at' => null,
+            'layout_approved_by' => null,
+        ]);
+
+        if ($coordinator = $issue->journal?->twgCoordinator) {
+            $message = $request->filled('reason')
+                ? "{$issue->label()} was sent back for corrections: {$request->reason}"
+                : "{$issue->label()} was sent back for corrections before publishing.";
+
+            $coordinator->notify(new ManuscriptNotification(
+                $message,
+                route('twg.publication-issues.index'),
+                'View Issue'
+            ));
+        }
+
+        return back()->with('success', "{$issue->label()} reopened for corrections.");
+    }
+
+    /**
      * Publish an issue whose combined layout file has been approved by
      * the TWG Coordinator: assign every attached manuscript a sequential
      * starting_page and a unique DOI, set published_at and stage, lock the
