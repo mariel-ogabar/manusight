@@ -138,6 +138,7 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
         // twg.issues.* (the TWG bug-ticket "Issue" model).
         Route::get('/publication-issues', [PublicationIssueController::class, 'index'])->name('publication-issues.index');
         Route::get('/publication-issues/journal/{journal}', [PublicationIssueController::class, 'showJournal'])->name('publication-issues.journal');
+        Route::get('/publication-issues/{issue}', [PublicationIssueController::class, 'show'])->name('publication-issues.show');
         Route::post('/publication-issues', [PublicationIssueController::class, 'store'])->name('publication-issues.store');
         Route::post('/publication-issues/{issue}/manuscripts', [PublicationIssueController::class, 'attachManuscript'])->name('publication-issues.attach');
         Route::delete('/publication-issues/{issue}/manuscripts/{manuscript}', [PublicationIssueController::class, 'detachManuscript'])->name('publication-issues.detach');

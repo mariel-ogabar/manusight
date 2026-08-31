@@ -130,15 +130,14 @@
                             <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                                 <div class="flex items-center gap-2">
                                     {{-- Always available, on every issue regardless of status:
-                                         a READ-ONLY look at the manuscripts under this issue.
-                                         No attach/send-to-layout/publish controls live here. --}}
-                                    <button type="button" onclick="openViewModal({{ $issue->id }})"
-                                        class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors cursor-pointer">
+                                         navigates to the issue's own read-only page. --}}
+                                    <a href="{{ route('publication-director.publication-issues.show', $issue) }}"
+                                        class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">
                                         View
                                         <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
                                         </svg>
-                                    </button>
+                                    </a>
 
                                     {{-- Only shown while the issue still needs work — hidden once
                                          it's published, since there's nothing left to manage. --}}
@@ -211,85 +210,6 @@
                 </form>
             </div>
         </div>
-
-        <!-- VIEW MODAL (one per issue, ALL statuses) — read-only. Shows the
-             status and the manuscripts attached, nothing else. If the issue
-             isn't published yet, a banner says so and links to the Manage
-             panel instead of hiding the management controls in here. -->
-        @foreach($journal->publicationIssues as $issue)
-            <div id="viewModal-{{ $issue->id }}" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden backdrop-blur-xs">
-                <div class="bg-white rounded-2xl shadow-2xl border border-gray-100 w-full max-w-lg mx-4 overflow-hidden max-h-[85vh] flex flex-col">
-                    <div class="px-6 pt-6 pb-4 border-b border-gray-100 flex items-center justify-between">
-                        <div>
-                            <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wide mb-0.5">Issue Details</p>
-                            <h3 class="text-xl font-bold text-gray-900">{{ $issue->label() }}</h3>
-                            <p class="text-xs text-gray-500 mt-0.5">{{ $journal->title }}</p>
-                        </div>
-                        <button type="button" onclick="closeViewModal({{ $issue->id }})" class="text-gray-400 hover:text-gray-600 cursor-pointer">
-                            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                            </svg>
-                        </button>
-                    </div>
-
-                    <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
-                        @if($issue->isDraft())
-                            <span class="px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-700 rounded-full uppercase">Draft</span>
-                        @elseif($issue->isLayoutInProgress())
-                            <span class="px-2 py-0.5 text-[10px] font-bold bg-sky-100 text-sky-700 rounded-full uppercase">Awaiting Layout</span>
-                        @elseif($issue->isReadyToPublish())
-                            <span class="px-2 py-0.5 text-[10px] font-bold bg-violet-100 text-violet-700 rounded-full uppercase">Ready to Publish</span>
-                        @else
-                            <span class="px-2 py-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-700 rounded-full uppercase">Published</span>
-                        @endif
-
-                        @if($issue->isPublished())
-                            <span class="text-[11px] text-gray-500">
-                                Published {{ \Carbon\Carbon::parse($issue->published_at)->format('M d, Y') }}
-                            </span>
-                        @endif
-                    </div>
-
-                    @unless($issue->isPublished())
-                        <div class="px-6 py-3 bg-amber-50 border-b border-amber-100 text-[11px] text-amber-800 flex items-center justify-between gap-3">
-                            <span>This issue hasn't been published yet.</span>
-                            <button type="button"
-                                onclick="closeViewModal({{ $issue->id }}); openManageModal({{ $issue->id }})"
-                                class="flex-shrink-0 text-[#11244E] font-semibold hover:underline whitespace-nowrap">
-                                Manage this issue →
-                            </button>
-                        </div>
-                    @endunless
-
-                    <div class="divide-y divide-gray-100 overflow-y-auto">
-                        @forelse($issue->manuscripts as $manuscript)
-                            <div class="px-6 py-2.5 flex items-center justify-between text-xs">
-                                <div>
-                                    <span class="font-semibold text-gray-900">{{ $manuscript->reference_no }}</span>
-                                    <span class="text-gray-500">— {{ $manuscript->title }}</span>
-                                    @if($issue->isPublished())
-                                        <span class="text-gray-400 ml-2">
-                                            DOI: {{ $manuscript->doi ?? '—' }} · p.{{ $manuscript->starting_page ?? '—' }}
-                                            @if($manuscript->license)
-                                                · {{ $manuscript->license }}
-                                            @endif
-                                        </span>
-                                    @endif
-                                </div>
-                                <a href="{{ route('publication-director.manuscripts.publication-details.edit', $manuscript) }}"
-                                    class="text-[#11244E] font-semibold hover:underline flex-shrink-0 ml-3">
-                                    View Details
-                                </a>
-                            </div>
-                        @empty
-                            <div class="px-6 py-4 text-center text-xs text-gray-400">
-                                No manuscripts attached yet.
-                            </div>
-                        @endforelse
-                    </div>
-                </div>
-            </div>
-        @endforeach
 
         <!-- MANAGE MODAL (one per issue, only issues NOT yet published) —
              everything that changes state: attach/detach manuscripts,
@@ -488,18 +408,22 @@
         function closeCreateModal(journalId) {
             document.getElementById(`createModal-${journalId}`).classList.add('hidden');
         }
-        function openViewModal(issueId) {
-            document.getElementById(`viewModal-${issueId}`).classList.remove('hidden');
-        }
-        function closeViewModal(issueId) {
-            document.getElementById(`viewModal-${issueId}`).classList.add('hidden');
-        }
         function openManageModal(issueId) {
             document.getElementById(`manageModal-${issueId}`).classList.remove('hidden');
         }
         function closeManageModal(issueId) {
             document.getElementById(`manageModal-${issueId}`).classList.add('hidden');
         }
+
+        // Deep link from the per-issue View page's "Manage this issue →"
+        // link: /publication-issues/journal/{journal}?manage={issueId}
+        // opens straight into that issue's Manage panel on load.
+        document.addEventListener('DOMContentLoaded', function() {
+            const manageId = new URLSearchParams(window.location.search).get('manage');
+            if (manageId && document.getElementById(`manageModal-${manageId}`)) {
+                openManageModal(manageId);
+            }
+        });
 
         document.addEventListener('DOMContentLoaded', function() {
             const notification = document.getElementById('successNotification');

@@ -55,6 +55,22 @@ class PublicationIssueController extends Controller
     }
 
     /**
+     * Single issue's own page — the per-publication "View" destination.
+     * Read-only: status plus the manuscripts attached to this one issue,
+     * each with a View Details link through to its publication-details
+     * page. Management actions (attach, send to layout, publish, etc.)
+     * are NOT here — those stay on showJournal()'s Manage panel, reached
+     * via the "Manage this issue" link below when the issue isn't
+     * published yet.
+     */
+    public function show(PublicationIssue $issue)
+    {
+        $issue->load('journal', 'manuscripts');
+
+        return view('publication-director.publication-issues.show', compact('issue'));
+    }
+
+    /**
      * Create a new draft issue for a journal.
      *
      * The volume/issue_number uniqueness check is done here via a scoped
