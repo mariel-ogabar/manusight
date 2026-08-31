@@ -1,4 +1,3 @@
-```yaml
 # PHP as Linux Web App on Azure
 # Build, package and deploy your PHP project to Azure Linux Web App.
 
@@ -18,7 +17,7 @@ variables:
   # Environment name
   environmentName: 'manusight-app'
 
-  # Root folder under which your composer.json and package.json are available
+  # Root folder containing composer.json and package.json
   rootFolder: $(System.DefaultWorkingDirectory)
 
 stages:
@@ -26,6 +25,7 @@ stages:
 # ============================================================
 # BUILD STAGE
 # ============================================================
+
 - stage: Build
   displayName: Build stage
 
@@ -43,6 +43,7 @@ stages:
     # --------------------------------------------------------
     # PHP
     # --------------------------------------------------------
+
     - script: |
         sudo update-alternatives --set php /usr/bin/php$(phpVersion)
         sudo update-alternatives --set phar /usr/bin/phar$(phpVersion)
@@ -57,6 +58,7 @@ stages:
     # --------------------------------------------------------
     # Composer
     # --------------------------------------------------------
+
     - script: |
         composer install \
           --no-interaction \
@@ -68,6 +70,7 @@ stages:
     # --------------------------------------------------------
     # Node.js
     # --------------------------------------------------------
+
     - task: UseNode@1
       inputs:
         version: '20.x'
@@ -76,40 +79,79 @@ stages:
     # --------------------------------------------------------
     # Frontend / Vite
     # --------------------------------------------------------
+
     - script: |
-        echo "Node version:"
+        set -e
+
+        echo "========================================"
+        echo "Node version"
+        echo "========================================"
         node --version
 
-        echo "NPM version:"
+        echo "========================================"
+        echo "NPM version"
+        echo "========================================"
         npm --version
 
-        echo "Installing frontend dependencies..."
+        echo "========================================"
+        echo "Installing frontend dependencies"
+        echo "========================================"
+
+        unset NODE_ENV
         npm ci --include=dev
 
-        echo "Checking Vite installation..."
+        echo "========================================"
+        echo "Checking node_modules"
+        echo "========================================"
+
+        test -d node_modules
+        echo "node_modules exists."
+
+        echo "========================================"
+        echo "Checking Vite installation"
+        echo "========================================"
+
         if [ ! -f "node_modules/.bin/vite" ]; then
           echo "ERROR: Vite was not installed."
+          echo ""
           echo "Contents of node_modules/.bin:"
           ls -la node_modules/.bin || true
+          echo ""
+          echo "Installed npm dependencies:"
+          npm ls --depth=0 || true
           exit 1
         fi
 
-        echo "Vite found:"
+        echo "Vite found."
+
         ./node_modules/.bin/vite --version
 
-        echo "Building frontend assets..."
+        echo "========================================"
+        echo "Building frontend assets"
+        echo "========================================"
+
         npm run build
 
-        echo "Frontend build completed successfully."
+        echo "========================================"
+        echo "Frontend build completed successfully"
+        echo "========================================"
 
         echo "Checking generated assets..."
+
+        if [ ! -d "public/build" ]; then
+          echo "ERROR: public/build was not generated."
+          exit 1
+        fi
+
         ls -la public/build
+
       workingDirectory: $(rootFolder)
       displayName: 'Build frontend assets'
 
     # --------------------------------------------------------
     # Archive
     # --------------------------------------------------------
+
     - task: ArchiveFiles@2
       displayName: 'Archive files'
       inputs:
@@ -122,6 +164,7 @@ stages:
     # --------------------------------------------------------
     # Upload artifact
     # --------------------------------------------------------
+
     - upload: '$(Build.ArtifactStagingDirectory)/$(Build.BuildId).zip'
       displayName: 'Upload package'
       artifact: drop
@@ -130,6 +173,7 @@ stages:
 # ============================================================
 # DEPLOY STAGE
 # ============================================================
+
 - stage: Deploy
   displayName: 'Deploy Web App'
 
@@ -147,15 +191,12 @@ stages:
     strategy:
       runOnce:
         deploy:
-
           steps:
 
           - task: AzureWebApp@1
             displayName: 'Deploy Azure Web App : manusight-app'
-
             inputs:
               azureSubscription: $(azureSubscription)
               appName: $(webAppName)
               appType: webAppLinux
               package: '$(Pipeline.Workspace)/drop/$(Build.BuildId).zip'
-```
