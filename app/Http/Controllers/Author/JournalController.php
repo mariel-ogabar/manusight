@@ -52,6 +52,23 @@ class JournalController extends Controller
 
         $manuscripts = $query->get();
 
-        return view('author.journals.manuscripts', compact('journal', 'manuscripts'));
+        // Stage counters for this journal, scoped to the current author and
+        // unaffected by the search/stage filters above so the cards always
+        // reflect the journal's full totals.
+        $baseCounts = $user->manuscripts()->where('journal_id', $journal->id);
+
+        $totalCount = (clone $baseCounts)->count();
+        $underReviewCount = (clone $baseCounts)->whereIn('stage', ['initial_assessment', 'peer_review', 'revision'])->count();
+        $productionCount = (clone $baseCounts)->whereIn('stage', ['production', 'twg_endorsement'])->count();
+        $publishedCount = (clone $baseCounts)->where('stage', 'publication')->count();
+
+        return view('author.journals.manuscripts', compact(
+            'journal',
+            'manuscripts',
+            'totalCount',
+            'underReviewCount',
+            'productionCount',
+            'publishedCount'
+        ));
     }
 }
