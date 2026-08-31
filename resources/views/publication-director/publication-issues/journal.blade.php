@@ -452,6 +452,12 @@
                                     </select>
                                     <input type="text" name="doi" placeholder="DOI (optional)"
                                         class="w-40 text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#11244E]">
+                                    <select name="license" class="w-36 text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#11244E]">
+                                        <option value="">License (optional)</option>
+                                        @foreach(\App\Http\Controllers\PublicationDirector\PublicationIssueController::LICENSES as $option)
+                                            <option value="{{ $option }}">{{ $option }}</option>
+                                        @endforeach
+                                    </select>
                                     <button type="submit" class="px-3 py-1.5 text-xs font-semibold text-white bg-[#11244E] rounded-lg hover:bg-opacity-90 cursor-pointer">
                                         Attach
                                     </button>

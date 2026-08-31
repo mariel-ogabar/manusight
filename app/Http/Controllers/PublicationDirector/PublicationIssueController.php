@@ -14,6 +14,21 @@ use Illuminate\Validation\Rule;
 class PublicationIssueController extends Controller
 {
     /**
+     * Canonical license option set — shared by attachManuscript(),
+     * publish()'s pre-flight check, and updateMetadata() so the three
+     * places that touch `license` can't drift out of sync with each
+     * other (previously only updateMetadata's inline validation rule
+     * enumerated these).
+     */
+    public const LICENSES = [
+        'CC BY 4.0',
+        'CC BY-NC 4.0',
+        'CC BY-NC-ND 4.0',
+        'CC BY-SA 4.0',
+        'All Rights Reserved',
+    ];
+
+    /**
      * List every journal as a row (title, issue count, etc.) so the PD can
      * pick which journal's issues to work on. Each row links through to
      * showJournal() rather than dumping every journal's issues on one page.
@@ -131,11 +146,15 @@ class PublicationIssueController extends Controller
      * it at the end of that issue's current ordering. Only meaningful for
      * draft issues — a published issue is locked (see publish()).
      *
-     * DOI is entered manually here rather than auto-generated at publish
-     * time: it's a permanent identifier that doesn't depend on the
-     * issue's final page ordering, so setting (and catching typos in) it
-     * before the combined layout file is built is safer than fixing it
-     * after TWG has already typeset the DOI onto the manuscript's pages.
+     * DOI and license are both entered manually here rather than at
+     * publish time: they're permanent, citable attributes that don't
+     * depend on the issue's final page ordering, so setting them (and
+     * catching mistakes) before the combined layout file is built is
+     * safer than fixing them after TWG has already typeset the issue.
+     * Neither is required here, though — publish() enforces license is
+     * set by the time the issue actually goes out (see its pre-flight
+     * check below); a PD who forgets can still fix it via the
+     * publication-details edit screen before publishing.
      */
     public function attachManuscript(Request $request, PublicationIssue $issue)
     {
@@ -146,6 +165,7 @@ class PublicationIssueController extends Controller
         $validated = $request->validate([
             'manuscript_id' => 'required|exists:manuscripts,id',
             'doi'           => ['nullable', 'string', 'max:255', Rule::unique('manuscripts', 'doi')],
+            'license'       => ['nullable', Rule::in(self::LICENSES)],
         ], [
             'doi.unique' => 'That DOI is already assigned to another manuscript.',
         ]);
@@ -171,6 +191,7 @@ class PublicationIssueController extends Controller
             'volume'                => $issue->volume,
             'issue_number'          => $issue->issue_number,
             'doi'                   => $validated['doi'] ?? $manuscript->doi,
+            'license'               => $validated['license'] ?? $manuscript->license,
         ]);
 
         return back()->with('success', "Manuscript {$manuscript->reference_no} attached to {$issue->label()}.");
@@ -295,6 +316,12 @@ class PublicationIssueController extends Controller
      * because it genuinely can't be known until the issue's manuscript
      * list is final (adding/removing a manuscript earlier would shift
      * every page number after it).
+     *
+     * License is also NOT touched here — same as DOI, it's set earlier
+     * (at attachManuscript() or via the publication-details edit screen)
+     * — but unlike DOI it's a hard requirement: every manuscript going
+     * out under this issue must have a license on record before publish
+     * is allowed to run, checked below alongside the starting-page gate.
      */
     public function publish(Request $request, PublicationIssue $issue)
     {
@@ -310,6 +337,21 @@ class PublicationIssueController extends Controller
 
         if ($manuscripts->isEmpty()) {
             return back()->with('error', 'Attach at least one manuscript before publishing this issue.');
+        }
+
+        // License gate — checked before the request even validates the
+        // page-number fields below, so a PD who forgot to set a license
+        // finds out immediately rather than after filling in every page
+        // number. Points them at the fix (the publication-details edit
+        // screen) rather than just naming the problem.
+        foreach ($manuscripts as $manuscript) {
+            if (empty($manuscript->license)) {
+                return back()->with(
+                    'error',
+                    "Manuscript {$manuscript->reference_no} has no license set. " .
+                    "Add one from its publication details page before publishing this issue."
+                );
+            }
         }
 
         $request->validate([
@@ -431,7 +473,7 @@ class PublicationIssueController extends Controller
 
         $rules = [
             'doi'            => ['nullable', 'string', 'max:255', Rule::unique('manuscripts', 'doi')->ignore($manuscript->id)],
-            'license'        => 'nullable|in:CC BY 4.0,CC BY-NC 4.0,CC BY-NC-ND 4.0,CC BY-SA 4.0,All Rights Reserved',
+            'license'        => ['nullable', Rule::in(self::LICENSES)],
             'volume'         => 'nullable|string|max:50',
             'issue_number'   => 'nullable|string|max:50',
             'starting_page'  => 'nullable|integer|min:1',

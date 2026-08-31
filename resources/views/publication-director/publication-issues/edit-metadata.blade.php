@@ -71,10 +71,15 @@
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-gray-700 mb-1">License</label>
+                <label class="block text-xs font-semibold text-gray-700 mb-1">
+                    License
+                    @unless($manuscript->license)
+                        <span class="text-amber-600 font-normal normal-case">— required before this manuscript's issue can be published</span>
+                    @endunless
+                </label>
                 <select name="license" class="w-full text-sm rounded-lg border-gray-300 focus:border-[#11244E] focus:ring-[#11244E]">
                     <option value="">— None —</option>
-                    @foreach(['CC BY 4.0', 'CC BY-SA 4.0', 'CC BY-NC 4.0', 'CC BY-NC-ND 4.0', 'All Rights Reserved'] as $option)
+                    @foreach(\App\Http\Controllers\PublicationDirector\PublicationIssueController::LICENSES as $option)
                         <option value="{{ $option }}" @selected(old('license', $manuscript->license) === $option)>{{ $option }}</option>
                     @endforeach
                 </select>
