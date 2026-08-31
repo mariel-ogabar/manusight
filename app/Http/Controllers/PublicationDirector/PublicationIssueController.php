@@ -223,7 +223,7 @@ class PublicationIssueController extends Controller
         }
 
         $request->validate([
-            'reason' => 'nullable|string|max:2000',
+            'reason' => 'required|string|max:2000',
         ]);
 
         $issue->update([
@@ -232,16 +232,27 @@ class PublicationIssueController extends Controller
             'layout_approved_by' => null,
         ]);
 
-        if ($coordinator = $issue->journal?->twgCoordinator) {
-            $message = $request->filled('reason')
-                ? "{$issue->label()} was sent back for corrections: {$request->reason}"
-                : "{$issue->label()} was sent back for corrections before publishing.";
+        $message = "{$issue->label()} was sent back for corrections: {$request->reason}";
 
+        if ($coordinator = $issue->journal?->twgCoordinator) {
             $coordinator->notify(new ManuscriptNotification(
                 $message,
                 route('twg.publication-issues.index'),
                 'View Issue'
             ));
+        }
+
+        // Every attached manuscript's author gets a heads-up too — an
+        // issue being sent back means their "final" layout is changing
+        // again before it actually goes live, and they shouldn't find
+        // out only once it's republished.
+        foreach ($issue->manuscripts as $manuscript) {
+            if ($manuscript->user) {
+                $manuscript->user->notify(new ManuscriptNotification(
+                    "Manuscript {$manuscript->reference_no}: {$message}",
+                    route('author.manuscripts.stage', [$manuscript, 'ready_for_publication'])
+                ));
+            }
         }
 
         return back()->with('success', "{$issue->label()} reopened for corrections.");
