@@ -19,6 +19,7 @@ class Manuscript extends Model
         'subject_area_id',
         'page_count',
         'doi',
+        'license',
         'volume',
         'issue_number',
         'starting_page',
