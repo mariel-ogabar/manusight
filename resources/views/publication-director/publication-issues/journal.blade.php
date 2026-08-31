@@ -216,7 +216,7 @@
                                     </p>
                                     <form action="{{ route('publication-director.publication-issues.reopen-layout', $issue) }}" method="POST" class="space-y-3">
                                         @csrf
-                                        <textarea name="reason" rows="3" placeholder="Optional: describe what needs fixing"
+                                        <textarea name="reason" rows="3" required placeholder="Describe what needs fixing"
                                             class="w-full text-xs rounded-lg border-gray-300 focus:border-[#11244E] focus:ring-[#11244E]"></textarea>
                                         <div class="flex justify-end gap-2">
                                             <button type="button"
