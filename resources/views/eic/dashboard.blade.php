@@ -84,8 +84,22 @@
                 <p class="text-gray-500 text-xs">Each journal's manuscripts are kept separate — pick a journal to view and manage its manuscripts.</p>
             </div>
 
+            <!-- Search Row -->
+            <form method="GET" action="{{ route('eic.dashboard') }}" class="flex flex-col sm:flex-row sm:items-center gap-3 mb-2">
+                <div class="relative w-full sm:max-w-xs">
+                    <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                        </svg>
+                    </div>
+                    <input type="text" name="journal_search" value="{{ request('journal_search') }}" placeholder="Search by journal name..." class="w-full bg-white border border-gray-200 text-gray-900 text-xs rounded-xl pl-9 pr-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 shadow-sm outline-none transition">
+                </div>
+            </form>
+
             @php
-                $eicJournals = \App\Models\Journal::where('eic_id', auth()->id())
+                $journalFilter = request('journal_search');
+
+                $eicJournalsQuery = \App\Models\Journal::where('eic_id', auth()->id())
                     ->withCount([
                         'manuscripts as total_manuscripts_count',
                         'manuscripts as awaiting_assessment_count' => function ($q) {
@@ -94,9 +108,13 @@
                         'manuscripts as published_count' => function ($q) {
                             $q->where('stage', 'publication');
                         },
-                    ])
-                    ->orderBy('title')
-                    ->get();
+                    ]);
+
+                if ($journalFilter) {
+                    $eicJournalsQuery->where('title', 'like', "%{$journalFilter}%");
+                }
+
+                $eicJournals = $eicJournalsQuery->orderBy('title')->get();
             @endphp
 
             @if($eicJournals->isEmpty())
