@@ -65,151 +65,89 @@
             </div>
         </div>
 
-        <!-- Manuscripts Workflow Table Section -->
+        <!-- Manuscripts by Journal Section -->
         <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-6 mt-5">
-            <div>
-                <h2 class="text-lg font-bold text-gray-900">Assigned Manuscripts</h2>
-                <p class="text-gray-500 text-xs">Track stages, coordinate peer review, and manage assigned manuscripts.</p>
+            <div class="mb-4">
+                <h2 class="text-lg font-bold text-gray-900">Manuscripts by Journal</h2>
+                <p class="text-gray-500 text-xs">Each journal's manuscripts are kept separate — pick a journal to view its manuscripts below.</p>
             </div>
 
-            <!-- Filter Controls Bar -->
-            <form method="GET" action="{{ route('editor.manuscripts.index') }}" class="flex flex-col sm:flex-row items-center gap-3 mb-4">
+            <!-- Search Row -->
+            <form method="GET" action="{{ route('editor.dashboard') }}" class="flex flex-col sm:flex-row sm:items-center gap-3 mb-2">
                 <div class="relative w-full sm:max-w-xs">
-                    <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-gray-400">
-                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                    </span>
-                    <input type="text" name="search" value="{{ request('search') }}" placeholder="Search by title or ID..." class="w-full bg-white border border-gray-200 text-gray-900 text-xs rounded-xl pl-9 pr-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 shadow-sm outline-none transition">
-                </div>
-
-                <div class="flex items-center gap-2">
-                    <span class="text-gray-400">
-                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
-                    </span>
-                    <select name="stage" onchange="this.form.submit()" class="bg-white border border-gray-200 text-gray-700 text-xs rounded-xl px-3 py-2 pr-7 focus:ring-2 focus:ring-blue-500 focus:outline-none shadow-sm appearance-none min-w-[140px] cursor-pointer">
-                        <option value="">All Stages</option>
-                        <option value="submission" @selected(request('stage') == 'submission')>Submission</option>
-                        <option value="initial_assessment" @selected(request('stage') == 'initial_assessment')>Initial Assessment</option>
-                        <option value="peer_review" @selected(request('stage') == 'peer_review')>Peer Review</option>
-                        <option value="revision" @selected(request('stage') == 'revision')>Revision</option>
-                        <option value="production" @selected(request('stage') == 'production')>Production</option>
-                        <option value="publication" @selected(request('stage') == 'publication')>Publication</option>
-                        <option value="rejected" @selected(request('stage') == 'rejected')>Rejected</option>
-                    </select>
+                    <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                        </svg>
+                    </div>
+                    <input type="text" name="journal_search" value="{{ request('journal_search') }}" placeholder="Search by journal name..." class="w-full bg-white border border-gray-200 text-gray-900 text-xs rounded-xl pl-9 pr-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 shadow-sm outline-none transition">
                 </div>
             </form>
 
-            <!-- Data Table -->
-            <div class="max-h-[450px] overflow-y-auto overflow-x-auto relative border border-gray-100 rounded-xl">
-                <table class="w-full text-left border-collapse">
-                    <thead>
-                        <tr class="border-b border-gray-100 text-[11px] font-bold text-gray-400 uppercase tracking-wider bg-white sticky top-0 z-10 shadow-sm">
-                            <th class="pb-3 pt-3 px-3">Reference No.</th>
-                            <th class="pb-3 pt-3 px-3">Title</th>
-                            <th class="pb-3 pt-3 px-3">Date Submission</th>
-                            <th class="pb-3 pt-3 px-3">Round</th>
-                            <th class="pb-3 pt-3 px-3">Status</th>
-                            <th class="pb-3 pt-3 px-3 text-right">Action</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-gray-50 text-sm">
-                        @forelse($list as $manuscript)
-                            <tr class="hover:bg-gray-50/50 transition">
-                                <td class="py-4 px-3 font-mono text-xs text-gray-500 font-medium">
-                                    {{ $manuscript->reference_no }}
-                                </td>
-                                <td class="py-4 px-3">
-                                    <div class="font-bold text-gray-900 line-clamp-1">{{ $manuscript->title }}</div>
-                                    <div class="text-[11px] text-gray-400 mt-0.5">Author: {{ $manuscript->user->first_name ?? 'N/A' }} {{ $manuscript->user->last_name ?? '' }}</div>
-                                </td>
-                                <td class="py-4 px-3 text-gray-500 text-xs">
-                                    {{ $manuscript->created_at->format('m/d/Y') }}
-                                </td>
-                                <td class="py-4 px-3 font-semibold text-gray-700 text-xs">
-                                    Round {{ $manuscript->current_round ?? 1 }}
-                                </td>
-                                <td class="py-4 px-3">
-                                    @php
-                                        $currentRound = $manuscript->current_round ?? 1;
-                                        
-                                        $latestEicFeedback = $manuscript->feedbacks()
-                                            ->where('role_type', 'eic')
-                                            ->where('round', $currentRound)
-                                            ->latest()
-                                            ->first();
+            @if($editorJournals->isEmpty())
+                <div class="border border-dashed border-gray-200 rounded-xl p-10 text-center">
+                    <h3 class="text-sm font-semibold text-gray-700">No manuscripts assigned yet</h3>
+                    <p class="text-gray-500 text-xs mt-1">
+                        Once a manuscript is assigned to you, it will show up here grouped under its journal.
+                    </p>
+                </div>
+            @else
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    @foreach($editorJournals as $journal)
+                        <div class="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm hover:shadow-md transition">
 
-                                        $isEicRevisionRequested = $latestEicFeedback && in_array($latestEicFeedback->recommendation, ['minor_revision', 'major_revision', 'revision']);
+                            <div class="h-32 bg-gray-100 flex items-center justify-center overflow-hidden">
+                                @if($journal->cover_image_path)
+                                    <img
+                                        src="{{ Storage::url($journal->cover_image_path) }}"
+                                        alt="{{ $journal->title }}"
+                                        class="w-full h-full object-cover"
+                                    >
+                                @else
+                                    <div class="text-center px-6">
+                                        <div class="text-3xl font-bold text-[#11244E]">M</div>
+                                        <p class="text-xs text-gray-400 mt-1">Journal</p>
+                                    </div>
+                                @endif
+                            </div>
 
-                                        $hasAuthorSubmittedRevision = false;
-                                        if ($isEicRevisionRequested && $latestEicFeedback) {
-                                            $hasAuthorSubmittedRevision = $manuscript->files
-                                                ->where('round_assigned', $currentRound)
-                                                ->where('created_at', '>', $latestEicFeedback->created_at)
-                                                ->isNotEmpty();
-                                        }
+                            <div class="p-5">
+                                <div class="mb-3">
+                                    <h3 class="text-base font-bold text-[#11244E] line-clamp-1">{{ $journal->title }}</h3>
+                                    @if($journal->acronym || $journal->abbreviation)
+                                        <p class="text-xs text-gray-500 mt-1">{{ $journal->acronym ?? $journal->abbreviation }}</p>
+                                    @endif
+                                </div>
 
-                                        $hasEditorSentRec = $manuscript->feedbacks()
-                                            ->where('role_type', 'editor')
-                                            ->where('round', $currentRound)
-                                            ->whereIn('recommendation', ['accept', 'minor_revision', 'major_revision', 'decline'])
-                                            ->exists();
+                                <!-- Per-journal manuscript stats -->
+                                <div class="grid grid-cols-3 gap-2 mb-4">
+                                    <div class="bg-gray-50 rounded-lg py-2 text-center">
+                                        <div class="text-sm font-bold text-gray-900">{{ $journal->total_manuscripts_count }}</div>
+                                        <div class="text-[10px] text-gray-500 font-medium">Total</div>
+                                    </div>
+                                    <div class="bg-yellow-50 rounded-lg py-2 text-center">
+                                        <div class="text-sm font-bold text-yellow-700">{{ $journal->under_review_count }}</div>
+                                        <div class="text-[10px] text-yellow-600 font-medium">In Review</div>
+                                    </div>
+                                    <div class="bg-green-50 rounded-lg py-2 text-center">
+                                        <div class="text-sm font-bold text-green-700">{{ $journal->accepted_count }}</div>
+                                        <div class="text-[10px] text-green-600 font-medium">Accepted</div>
+                                    </div>
+                                </div>
 
-                                        $acceptedReviewers = $manuscript->reviewers()
-                                            ->wherePivot('round', $currentRound)
-                                            ->wherePivotIn('status', ['in_progress', 'completed', 'review_submitted'])
-                                            ->get();
-
-                                        $acceptedCount = $acceptedReviewers->count();
-
-                                        $submittedReviewsCount = $manuscript->reviews()
-                                            ->where('round', $currentRound)
-                                            ->where('is_submitted', true)
-                                            ->whereIn('reviewer_id', $acceptedReviewers->pluck('id'))
-                                            ->count();
-
-                                        if (in_array($manuscript->stage, ['twg_endorsement', 'production', 'publication'])) {
-                                            $statusText = 'Accepted';
-                                            $statusColor = 'bg-emerald-50 text-emerald-600';
-                                        } elseif ($hasEditorSentRec) {
-                                            $statusText = 'Recommendation Sent';
-                                            $statusColor = 'bg-purple-50 text-purple-600';
-                                        } elseif ($isEicRevisionRequested && $hasAuthorSubmittedRevision) {
-                                            $statusText = 'Needs Recommendation';
-                                            $statusColor = 'bg-amber-50 text-amber-600';
-                                        } elseif ($isEicRevisionRequested && !$hasAuthorSubmittedRevision) {
-                                            $statusText = 'Revision Requested';
-                                            $statusColor = 'bg-orange-50 text-orange-600';
-                                        } elseif ($acceptedCount > 0 && $submittedReviewsCount >= $acceptedCount) {
-                                            $statusText = 'Needs Recommendation';
-                                            $statusColor = 'bg-amber-50 text-amber-600';
-                                        } elseif ($acceptedCount > 0) {
-                                            $statusText = 'Under Review';
-                                            $statusColor = 'bg-indigo-50 text-indigo-600';
-                                        } else {
-                                            $statusText = 'Assign Reviewers';
-                                            $statusColor = 'bg-purple-50 text-purple-600';
-                                        }
-                                    @endphp
-                                    <span class="px-2.5 py-1 rounded-lg text-xs font-semibold {{ $statusColor }}">
-                                        {{ $statusText }}
-                                    </span>
-                                </td>
-                                <td class="py-4 px-3 text-right">
-                                    <a href="{{ route('editor.manuscripts.stage', [$manuscript, 'reviewer-assignment']) }}" class="inline-flex items-center gap-1 bg-indigo-50 text-indigo-600 hover:bg-indigo-100 px-3 py-1.5 rounded-lg text-xs font-semibold transition">
-                                        View
-                                    </a>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="6" class="py-10 text-center text-gray-400 text-xs italic">
-                                    No manuscripts currently assigned to your account.
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
+                                <a
+                                    href="{{ route('editor.journals.manuscripts', $journal) }}"
+                                    class="block text-center bg-[#11244E] text-white px-4 py-2 rounded-lg text-xs font-semibold hover:bg-[#1E386B] transition"
+                                >
+                                    View Manuscripts
+                                </a>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
         </div>
+
 
     </div>
 </x-app-layout>

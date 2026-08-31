@@ -218,6 +218,7 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
     Route::middleware(['role:editor'])->prefix('editor')->name('editor.')->group(function () {
         Route::get('/dashboard', [EditorController::class, 'index'])->name('dashboard');
         Route::get('/manuscripts', [EditorController::class, 'index'])->name('manuscripts.index');
+        Route::get('/journals/{journal}/manuscripts', [EditorController::class, 'journalManuscripts'])->name('journals.manuscripts');
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [EditorController::class, 'show'])->name('manuscripts.stage');
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}/{round?}', [EditorController::class, 'show'])->name('manuscripts.stage');
         Route::post('/manuscripts/{manuscript}/assign-reviewers', [EditorController::class, 'assignReviewers'])->name('manuscripts.assign-reviewers');

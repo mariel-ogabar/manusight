@@ -43,11 +43,92 @@ class EditorController extends Controller
         $needsRecCount = (clone $allAssigned)->where('stage', 'final_editorial_decision')->count();
         $acceptedCount = (clone $allAssigned)->where('stage', 'publication')->count();
 
+        // Group the editor's assigned manuscripts by journal so different
+        // journals' manuscripts never show up mixed together in one list
+        // (mirrors author/eic dashboards).
+        $journalFilter = $request->input('journal_search');
+
+        $journalsQuery = \App\Models\Journal::whereIn('id', $user->editorAssignedManuscripts()->pluck('journal_id')->unique())
+            ->withCount([
+                'manuscripts as total_manuscripts_count' => function ($q) use ($user) {
+                    $q->where('assigned_editor_id', $user->id);
+                },
+                'manuscripts as under_review_count' => function ($q) use ($user) {
+                    $q->where('assigned_editor_id', $user->id)
+                      ->where('stage', 'peer_review');
+                },
+                'manuscripts as needs_rec_count' => function ($q) use ($user) {
+                    $q->where('assigned_editor_id', $user->id)
+                      ->where('stage', 'final_editorial_decision');
+                },
+                'manuscripts as accepted_count' => function ($q) use ($user) {
+                    $q->where('assigned_editor_id', $user->id)
+                      ->where('stage', 'publication');
+                },
+            ]);
+
+        if ($journalFilter) {
+            $journalsQuery->where('title', 'like', "%{$journalFilter}%");
+        }
+
+        $editorJournals = $journalsQuery->orderBy('title')->get();
+
         return view('editor.dashboard', compact(
             'list', 
             'totalCount', 
             'underReviewCount', 
             'needsRecCount', 
+            'acceptedCount',
+            'editorJournals'
+        ));
+    }
+
+    /**
+     * List the current editor's assigned manuscripts, scoped to a single
+     * journal, so manuscripts from different journals never mix
+     * (mirrors Author\JournalController::manuscripts() and
+     * Eic\JournalController::manuscripts()).
+     */
+    public function journalManuscripts(Request $request, \App\Models\Journal $journal)
+    {
+        /** @var User $user */
+        $user = Auth::user();
+
+        $query = $user->editorAssignedManuscripts()
+            ->where('journal_id', $journal->id)
+            ->with(['journal', 'user', 'feedbacks'])
+            ->latest();
+
+        if ($request->filled('search')) {
+            $search = $request->input('search');
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                  ->orWhere('reference_no', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('stage')) {
+            $query->where('stage', $request->input('stage'));
+        }
+
+        $list = $query->get();
+
+        // Stage counters for this journal, unaffected by the search/stage
+        // filters above so the cards always reflect the journal's full
+        // totals.
+        $baseCounts = $user->editorAssignedManuscripts()->where('journal_id', $journal->id);
+
+        $totalCount = (clone $baseCounts)->count();
+        $underReviewCount = (clone $baseCounts)->where('stage', 'peer_review')->count();
+        $needsRecCount = (clone $baseCounts)->where('stage', 'final_editorial_decision')->count();
+        $acceptedCount = (clone $baseCounts)->where('stage', 'publication')->count();
+
+        return view('editor.journals.manuscripts', compact(
+            'journal',
+            'list',
+            'totalCount',
+            'underReviewCount',
+            'needsRecCount',
             'acceptedCount'
         ));
     }
