@@ -27,11 +27,24 @@ use App\Http\Controllers\Author\ManuscriptController;
 use App\Http\Controllers\Editor\EditorController;
 
 use App\Http\Controllers\ReviewerController;
+use App\Http\Controllers\PublicController;
 use Illuminate\Support\Facades\Storage;
 
 
 Route::get('/', function () {
     return redirect()->route('login');
+});
+
+// PUBLIC ROUTES — no auth required. Read-only access to whatever has
+// actually been published; every method behind these guards its own
+// publication-status check (see PublicController), so nothing in draft,
+// layout, or production ever becomes reachable through this group.
+Route::name('public.')->group(function () {
+    Route::get('/journals', [PublicController::class, 'journals'])->name('journals.index');
+    Route::get('/journals/{journal}', [PublicController::class, 'journal'])->name('journals.show');
+    Route::get('/journals/{journal}/issues/{issue}', [PublicController::class, 'issue'])->name('issues.show');
+    Route::get('/journals/{journal}/issues/{issue}/manuscripts/{manuscript}', [PublicController::class, 'manuscript'])->name('manuscripts.show');
+    Route::get('/published-files/{file}', [PublicController::class, 'download'])->name('files.download');
 });
 
 Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function () {    

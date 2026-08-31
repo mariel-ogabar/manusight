@@ -138,6 +138,14 @@
                                 Create an account
                             </a>
                         </div>
+
+                        <div class="text-center text-sm text-gray-600 mt-3">
+                            <a
+                                href="{{ route('public.journals.index') }}"
+                                class="font-semibold text-[#1F2B4D] hover:text-blue-700 underline">
+                                Browse published research
+                            </a>
+                        </div>
                     </form>
 
                 </div>
