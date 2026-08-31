@@ -277,45 +277,110 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
     Route::post('/notifications/markAllAsRead', [NotificationController::class, 'markAllAsRead'])->name('notifications.read-all');
     Route::get('/notifications/{id}/redirect', [NotificationController::class, 'readAndRedirect'])->name('notifications.redirect');
 
-    // ANNOTATION ROUTES
+    
+
+
+// 1. Manuscript Files Stream (Author uploads)
+    Route::get('/manuscripts/files/{file}/stream', function ($fileId) {
+        $manuscriptFile = \App\Models\ManuscriptFile::find($fileId) 
+            ?? \App\Models\ManuscriptFile::where('file_path', 'like', "%{$fileId}%")->first()
+            ?? \App\Models\ManuscriptFile::where('pdf_preview_path', 'like', "%{$fileId}%")->first();
+        
+        if (!$manuscriptFile) {
+            abort(404, 'Manuscript file not found.');
+        }
+
+        // Suriin ang file_path o i-fallback sa pdf_preview_path kung alin ang valid sa disk
+        $path = $manuscriptFile->file_path ? str_replace('\\', '/', $manuscriptFile->file_path) : null;
+        
+        if (!$path || !Storage::disk('public')->exists($path)) {
+            $fallbackPath = $manuscriptFile->pdf_preview_path ? str_replace('\\', '/', $manuscriptFile->pdf_preview_path) : null;
+            if ($fallbackPath && Storage::disk('public')->exists($fallbackPath)) {
+                $path = $fallbackPath;
+            }
+        }
+
+        if (!$path || !Storage::disk('public')->exists($path)) {
+            abort(404, 'File does not exist on disk.');
+        }
+        
+        return response()->file(Storage::disk('public')->path($path), [
+            'Content-Disposition' => 'inline; filename="' . ($manuscriptFile->original_name ?: basename($path)) . '"'
+        ]);
+    })->name('files.stream');
+
+    // 2. Reviewer Attachments Stream (Reviewer uploads)
+    Route::get('/reviewer/attachments/{attachment}/stream', function ($attachmentId) {
+        $attachment = \App\Models\ReviewAttachment::findOrFail($attachmentId);
+        $path = $attachment->file_path ?? $attachment->pdf_preview_path;
+        $path = $path ? str_replace('\\', '/', $path) : null;
+        
+        if (!$path || !Storage::disk('public')->exists($path)) {
+            $fallbackPath = $attachment->pdf_preview_path ? str_replace('\\', '/', $attachment->pdf_preview_path) : null;
+            if ($fallbackPath && Storage::disk('public')->exists($fallbackPath)) {
+                $path = $fallbackPath;
+            }
+        }
+
+        if (!$path || !Storage::disk('public')->exists($path)) {
+            abort(404, 'Reviewer attachment not found on disk.');
+        }
+        
+        return response()->file(Storage::disk('public')->path($path), [
+            'Content-Disposition' => 'inline; filename="' . ($attachment->original_name ?: basename($path)) . '"'
+        ]);
+    })->name('reviewer.attachment.stream');
+
+    // 3. Editorial Feedback Stream (EIC / Editor uploads)
+    Route::get('/editorial-feedbacks/{feedback}/stream', function ($feedbackId) {
+        $feedback = \App\Models\EditorialFeedback::where('id', $feedbackId)->first()
+            ?? \App\Models\EditorialFeedback::where('manuscript_id', $feedbackId)->latest()->first();
+        
+        if (!$feedback) {
+            abort(404, 'Feedback record not found.');
+        }
+
+        $index = request()->query('index', 0);
+
+        $decodedFiles = json_decode($feedback->file_path, true);
+        $filePaths = is_array($decodedFiles) ? $decodedFiles : [$feedback->file_path];
+
+        $decodedPreviews = json_decode($feedback->pdf_preview_path ?? '', true);
+        $previewPaths = is_array($decodedPreviews) ? $decodedPreviews : [$feedback->pdf_preview_path];
+
+        $selectedPath = $filePaths[$index] ?? $previewPaths[$index] ?? $filePaths[0] ?? null;
+
+        if (is_numeric($selectedPath)) {
+            $manuscriptFile = \App\Models\ManuscriptFile::find($selectedPath);
+            if ($manuscriptFile) {
+                $selectedPath = $manuscriptFile->file_path ?? $manuscriptFile->pdf_preview_path;
+            }
+        }
+
+        if (!$selectedPath) {
+            abort(404, 'Feedback file path is empty.');
+        }
+
+        $selectedPath = str_replace('\\', '/', $selectedPath);
+
+        if (!Storage::disk('public')->exists($selectedPath)) {
+            abort(404, 'Feedback file path not found on disk.');
+        }
+
+        $filename = basename($selectedPath);
+
+        return response()->file(Storage::disk('public')->path($selectedPath), [
+            'Content-Disposition' => 'inline; filename="' . $filename . '"'
+        ]);
+    })->name('feedback.stream');
+
+    // ANNOTATION & PREVIEW ROUTES (Nasa ibaba na dapat ito)
     Route::get('/manuscripts/{manuscript}/files/{file}/preview', [ManuscriptAnnotationController::class, 'preview'])->name('manuscripts.preview');
     Route::get('/manuscripts/{manuscript}/annotate/{file}',[ManuscriptAnnotationController::class, 'show'])->name('manuscripts.annotate');
     Route::get('/{manuscript}/annotations',[ManuscriptAnnotationController::class,'index'])->name('annotations.index');
     Route::post('/manuscripts/{manuscript}/files/{file}/annotations',[ManuscriptAnnotationController::class, 'store'])->name('annotations.store');
     Route::delete('/annotations/{annotation}', [ManuscriptAnnotationController::class, 'destroy']);
 
-
- Route::get('/manuscripts/files/{file}/stream', function ($file) {
-        $manuscriptFile = \App\Models\ManuscriptFile::findOrFail($file);
-        $path = $manuscriptFile->pdf_preview_path ?? $manuscriptFile->file_path;
-        
-        if (!Storage::disk('public')->exists($path)) {
-            abort(404);
-        }
-        
-        $fullPath = Storage::disk('public')->path($path);
-        $filename = $manuscriptFile->original_name ?: basename($path);
-
-        return response()->file($fullPath, [
-            'Content-Disposition' => 'inline; filename="' . $filename . '"'
-        ]);
-    })->name('files.stream');
-
-    Route::get('/reviewer/attachments/{attachment}/stream', function ($attachmentId) {
-        $attachment = \App\Models\ReviewAttachment::findOrFail($attachmentId);
-        
-        $path = $attachment->pdf_preview_path ?? $attachment->file_path;
-        
-        if (!Storage::disk('public')->exists($path)) {
-            abort(404);
-        }
-        
-        $filename = $attachment->original_name ?: basename($path);
-
-        return response()->file(Storage::disk('public')->path($path), [
-            'Content-Disposition' => 'inline; filename="' . $filename . '"'
-        ]);
-    })->name('reviewer.attachment.stream');
 });
 
 // Routes for the invited staff member to set their password

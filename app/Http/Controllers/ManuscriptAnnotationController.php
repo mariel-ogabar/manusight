@@ -80,7 +80,18 @@ class ManuscriptAnnotationController extends Controller
         $isReviewerAttachment = false;
         
         if ($request->query('type') === 'feedback') {
-            $feedback = \App\Models\EditorialFeedback::where('manuscript_id', $manuscript->id)->findOrFail($fileId);
+            $index = (int) $request->query('index', 0);
+            
+            // 🟢 Kunin ang feedback ng manuscript nang hindi umaasa sa maling $fileId
+            $feedbacks = \App\Models\EditorialFeedback::where('manuscript_id', $manuscript->id)
+                ->whereNotNull('file_path')
+                ->get();
+            
+            $feedback = $feedbacks[$index] ?? $feedbacks->last() ?? \App\Models\EditorialFeedback::where('manuscript_id', $manuscript->id)->first();
+            
+            if (!$feedback) {
+                abort(404, 'Editorial feedback not found.');
+            }
             
             $decodedFiles = json_decode($feedback->file_path, true);
             $filePaths = is_array($decodedFiles) ? $decodedFiles : [$feedback->file_path];
@@ -88,13 +99,11 @@ class ManuscriptAnnotationController extends Controller
             $decodedPreviews = json_decode($feedback->pdf_preview_path ?? '', true);
             $previewPaths = is_array($decodedPreviews) ? $decodedPreviews : [$feedback->pdf_preview_path];
 
-            $index = (int) $request->query('index', 0);
-
             $selectedPath = $filePaths[$index] ?? $filePaths[0];
             $selectedPreview = $previewPaths[$index] ?? $previewPaths[0] ?? null;
 
             $mainFile = (object) [
-                'id' => $feedback->id,
+                'id' => $feedback->id, // Ito na ang tamang EditorialFeedback ID para sa stream route
                 'file_path' => $selectedPath,
                 'pdf_preview_path' => $selectedPreview,
                 'original_name' => basename($selectedPath),

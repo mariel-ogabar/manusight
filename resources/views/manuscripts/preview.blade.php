@@ -1,14 +1,20 @@
 <x-app-layout>
     @php
         $mainFile = $mainFile ?? null;
-        
-        $fileName = $mainFile ? ($mainFile->original_name ?? basename($mainFile->file_path)) : 'Document Preview';
-        
-        $fileExtension = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
-        $previewPdfUrl = ($mainFile && !empty($mainFile->file_path)) ? Storage::url($mainFile->file_path) : '';
-        
         $isFeedback = request()->query('type') === 'feedback';
         $isReviewerAttachment = isset($isReviewerAttachment) ? $isReviewerAttachment : (request()->query('type') === 'reviewer_attachment');
+
+        $fileName = $mainFile ? ($mainFile->original_name ?? basename($mainFile->file_path)) : 'Document Preview';
+        $fileExtension = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
+
+        if ($isFeedback) {
+            $index = request()->query('index', 0);
+            $previewPdfUrl = $mainFile ? route('feedback.stream', ['feedback' => $mainFile->id, 'index' => $index, 'filename' => $fileName]) : '';
+        } elseif ($isReviewerAttachment) {
+            $previewPdfUrl = $mainFile ? route('reviewer.attachment.stream', ['attachment' => $mainFile->id, 'filename' => $fileName]) : '';
+        } else {
+            $previewPdfUrl = $mainFile ? route('files.stream', ['file' => $mainFile->id, 'filename' => $fileName]) : '';
+        }
         
         /*$mainFile = $mainFile ?? null;
         
