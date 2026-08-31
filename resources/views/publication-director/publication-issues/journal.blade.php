@@ -394,13 +394,20 @@
                         @endif
                     </div>
 
-                    <div class="divide-y divide-gray-100 overflow-y-auto">
+                    <div id="manuscript-list-{{ $issue->id }}" class="divide-y divide-gray-100 overflow-y-auto">
                         @forelse($issue->manuscripts as $manuscript)
                             @php $finalProofFile = $manuscript->getLatestFile('final_proof'); @endphp
-                            <div class="px-6 py-2.5 flex items-center justify-between text-xs">
-                                <div>
-                                    <span class="font-semibold text-gray-900">{{ $manuscript->reference_no }}</span>
-                                    <span class="text-gray-500">— {{ $manuscript->title }}</span>
+                            <div class="px-6 py-2.5 flex items-center justify-between text-xs" data-manuscript-id="{{ $manuscript->id }}">
+                                <div class="flex items-center gap-2">
+                                    @if($issue->isDraft())
+                                        <span class="drag-handle cursor-grab text-gray-300 hover:text-gray-500" title="Drag to reorder">
+                                            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M7 4a1 1 0 11-2 0 1 1 0 012 0zM7 10a1 1 0 11-2 0 1 1 0 012 0zM7 16a1 1 0 11-2 0 1 1 0 012 0zM15 4a1 1 0 11-2 0 1 1 0 012 0zM15 10a1 1 0 11-2 0 1 1 0 012 0zM15 16a1 1 0 11-2 0 1 1 0 012 0z"/></svg>
+                                        </span>
+                                    @endif
+                                    <div>
+                                        <span class="font-semibold text-gray-900">{{ $manuscript->reference_no }}</span>
+                                        <span class="text-gray-500">— {{ $manuscript->title }}</span>
+                                    </div>
                                 </div>
                                 <div class="flex items-center gap-3">
                                     @if($finalProofFile)
@@ -437,6 +444,12 @@
                         @endforelse
                     </div>
 
+                    @if($issue->isDraft() && $issue->manuscripts->count() > 1)
+                        <form id="reorder-form-{{ $issue->id }}" action="{{ route('publication-director.publication-issues.reorder', $issue) }}" method="POST" class="hidden">
+                            @csrf
+                        </form>
+                    @endif
+
                     @if($issue->isDraft())
                         <div class="px-6 py-3 bg-gray-50 border-t border-gray-100">
                             @if($journalUnassigned->isEmpty())
@@ -472,6 +485,7 @@
 
     </div>
 
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
     <script>
         function openCreateModal(journalId) {
             document.getElementById(`createModal-${journalId}`).classList.remove('hidden');
@@ -504,6 +518,45 @@
                     setTimeout(() => { notification.style.display = 'none'; }, 300);
                 }, 1500);
             }
+        });
+
+        // Drag-and-drop reordering — one Sortable instance per draft
+        // issue's manuscript list. Only lists that carry a matching
+        // reorder-form (i.e. isDraft() && more than one manuscript, per
+        // the Blade condition above) get initialized.
+        document.addEventListener('DOMContentLoaded', function() {
+            document.querySelectorAll('[id^="manuscript-list-"]').forEach(function(list) {
+                const issueId = list.id.replace('manuscript-list-', '');
+                const form = document.getElementById(`reorder-form-${issueId}`);
+                if (!form) return; // published/layout-in-progress/single-item issues aren't reorderable
+
+                Sortable.create(list, {
+                    handle: '.drag-handle',
+                    animation: 150,
+                    onEnd: function() {
+                        const ids = Array.from(list.querySelectorAll('[data-manuscript-id]'))
+                            .map(el => el.dataset.manuscriptId);
+
+                        fetch(form.action, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-CSRF-TOKEN': form.querySelector('input[name="_token"]').value,
+                                'Accept': 'application/json',
+                            },
+                            body: JSON.stringify({ manuscript_ids: ids }),
+                        }).then(function(response) {
+                            if (!response.ok) {
+                                alert('Could not save the new order — refreshing the page.');
+                            }
+                            window.location.reload();
+                        }).catch(function() {
+                            alert('Could not save the new order — refreshing the page.');
+                            window.location.reload();
+                        });
+                    }
+                });
+            });
         });
     </script>
 </x-app-layout>

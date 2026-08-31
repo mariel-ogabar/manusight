@@ -222,6 +222,48 @@ class PublicationIssueController extends Controller
     }
 
     /**
+     * Reorder the manuscripts attached to a draft issue. The PD's drag-and-
+     * drop list posts the full manuscript_ids array in its new order; each
+     * position is written as its 1-based index in that array. Only draft
+     * issues can be reordered — attach/detach share the same isDraft()
+     * guard, and reordering after layout has started would silently
+     * invalidate the combined file's already-typeset page order.
+     */
+    public function reorder(Request $request, PublicationIssue $issue)
+    {
+        if (!$issue->isDraft()) {
+            return back()->with('error', 'This issue has already been sent to layout or published and can no longer be modified.');
+        }
+
+        $validated = $request->validate([
+            'manuscript_ids'   => 'required|array',
+            'manuscript_ids.*' => 'integer|exists:manuscripts,id',
+        ]);
+
+        $issueManuscriptIds = $issue->manuscripts()->pluck('manuscripts.id');
+
+        // Every manuscript currently in the issue must appear exactly once
+        // in the posted order — guards against a stale page (someone else
+        // detached a manuscript in another tab) silently dropping it from
+        // the ordering, or a tampered request sneaking in an id that was
+        // never attached to this issue.
+        if (
+            $issueManuscriptIds->count() !== count($validated['manuscript_ids'])
+            || $issueManuscriptIds->diff($validated['manuscript_ids'])->isNotEmpty()
+        ) {
+            return back()->with('error', 'That reorder didn\'t match this issue\'s current manuscripts — refresh and try again.');
+        }
+
+        DB::transaction(function () use ($validated) {
+            foreach ($validated['manuscript_ids'] as $index => $manuscriptId) {
+                Manuscript::where('id', $manuscriptId)->update(['position' => $index + 1]);
+            }
+        });
+
+        return back()->with('success', "{$issue->label()} reordered.");
+    }
+
+    /**
      * Hand a fully-assembled draft issue off to the TWG Coordinator to
      * produce the combined issue file (cover, TOC, merged pagination).
      * PD can no longer attach/detach/reorder manuscripts once this runs —
