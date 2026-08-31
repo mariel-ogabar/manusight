@@ -478,7 +478,11 @@ class PublicationIssueController extends Controller
     {
         $issues = $journal->publicationIssues()
             ->where('status', 'published')
-            ->with('manuscripts')
+            // manuscripts.user/coAuthors/journal are eager-loaded because
+            // the view calls $manuscript->citation per row, and that
+            // accessor touches all three — without this, each row fires
+            // 3 extra lazy queries (real N+1 across issues x manuscripts).
+            ->with(['manuscripts.user', 'manuscripts.coAuthors', 'manuscripts.journal'])
             ->orderByDesc('published_at')
             ->get();
 
