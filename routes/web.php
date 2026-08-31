@@ -76,11 +76,17 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
 
     Route::middleware(['role:author'])->prefix('author')->name('author.')->group(function () {
 
+        Route::get('/home', [AuthorJournalController::class, 'index'])
+            ->name('home');
+
         Route::get('/journals', [AuthorJournalController::class, 'index'])
             ->name('journals.index');
 
         Route::get('/journals/{journal}', [AuthorJournalController::class, 'show'])
             ->name('journals.show');
+
+        Route::get('/journals/{journal}/manuscripts', [AuthorJournalController::class, 'manuscripts'])
+            ->name('journals.manuscripts');
 
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [AuthorWorkflowController::class, 'show'])
             ->name('manuscripts.stage');
@@ -135,11 +141,21 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
         // twg.issues.* (the TWG bug-ticket "Issue" model).
         Route::get('/publication-issues', [PublicationIssueController::class, 'index'])->name('publication-issues.index');
         Route::get('/publication-issues/journal/{journal}', [PublicationIssueController::class, 'showJournal'])->name('publication-issues.journal');
+        Route::get('/publication-issues/{issue}', [PublicationIssueController::class, 'show'])->name('publication-issues.show');
         Route::post('/publication-issues', [PublicationIssueController::class, 'store'])->name('publication-issues.store');
         Route::post('/publication-issues/{issue}/manuscripts', [PublicationIssueController::class, 'attachManuscript'])->name('publication-issues.attach');
         Route::delete('/publication-issues/{issue}/manuscripts/{manuscript}', [PublicationIssueController::class, 'detachManuscript'])->name('publication-issues.detach');
         Route::post('/publication-issues/{issue}/send-to-layout', [PublicationIssueController::class, 'sendToLayout'])->name('publication-issues.send-to-layout');
+        Route::post('/publication-issues/{issue}/reopen-layout', [PublicationIssueController::class, 'reopenLayout'])->name('publication-issues.reopen-layout');
         Route::post('/publication-issues/{issue}/publish', [PublicationIssueController::class, 'publish'])->name('publication-issues.publish');
+
+        // Journal-scoped published-manuscripts list, and the consolidated
+        // per-manuscript publication-details edit form. Separate from the
+        // publication-issues.* routes above since these operate on a
+        // single manuscript's metadata rather than issue assembly.
+        Route::get('/journals/{journal}/published-manuscripts', [PublicationIssueController::class, 'publishedManuscripts'])->name('publication-issues.published');
+        Route::get('/manuscripts/{manuscript}/publication-details', [PublicationIssueController::class, 'editMetadata'])->name('manuscripts.publication-details.edit');
+        Route::put('/manuscripts/{manuscript}/publication-details', [PublicationIssueController::class, 'updateMetadata'])->name('manuscripts.publication-details.update');
 });
 
 
@@ -157,6 +173,9 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
 
         Route::get('/journals/{journal}', [EicJournalController::class, 'show'])
             ->name('journals.show');
+
+        Route::get('/journals/{journal}/manuscripts', [EicJournalController::class, 'manuscripts'])
+            ->name('journals.manuscripts');
 
         Route::get('/journals/{journal}/edit', [EicJournalController::class, 'edit'])
             ->name('journals.edit');
@@ -199,6 +218,7 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
     Route::middleware(['role:editor'])->prefix('editor')->name('editor.')->group(function () {
         Route::get('/dashboard', [EditorController::class, 'index'])->name('dashboard');
         Route::get('/manuscripts', [EditorController::class, 'index'])->name('manuscripts.index');
+        Route::get('/journals/{journal}/manuscripts', [EditorController::class, 'journalManuscripts'])->name('journals.manuscripts');
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [EditorController::class, 'show'])->name('manuscripts.stage');
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}/{round?}', [EditorController::class, 'show'])->name('manuscripts.stage');
         Route::post('/manuscripts/{manuscript}/assign-reviewers', [EditorController::class, 'assignReviewers'])->name('manuscripts.assign-reviewers');
@@ -214,9 +234,11 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
     Route::middleware(['role:twg_coordinator|twg_member'])->prefix('twg')->name('twg.')->group(function () {
         Route::get('/dashboard', [TwgController::class, 'index'])->name('dashboard');
         Route::get('/manuscripts', [TwgController::class, 'index'])->name('manuscripts.index');
+        Route::get('/journals/{journal}/manuscripts', [TwgController::class, 'journalManuscripts'])->name('journals.manuscripts');
         Route::get('/manuscripts/{manuscript}/workflow/{stage?}', [TwgController::class, 'show'])
             ->name('manuscripts.stage');
-        Route::get('/taskqueue', [TwgController::class, 'taskQueue'])->name('taskqueue');    
+        Route::get('/taskqueue', [TwgController::class, 'taskQueue'])->name('taskqueue');
+        Route::get('/taskqueue/journals/{journal}', [TwgController::class, 'taskQueueJournal'])->name('taskqueue.journal');
     
         Route::post('/manuscripts/{manuscript}/assign-roles', [TwgController::class, 'assignRoles'])
             ->name('manuscripts.assign-roles');

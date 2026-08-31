@@ -13,6 +13,12 @@
             </div>
         @endif
 
+        @if(session('warning'))
+            <div class="bg-amber-100 border border-amber-400 text-amber-800 px-4 py-3 rounded-xl relative shadow-sm mb-6">
+                {{ session('warning') }}
+            </div>
+        @endif
+
         <!-- Header -->
         <div class="mb-6 text-left">
             <a href="{{ route('publication-director.dashboard') }}" class="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#11244E] transition-colors mb-2">

@@ -13,6 +13,12 @@
             </div>
         @endif
 
+        @if(session('warning'))
+            <div class="bg-amber-100 border border-amber-400 text-amber-800 px-4 py-3 rounded-xl relative shadow-sm mb-6">
+                {{ session('warning') }}
+            </div>
+        @endif
+
         @if($errors->any())
             <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-xl relative shadow-sm mb-6">
                 <ul class="list-disc list-inside text-xs">
@@ -32,6 +38,43 @@
             <p class="text-gray-500 mt-1 text-sm">
                 Assemble ready-for-publication manuscripts into volume/issue batches and publish them together.
             </p>
+        </div>
+
+        <!-- FLOW GUIDE — purely informational, shows the 4 statuses an issue
+             moves through and what to click at each one. Colors match the
+             status badges below so it's easy to map a row to its stage. -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-6 px-5 py-4">
+            <h3 class="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-3">How an issue moves from draft to published</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 sm:gap-3">
+                <div class="flex items-start gap-2">
+                    <span class="flex-shrink-0 w-5 h-5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-bold flex items-center justify-center">1</span>
+                    <div>
+                        <p class="text-xs font-bold text-gray-900">Draft</p>
+                        <p class="text-[11px] text-gray-500 leading-snug">Attach manuscripts below, then open the issue and click <span class="font-semibold text-gray-700">Send to Layout</span>.</p>
+                    </div>
+                </div>
+                <div class="flex items-start gap-2">
+                    <span class="flex-shrink-0 w-5 h-5 rounded-full bg-sky-100 text-sky-700 text-[10px] font-bold flex items-center justify-center">2</span>
+                    <div>
+                        <p class="text-xs font-bold text-gray-900">Awaiting Layout</p>
+                        <p class="text-[11px] text-gray-500 leading-snug">TWG combines &amp; approves the issue file. Nothing to click here yet.</p>
+                    </div>
+                </div>
+                <div class="flex items-start gap-2">
+                    <span class="flex-shrink-0 w-5 h-5 rounded-full bg-violet-100 text-violet-700 text-[10px] font-bold flex items-center justify-center">3</span>
+                    <div>
+                        <p class="text-xs font-bold text-gray-900">Ready to Publish</p>
+                        <p class="text-[11px] text-gray-500 leading-snug">Open the issue and click <span class="font-semibold text-gray-700">Publish Issue</span>, or <span class="font-semibold text-gray-700">Reopen for Corrections</span> to send it back.</p>
+                    </div>
+                </div>
+                <div class="flex items-start gap-2">
+                    <span class="flex-shrink-0 w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold flex items-center justify-center">4</span>
+                    <div>
+                        <p class="text-xs font-bold text-gray-900">Published</p>
+                        <p class="text-[11px] text-gray-500 leading-snug">Live with page numbers &amp; DOIs assigned. Nothing more to do.</p>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-8 overflow-hidden">
@@ -81,7 +124,26 @@
                                 {{ $issue->published_at ? \Carbon\Carbon::parse($issue->published_at)->format('M d, Y') : '—' }}
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                                <button type="button" onclick="openIssueModal({{ $issue->id }})" class="text-blue-600 hover:text-blue-900 cursor-pointer">View</button>
+                                <div class="flex items-center gap-2">
+                                    {{-- Always available, on every issue regardless of status:
+                                         navigates to the issue's own read-only page. --}}
+                                    <a href="{{ route('publication-director.publication-issues.show', $issue) }}"
+                                        class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">
+                                        View
+                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                                        </svg>
+                                    </a>
+
+                                    {{-- Only shown while the issue still needs work — hidden once
+                                         it's published, since there's nothing left to manage. --}}
+                                    @if(!$issue->isPublished())
+                                        <button type="button" onclick="openManageModal({{ $issue->id }})"
+                                            class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-[#11244E] hover:bg-opacity-90 rounded-lg transition-colors cursor-pointer">
+                                            Manage &amp; Send to Layout
+                                        </button>
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                     @empty
@@ -100,9 +162,31 @@
                 <p class="text-[11px] text-gray-500 mb-2">Not yet attached to any issue.</p>
                 <div class="border border-gray-200 rounded-xl overflow-hidden divide-y divide-gray-100">
                     @forelse($journalUnassigned as $candidate)
-                        <div class="px-4 py-2.5 text-xs">
-                            <span class="font-semibold text-gray-900">{{ $candidate->reference_no }}</span>
-                            <span class="text-gray-500">— {{ $candidate->title }}</span>
+                        @php $candidateFile = $candidate->getLatestFile('final_proof'); @endphp
+                        <div class="px-4 py-2.5 text-xs flex items-center justify-between">
+                            <div>
+                                <span class="font-semibold text-gray-900">{{ $candidate->reference_no }}</span>
+                                <span class="text-gray-500">— {{ $candidate->title }}</span>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                @if($candidateFile)
+                                    <a href="{{ route('manuscripts.preview', [$candidate->id, $candidateFile->id]) }}?back={{ urlencode(route('publication-director.publication-issues.journal', $journal)) }}" target="_blank"
+                                        class="text-gray-400 hover:text-indigo-600 transition" title="Preview File">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                        </svg>
+                                    </a>
+                                    <a href="{{ Storage::url($candidateFile->file_path) }}" download
+                                        class="text-gray-400 hover:text-gray-600 transition" title="Download File">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                    </a>
+                                @endif
+                                <a href="{{ route('publication-director.manuscripts.publication-details.edit', $candidate) }}"
+                                    class="text-[#11244E] font-semibold hover:underline">
+                                    View Details
+                                </a>
+                            </div>
                         </div>
                     @empty
                         <div class="px-4 py-4 text-center text-xs text-gray-400">
@@ -139,18 +223,26 @@
             </div>
         </div>
 
-        <!-- ISSUE DETAIL MODAL (one per issue) — houses everything that used
-             to live inline in the old card view: manuscript list, attach/
-             detach, send-to-layout, publish. -->
+        <!-- MANAGE MODAL (one per issue, only issues NOT yet published) —
+             everything that changes state: attach/detach manuscripts,
+             send to layout, reopen, publish. -->
         @foreach($journal->publicationIssues as $issue)
-            <div id="issueModal-{{ $issue->id }}" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden backdrop-blur-xs">
+            @unless($issue->isPublished())
+            @php
+                // Needed here (not just on the TWG side) so the PD can
+                // actually open the combined issue file before approving
+                // it via Publish, instead of deciding blind.
+                $combinedFile = $issue->combinedFile();
+            @endphp
+            <div id="manageModal-{{ $issue->id }}" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden backdrop-blur-xs">
                 <div class="bg-white rounded-2xl shadow-2xl border border-gray-100 w-full max-w-lg mx-4 overflow-hidden max-h-[85vh] flex flex-col">
                     <div class="px-6 pt-6 pb-4 border-b border-gray-100 flex items-center justify-between">
                         <div>
+                            <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wide mb-0.5">Manage Issue</p>
                             <h3 class="text-xl font-bold text-gray-900">{{ $issue->label() }}</h3>
                             <p class="text-xs text-gray-500 mt-0.5">{{ $journal->title }}</p>
                         </div>
-                        <button type="button" onclick="closeIssueModal({{ $issue->id }})" class="text-gray-400 hover:text-gray-600 cursor-pointer">
+                        <button type="button" onclick="closeManageModal({{ $issue->id }})" class="text-gray-400 hover:text-gray-600 cursor-pointer">
                             <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                             </svg>
@@ -163,10 +255,8 @@
                                 <span class="px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-700 rounded-full uppercase">Draft</span>
                             @elseif($issue->isLayoutInProgress())
                                 <span class="px-2 py-0.5 text-[10px] font-bold bg-sky-100 text-sky-700 rounded-full uppercase">Awaiting Layout</span>
-                            @elseif($issue->isReadyToPublish())
-                                <span class="px-2 py-0.5 text-[10px] font-bold bg-violet-100 text-violet-700 rounded-full uppercase">Ready to Publish</span>
                             @else
-                                <span class="px-2 py-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-700 rounded-full uppercase">Published</span>
+                                <span class="px-2 py-0.5 text-[10px] font-bold bg-violet-100 text-violet-700 rounded-full uppercase">Ready to Publish</span>
                             @endif
                         </div>
                         @if($issue->isDraft())
@@ -180,45 +270,161 @@
                                 </button>
                             </form>
                         @elseif($issue->isLayoutInProgress())
-                            <span class="text-[11px] text-gray-500 italic">
-                                Waiting on TWG Coordinator to approve the combined issue file.
-                            </span>
+                            <div class="flex items-center gap-2">
+                                <span class="text-[11px] text-gray-500 italic">
+                                    Waiting on TWG Coordinator to approve the combined issue file.
+                                </span>
+                                @if($combinedFile)
+                                    <a href="{{ route('files.stream', $combinedFile->id) }}" target="_blank"
+                                        class="text-gray-400 hover:text-indigo-600 transition flex-shrink-0" title="Preview File">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                        </svg>
+                                    </a>
+                                    <a href="{{ Storage::url($combinedFile->file_path) }}" download
+                                        class="text-gray-400 hover:text-gray-600 transition flex-shrink-0" title="Download File">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                    </a>
+                                @endif
+                            </div>
                         @elseif($issue->isReadyToPublish())
-                            <form action="{{ route('publication-director.publication-issues.publish', $issue) }}" method="POST"
-                                onsubmit="return confirm('Publish {{ $issue->label() }} with {{ $issue->manuscripts->count() }} manuscript(s)? DOIs and page numbers will be assigned and this cannot be undone.');">
-                                @csrf
-                                <button type="submit"
+                            <div class="flex items-center gap-2">
+                                @if($combinedFile)
+                                    <a href="{{ route('files.stream', $combinedFile->id) }}" target="_blank"
+                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#11244E] border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                        </svg>
+                                        Preview File
+                                    </a>
+                                    <a href="{{ Storage::url($combinedFile->file_path) }}" download
+                                        class="inline-flex items-center px-2 py-1.5 text-gray-500 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer" title="Download File">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                    </a>
+                                @endif
+                                <button type="button"
+                                    onclick="document.getElementById('reopen-modal-{{ $issue->id }}').classList.remove('hidden')"
+                                    class="px-3 py-1.5 text-xs font-semibold text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors cursor-pointer">
+                                    Reopen for Corrections
+                                </button>
+                                <button type="button"
+                                    onclick="document.getElementById('publish-modal-{{ $issue->id }}').classList.remove('hidden')"
                                     class="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 transition-colors cursor-pointer">
                                     Publish Issue
                                 </button>
-                            </form>
-                        @else
-                            <span class="text-[11px] text-gray-500">
-                                Published {{ \Carbon\Carbon::parse($issue->published_at)->format('M d, Y') }}
-                            </span>
+                            </div>
+
+                            <!-- Reopen for Corrections modal -->
+                            <div id="reopen-modal-{{ $issue->id }}" class="hidden fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+                                <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6 space-y-4">
+                                    <h3 class="text-sm font-bold text-gray-900">Reopen {{ $issue->label() }} for corrections?</h3>
+                                    <p class="text-xs text-gray-500">
+                                        This sends the issue back to the TWG Coordinator for a corrected combined file.
+                                        The current layout approval will be cleared and must be re-approved before you can publish again.
+                                    </p>
+                                    <form action="{{ route('publication-director.publication-issues.reopen-layout', $issue) }}" method="POST" class="space-y-3">
+                                        @csrf
+                                        <textarea name="reason" rows="3" required placeholder="Describe what needs fixing"
+                                            class="w-full text-xs rounded-lg border-gray-300 focus:border-[#11244E] focus:ring-[#11244E]"></textarea>
+                                        <div class="flex justify-end gap-2">
+                                            <button type="button"
+                                                onclick="document.getElementById('reopen-modal-{{ $issue->id }}').classList.add('hidden')"
+                                                class="px-3 py-1.5 text-xs font-semibold text-gray-600 hover:text-gray-800">
+                                                Cancel
+                                            </button>
+                                            <button type="submit"
+                                                class="px-3 py-1.5 text-xs font-semibold text-white bg-amber-600 rounded-lg hover:bg-amber-700 transition-colors cursor-pointer">
+                                                Reopen for Corrections
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+
+                            <!-- Publish Issue modal -->
+                            <div id="publish-modal-{{ $issue->id }}" class="hidden fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+                                <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6 space-y-4 max-h-[85vh] overflow-y-auto">
+                                    <h3 class="text-sm font-bold text-gray-900">Publish {{ $issue->label() }}?</h3>
+                                    <p class="text-xs text-gray-500">
+                                        Page numbers will be assigned to all {{ $issue->manuscripts->count() }} manuscript(s) and this cannot be undone.
+                                    </p>
+                                    <form action="{{ route('publication-director.publication-issues.publish', $issue) }}" method="POST" class="space-y-4">
+                                        @csrf
+                                        <div>
+                                            <label class="block text-xs font-semibold text-gray-700 mb-1">Publish date</label>
+                                            <input type="date" name="published_at" value="{{ now()->toDateString() }}"
+                                                class="w-full text-xs rounded-lg border-gray-300 focus:border-[#11244E] focus:ring-[#11244E]">
+                                            <p class="text-[11px] text-gray-400 mt-1">Applied to every manuscript below unless overridden.</p>
+                                        </div>
+
+                                        <div class="space-y-2">
+                                            <label class="block text-xs font-semibold text-gray-700">Starting page <span class="text-red-500">*</span> &amp; date override (optional)</label>
+                                            @foreach($issue->manuscripts as $manuscript)
+                                                <div class="flex items-center gap-2">
+                                                    <span class="flex-1 text-[11px] text-gray-600 truncate">{{ $manuscript->reference_no }}</span>
+                                                    <input type="number" min="1" name="manuscript_pages[{{ $manuscript->id }}]" required
+                                                        placeholder="Page" value="{{ $manuscript->starting_page }}"
+                                                        class="w-16 text-xs rounded-lg border-gray-300 focus:border-[#11244E] focus:ring-[#11244E]">
+                                                    <input type="date" name="manuscript_dates[{{ $manuscript->id }}]"
+                                                        class="text-xs rounded-lg border-gray-300 focus:border-[#11244E] focus:ring-[#11244E]">
+                                                </div>
+                                            @endforeach
+                                        </div>
+
+                                        <div class="flex justify-end gap-2">
+                                            <button type="button"
+                                                onclick="document.getElementById('publish-modal-{{ $issue->id }}').classList.add('hidden')"
+                                                class="px-3 py-1.5 text-xs font-semibold text-gray-600 hover:text-gray-800">
+                                                Cancel
+                                            </button>
+                                            <button type="submit"
+                                                class="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 transition-colors cursor-pointer">
+                                                Publish Issue
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
                         @endif
                     </div>
 
                     <div class="divide-y divide-gray-100 overflow-y-auto">
                         @forelse($issue->manuscripts as $manuscript)
+                            @php $finalProofFile = $manuscript->getLatestFile('final_proof'); @endphp
                             <div class="px-6 py-2.5 flex items-center justify-between text-xs">
                                 <div>
                                     <span class="font-semibold text-gray-900">{{ $manuscript->reference_no }}</span>
                                     <span class="text-gray-500">— {{ $manuscript->title }}</span>
-                                    @if($issue->isPublished())
-                                        <span class="text-gray-400 ml-2">
-                                            DOI: {{ $manuscript->doi ?? '—' }} · p.{{ $manuscript->starting_page ?? '—' }}
-                                        </span>
+                                </div>
+                                <div class="flex items-center gap-3">
+                                    @if($finalProofFile)
+                                        <a href="{{ route('manuscripts.preview', [$manuscript->id, $finalProofFile->id]) }}?back={{ urlencode(route('publication-director.publication-issues.journal', $journal)) }}" target="_blank"
+                                            class="text-gray-400 hover:text-indigo-600 transition" title="Preview File">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                            </svg>
+                                        </a>
+                                        <a href="{{ Storage::url($finalProofFile->file_path) }}" download
+                                            class="text-gray-400 hover:text-gray-600 transition" title="Download File">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                        </a>
+                                    @endif
+                                    <a href="{{ route('publication-director.manuscripts.publication-details.edit', $manuscript) }}"
+                                        class="text-[#11244E] font-semibold hover:underline">
+                                        View Details
+                                    </a>
+                                    @if($issue->isDraft())
+                                        <form action="{{ route('publication-director.publication-issues.detach', [$issue, $manuscript]) }}" method="POST"
+                                            onsubmit="return confirm('Remove {{ $manuscript->reference_no }} from this issue?');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="text-red-500 hover:text-red-700 font-semibold cursor-pointer">Remove</button>
+                                        </form>
                                     @endif
                                 </div>
-                                @if($issue->isDraft())
-                                    <form action="{{ route('publication-director.publication-issues.detach', [$issue, $manuscript]) }}" method="POST"
-                                        onsubmit="return confirm('Remove {{ $manuscript->reference_no }} from this issue?');">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="text-red-500 hover:text-red-700 font-semibold cursor-pointer">Remove</button>
-                                    </form>
-                                @endif
                             </div>
                         @empty
                             <div class="px-6 py-4 text-center text-xs text-gray-400">
@@ -240,6 +446,8 @@
                                             <option value="{{ $candidate->id }}">{{ $candidate->reference_no }} — {{ $candidate->title }}</option>
                                         @endforeach
                                     </select>
+                                    <input type="text" name="doi" placeholder="DOI (optional)"
+                                        class="w-40 text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#11244E]">
                                     <button type="submit" class="px-3 py-1.5 text-xs font-semibold text-white bg-[#11244E] rounded-lg hover:bg-opacity-90 cursor-pointer">
                                         Attach
                                     </button>
@@ -249,6 +457,7 @@
                     @endif
                 </div>
             </div>
+            @endunless
         @endforeach
 
     </div>
@@ -260,12 +469,22 @@
         function closeCreateModal(journalId) {
             document.getElementById(`createModal-${journalId}`).classList.add('hidden');
         }
-        function openIssueModal(issueId) {
-            document.getElementById(`issueModal-${issueId}`).classList.remove('hidden');
+        function openManageModal(issueId) {
+            document.getElementById(`manageModal-${issueId}`).classList.remove('hidden');
         }
-        function closeIssueModal(issueId) {
-            document.getElementById(`issueModal-${issueId}`).classList.add('hidden');
+        function closeManageModal(issueId) {
+            document.getElementById(`manageModal-${issueId}`).classList.add('hidden');
         }
+
+        // Deep link from the per-issue View page's "Manage this issue →"
+        // link: /publication-issues/journal/{journal}?manage={issueId}
+        // opens straight into that issue's Manage panel on load.
+        document.addEventListener('DOMContentLoaded', function() {
+            const manageId = new URLSearchParams(window.location.search).get('manage');
+            if (manageId && document.getElementById(`manageModal-${manageId}`)) {
+                openManageModal(manageId);
+            }
+        });
 
         document.addEventListener('DOMContentLoaded', function() {
             const notification = document.getElementById('successNotification');

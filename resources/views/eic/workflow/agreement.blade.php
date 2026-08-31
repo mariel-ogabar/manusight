@@ -7,7 +7,7 @@
 
     <div class="py-6 px-4 sm:px-6 max-w-7xl mx-auto w-full">
         
-        <a href="{{ route('dashboard') }}" class="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#11244E] transition-colors mb-4">
+        <a href="{{ route('eic.journals.manuscripts', $manuscript->journal_id) }}" class="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#11244E] transition-colors mb-4">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
             </svg>
@@ -50,7 +50,7 @@
                         The author has successfully read, understood, and agreed to the publication terms and conditions. The workflow has moved forward to Editor Assignment.
                     </p>
                     <div>
-                        <a href="{{ route('eic.dashboard') }}" class="px-5 py-2.5 bg-gray-200 text-gray-700 rounded-xl text-sm font-bold hover:bg-gray-300 transition">
+                        <a href="{{ route('eic.journals.manuscripts', $manuscript->journal_id) }}" class="px-5 py-2.5 bg-gray-200 text-gray-700 rounded-xl text-sm font-bold hover:bg-gray-300 transition">
                             ← Back to Dashboard
                         </a>
                     </div>
@@ -66,7 +66,7 @@
                         The manuscript has passed initial assessment and is currently awaiting the author's confirmation of the publication terms and agreement. Editor assignment will be unlocked once completed.
                     </p>
                     <div>
-                        <a href="{{ route('eic.dashboard') }}" class="px-5 py-2.5 bg-gray-200 text-gray-700 rounded-xl text-sm font-bold hover:bg-gray-300 transition">
+                        <a href="{{ route('eic.journals.manuscripts', $manuscript->journal_id) }}" class="px-5 py-2.5 bg-gray-200 text-gray-700 rounded-xl text-sm font-bold hover:bg-gray-300 transition">
                             ← Back to Dashboard
                         </a>
                     </div>

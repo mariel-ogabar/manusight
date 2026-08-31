@@ -18,7 +18,7 @@
 
     <div class="py-6 px-4 sm:px-6 max-w-7xl mx-auto w-full">
 
-        <a href="{{ route('eic.dashboard') }}" class="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#11244E] transition-colors mb-4">
+        <a href="{{ route('eic.journals.manuscripts', $manuscript->journal_id) }}" class="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#11244E] transition-colors mb-4">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
             </svg>
@@ -72,6 +72,10 @@
                         <dl class="grid grid-cols-2 gap-x-6 gap-y-1 text-xs text-emerald-900">
                             <dt class="font-semibold">DOI</dt>
                             <dd>{{ $manuscript->doi ?? '—' }}</dd>
+                            <dt class="font-semibold">Volume</dt>
+                            <dd>{{ $manuscript->volume ?? '—' }}</dd>
+                            <dt class="font-semibold">Issue</dt>
+                            <dd>{{ $manuscript->issue_number ?? '—' }}</dd>
                             <dt class="font-semibold">Starting page</dt>
                             <dd>{{ $manuscript->starting_page ?? '—' }}</dd>
                             <dt class="font-semibold">Published</dt>

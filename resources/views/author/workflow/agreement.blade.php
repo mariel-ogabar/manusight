@@ -7,7 +7,7 @@
 
     <div class="py-6 px-4 sm:px-6 max-w-7xl mx-auto w-full">
 
-        <a href="{{ route('dashboard') }}"
+        <a href="{{ route('author.journals.manuscripts', $manuscript->journal_id) }}"
            class="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#11244E] transition-colors mb-4">
             <svg xmlns="http://www.w3.org/2000/svg"
                  class="w-3.5 h-3.5 mr-1"
@@ -94,6 +94,12 @@
                             This stage is already completed. Your manuscript is currently moving forward in the workflow.
                         </p>
 
+                        @if($manuscript->license)
+                            <p class="text-xs text-emerald-700">
+                                License on record: <strong>{{ $manuscript->license }}</strong>
+                            </p>
+                        @endif
+
                     </div>
 
                 @else
@@ -101,6 +107,24 @@
                     <form action="{{ route('author.manuscripts.agreement.store', $manuscript) }}"
                           method="POST">
                         @csrf
+
+                        <div class="mb-4">
+                            <label for="license" class="block text-sm font-medium text-gray-900 mb-1">
+                                Select a license for your manuscript
+                            </label>
+                            <select name="license" id="license" required
+                                    class="w-full text-sm rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                <option value="">— Choose a license —</option>
+                                <option value="CC BY 4.0">CC BY 4.0 — Attribution</option>
+                                <option value="CC BY-SA 4.0">CC BY-SA 4.0 — Attribution, ShareAlike</option>
+                                <option value="CC BY-NC 4.0">CC BY-NC 4.0 — Attribution, NonCommercial</option>
+                                <option value="CC BY-NC-ND 4.0">CC BY-NC-ND 4.0 — Attribution, NonCommercial, NoDerivatives</option>
+                                <option value="All Rights Reserved">All Rights Reserved</option>
+                            </select>
+                            @error('license')
+                                <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
+                            @enderror
+                        </div>
 
                         <div class="mb-4 flex items-center">
 
@@ -126,7 +150,7 @@
 
                         <div class="flex justify-between items-center">
 
-                            <a href="{{ route('dashboard') }}"
+                            <a href="{{ route('author.journals.manuscripts', $manuscript->journal_id) }}"
                                class="px-5 py-2.5 bg-gray-200 text-gray-700 rounded-xl text-sm font-bold hover:bg-gray-300 transition">
                                 ← Back to Dashboard
                             </a>

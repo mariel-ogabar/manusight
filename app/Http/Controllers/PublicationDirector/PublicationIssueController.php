@@ -9,6 +9,7 @@ use App\Models\PublicationIssue;
 use App\Notifications\ManuscriptNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class PublicationIssueController extends Controller
 {
@@ -54,15 +55,61 @@ class PublicationIssueController extends Controller
     }
 
     /**
+     * Single issue's own page — the per-publication "View" destination.
+     * Read-only: status plus the manuscripts attached to this one issue,
+     * each with a View Details link through to its publication-details
+     * page. Management actions (attach, send to layout, publish, etc.)
+     * are NOT here — those stay on showJournal()'s Manage panel, reached
+     * via the "Manage this issue" link below when the issue isn't
+     * published yet.
+     */
+    public function show(PublicationIssue $issue)
+    {
+        $issue->load('journal', 'manuscripts');
+
+        return view('publication-director.publication-issues.show', compact('issue'));
+    }
+
+    /**
      * Create a new draft issue for a journal.
+     *
+     * The volume/issue_number uniqueness check is done here via a scoped
+     * Rule::unique(), matching the DB-level unique(['journal_id', 'volume',
+     * 'issue_number']) index from the create_publication_issues_table
+     * migration — that index is still the source of truth (protects
+     * against races), but validating it here first means a duplicate
+     * submission fails with a normal validation error instead of an
+     * uncaught QueryException / raw 500 page.
      */
     public function store(Request $request)
     {
         $validated = $request->validate([
             'journal_id'   => 'required|exists:journals,id',
             'volume'       => 'required|string|max:50',
-            'issue_number' => 'required|string|max:50',
+            'issue_number' => [
+                'required',
+                'string',
+                'max:50',
+                Rule::unique('publication_issues')->where(
+                    fn ($query) => $query
+                        ->where('journal_id', $request->input('journal_id'))
+                        ->where('volume', $request->input('volume'))
+                ),
+            ],
+        ], [
+            'issue_number.unique' => 'This journal already has an issue with that volume and issue number.',
         ]);
+
+        $journal = Journal::find($validated['journal_id']);
+
+        // DOI config is optional by design — a journal without doi_prefix
+        // simply publishes without DOIs (see publish()'s `if
+        // ($journal?->doi_prefix)` guard). Flagging it here just makes
+        // that a visible, deliberate choice for the PD rather than a
+        // silent gap discovered only after the issue is published.
+        $warning = !$journal?->doi_prefix
+            ? "Heads up: {$journal->title} has no DOI prefix configured, so articles in this issue will publish without a DOI."
+            : null;
 
         PublicationIssue::create([
             'journal_id'   => $validated['journal_id'],
@@ -72,6 +119,10 @@ class PublicationIssueController extends Controller
             'created_by'   => $request->user()->id,
         ]);
 
+        if ($warning) {
+            return back()->with('success', 'Draft issue created.')->with('warning', $warning);
+        }
+
         return back()->with('success', 'Draft issue created.');
     }
 
@@ -79,6 +130,12 @@ class PublicationIssueController extends Controller
      * Attach a ready_for_publication manuscript to a draft issue, placing
      * it at the end of that issue's current ordering. Only meaningful for
      * draft issues — a published issue is locked (see publish()).
+     *
+     * DOI is entered manually here rather than auto-generated at publish
+     * time: it's a permanent identifier that doesn't depend on the
+     * issue's final page ordering, so setting (and catching typos in) it
+     * before the combined layout file is built is safer than fixing it
+     * after TWG has already typeset the DOI onto the manuscript's pages.
      */
     public function attachManuscript(Request $request, PublicationIssue $issue)
     {
@@ -88,6 +145,9 @@ class PublicationIssueController extends Controller
 
         $validated = $request->validate([
             'manuscript_id' => 'required|exists:manuscripts,id',
+            'doi'           => ['nullable', 'string', 'max:255', Rule::unique('manuscripts', 'doi')],
+        ], [
+            'doi.unique' => 'That DOI is already assigned to another manuscript.',
         ]);
 
         $manuscript = Manuscript::findOrFail($validated['manuscript_id']);
@@ -110,6 +170,7 @@ class PublicationIssueController extends Controller
             // note on the publication_issue_id migration.
             'volume'                => $issue->volume,
             'issue_number'          => $issue->issue_number,
+            'doi'                   => $validated['doi'] ?? $manuscript->doi,
         ]);
 
         return back()->with('success', "Manuscript {$manuscript->reference_no} attached to {$issue->label()}.");
@@ -171,10 +232,69 @@ class PublicationIssueController extends Controller
     }
 
     /**
+     * Send an approved-but-not-yet-published issue back to the TWG
+     * Coordinator for corrections. Fills the gap where, before this
+     * method existed, an issue that reached ready_to_publish had no way
+     * back to layout_in_progress — the PD's only options were to publish
+     * an issue they'd spotted a problem in, or leave it stuck. Clears the
+     * approval so approveLayout() must be re-run on the corrected file;
+     * keeps the same assigned Typesetter rather than forcing a
+     * reassignment for what's usually a small fix.
+     */
+    public function reopenLayout(Request $request, PublicationIssue $issue)
+    {
+        if (!$issue->isReadyToPublish()) {
+            return back()->with('error', 'Only an issue that is ready to publish can be reopened for corrections.');
+        }
+
+        $request->validate([
+            'reason' => 'required|string|max:2000',
+        ]);
+
+        $issue->update([
+            'status'             => 'layout_in_progress',
+            'layout_approved_at' => null,
+            'layout_approved_by' => null,
+        ]);
+
+        $message = "{$issue->label()} was sent back for corrections: {$request->reason}";
+
+        if ($coordinator = $issue->journal?->twgCoordinator) {
+            $coordinator->notify(new ManuscriptNotification(
+                $message,
+                route('twg.publication-issues.index'),
+                'View Issue'
+            ));
+        }
+
+        // Every attached manuscript's author gets a heads-up too — an
+        // issue being sent back means their "final" layout is changing
+        // again before it actually goes live, and they shouldn't find
+        // out only once it's republished.
+        foreach ($issue->manuscripts as $manuscript) {
+            if ($manuscript->user) {
+                $manuscript->user->notify(new ManuscriptNotification(
+                    "Manuscript {$manuscript->reference_no}: {$message}",
+                    route('author.manuscripts.stage', [$manuscript, 'ready_for_publication'])
+                ));
+            }
+        }
+
+        return back()->with('success', "{$issue->label()} reopened for corrections.");
+    }
+
+    /**
      * Publish an issue whose combined layout file has been approved by
-     * the TWG Coordinator: assign every attached manuscript a sequential
-     * starting_page and a unique DOI, set published_at and stage, lock the
+     * the TWG Coordinator: lock in the PD-entered starting_page and
+     * published_at for every attached manuscript, set stage, lock the
      * issue, and notify each manuscript's EIC, TWG coordinator, and author.
+     *
+     * DOI is NOT touched here — it's entered manually by the PD back at
+     * attachManuscript() time, since it doesn't depend on the issue's
+     * final page ordering. Starting page IS entered here, per manuscript,
+     * because it genuinely can't be known until the issue's manuscript
+     * list is final (adding/removing a manuscript earlier would shift
+     * every page number after it).
      */
     public function publish(Request $request, PublicationIssue $issue)
     {
@@ -192,52 +312,47 @@ class PublicationIssueController extends Controller
             return back()->with('error', 'Attach at least one manuscript before publishing this issue.');
         }
 
+        $request->validate([
+            'published_at'         => 'nullable|date',
+            'manuscript_dates'     => 'nullable|array',
+            'manuscript_dates.*'   => 'nullable|date',
+            'manuscript_pages'     => 'required|array',
+            'manuscript_pages.*'   => 'required|integer|min:1',
+        ], [
+            'manuscript_pages.required'   => 'A starting page is required for every manuscript before publishing.',
+            'manuscript_pages.*.required' => 'A starting page is required for every manuscript before publishing.',
+        ]);
+
         $publishedAt = $request->date('published_at') ?? now()->toDateString();
-        $journal = $issue->journal;
+        // array_filter drops blank rows (an untouched date input submits as
+        // an empty string, not an absent key, so a plain isset()/?? check
+        // wouldn't fall back to $publishedAt for those rows).
+        $manuscriptDateOverrides = array_filter($request->input('manuscript_dates', []));
+        $manuscriptPages = $request->input('manuscript_pages', []);
 
-        DB::transaction(function () use ($manuscripts, $journal, $issue, $publishedAt) {
-            $runningPage = 1;
-
-            // Seed the DOI sequence the same way the old TwgController
-            // auto-generation did: continue from the highest existing
-            // numeric suffix for this journal, or the journal's configured
-            // start number if none exist yet.
-            $nextDoiNumber = null;
-            if ($journal?->doi_prefix) {
-                $latestWithDoi = Manuscript::where('journal_id', $journal->id)
-                    ->whereNotNull('doi')
-                    ->latest('id')
-                    ->first();
-
-                $nextDoiNumber = ($latestWithDoi && preg_match('/\.(\d+)$/', $latestWithDoi->doi, $matches))
-                    ? intval($matches[1]) + 1
-                    : ($journal->doi_start_number ?? 1);
+        // Every manuscript in the issue needs a page entry — checked here
+        // (rather than relying only on the 'required' rule above, which
+        // only guarantees the array isn't empty) so a manuscript added to
+        // the issue after the form was rendered can't silently publish
+        // with no starting_page.
+        foreach ($manuscripts as $manuscript) {
+            if (empty($manuscriptPages[$manuscript->id])) {
+                return back()->with('error', "Missing a starting page for {$manuscript->reference_no}.")->withInput();
             }
+        }
 
+        DB::transaction(function () use ($manuscripts, $issue, $publishedAt, $manuscriptDateOverrides, $manuscriptPages) {
             foreach ($manuscripts as $manuscript) {
-                $doi = $manuscript->doi;
-
-                if (!$doi && $journal?->doi_prefix) {
-                    do {
-                        $candidateDoi = "{$journal->doi_prefix}.{$journal->doi_year}.{$nextDoiNumber}";
-                        $exists = Manuscript::where('doi', $candidateDoi)->exists();
-                        if ($exists) {
-                            $nextDoiNumber++;
-                        }
-                    } while ($exists);
-
-                    $doi = $candidateDoi;
-                    $nextDoiNumber++;
-                }
+                // Per-manuscript override, if the PD set one for this
+                // row; otherwise every manuscript defaults to the
+                // issue-wide publish date.
+                $manuscriptPublishedAt = $manuscriptDateOverrides[$manuscript->id] ?? $publishedAt;
 
                 $manuscript->update([
-                    'doi'            => $doi,
-                    'starting_page'  => $runningPage,
-                    'published_at'   => $publishedAt,
-                    'stage'          => 'publication',
+                    'starting_page' => (int) $manuscriptPages[$manuscript->id],
+                    'published_at'  => $manuscriptPublishedAt,
+                    'stage'         => 'publication',
                 ]);
-
-                $runningPage += max((int) ($manuscript->page_count ?? 1), 1);
 
                 $this->notifyPublished($manuscript, $issue);
             }
@@ -249,6 +364,89 @@ class PublicationIssueController extends Controller
         });
 
         return back()->with('success', "{$issue->label()} published with {$manuscripts->count()} manuscript(s).");
+    }
+
+    /**
+     * Journal-scoped list of every manuscript that has been published
+     * under this journal, across all of its issues. Distinct from
+     * showJournal(), which is about assembling/publishing issues — this
+     * is the browsable "what's actually live" view, since nothing else
+     * lists a journal's published output as a set.
+     */
+    public function publishedManuscripts(Journal $journal)
+    {
+        $issues = $journal->publicationIssues()
+            ->where('status', 'published')
+            ->with('manuscripts')
+            ->orderByDesc('published_at')
+            ->get();
+
+        return view('publication-director.publication-issues.published', compact('journal', 'issues'));
+    }
+
+    /**
+     * Consolidated publication-details form for a single manuscript: DOI,
+     * license, volume, issue number, starting page, and publish date.
+     * These previously only existed scattered across read-only views (the
+     * author/EIC publication tabs, the PD's issue-journal list) with no
+     * single place to see or correct them.
+     */
+    public function editMetadata(Manuscript $manuscript)
+    {
+        $manuscript->load('publicationIssue.journal');
+
+        return view('publication-director.publication-issues.edit-metadata', compact('manuscript'));
+    }
+
+    /**
+     * Update a manuscript's publication metadata.
+     *
+     * Before publish, this is a free edit — nothing is live yet. Once the
+     * manuscript's issue is published, the same fields are still
+     * editable (a wrong DOI or license shouldn't require a database
+     * console to fix), but a reason is required and the author is
+     * notified, mirroring the reopenLayout() precedent for corrections
+     * made after the point of no return.
+     */
+    public function updateMetadata(Request $request, Manuscript $manuscript)
+    {
+        $isPublished = $manuscript->publicationIssue?->isPublished() ?? false;
+
+        $rules = [
+            'doi'            => ['nullable', 'string', 'max:255', Rule::unique('manuscripts', 'doi')->ignore($manuscript->id)],
+            'license'        => 'nullable|in:CC BY 4.0,CC BY-NC 4.0,CC BY-NC-ND 4.0,CC BY-SA 4.0,All Rights Reserved',
+            'volume'         => 'nullable|string|max:50',
+            'issue_number'   => 'nullable|string|max:50',
+            'starting_page'  => 'nullable|integer|min:1',
+            'published_at'   => 'nullable|date',
+        ];
+
+        if ($isPublished) {
+            $rules['reason'] = 'required|string|max:2000';
+        }
+
+        $validated = $request->validate($rules, [
+            'doi.unique'      => 'That DOI is already assigned to another manuscript.',
+            'reason.required' => 'A reason is required when correcting details on an already-published manuscript.',
+        ]);
+
+        $manuscript->update([
+            'doi'           => $validated['doi'] ?? null,
+            'license'       => $validated['license'] ?? null,
+            'volume'        => $validated['volume'] ?? null,
+            'issue_number'  => $validated['issue_number'] ?? null,
+            'starting_page' => $validated['starting_page'] ?? null,
+            'published_at'  => $validated['published_at'] ?? null,
+        ]);
+
+        if ($isPublished && $manuscript->user) {
+            $manuscript->user->notify(new ManuscriptNotification(
+                "The publication details for manuscript {$manuscript->reference_no} were corrected: {$validated['reason']}",
+                route('author.manuscripts.stage', [$manuscript, 'publication'])
+            ));
+        }
+
+        return back()->with('success', 'Publication details updated.');
     }
 
     /**

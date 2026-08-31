@@ -8,7 +8,7 @@
     <div class="py-6 px-4 sm:px-6 max-w-7xl mx-auto w-full" x-data="{ openForwardModal: false, openReturnModal: false, openApproveModal: false, openRevertModal: false }">
 
         <!-- Back to Dashboard -->
-        <a href="{{ route('twg.dashboard') }}"
+        <a href="{{ auth()->user()->hasRole('twg_coordinator') ? route('twg.journals.manuscripts', $manuscript->journal_id) : route('twg.dashboard') }}"
            class="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#11244E] transition-colors mb-4">
 
             <svg xmlns="http://www.w3.org/2000/svg"
@@ -512,7 +512,7 @@
 
                             <!-- Return to TWG Copyeditor -->
                             <button type="button" @click="openReturnModal = true" class="w-full flex items-center justify-center space-x-2 py-3 px-4 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold text-sm shadow-sm transition {{ $copyeditingSubstage === 'author_responded' && !$authorApproved ? 'ring-2 ring-red-200' : '' }}">
-                                <span>Return to TWG</span>
+                                <span>Return to Copyeditor</span>
                             </button>
 
                             <!-- Forward to Author -->
