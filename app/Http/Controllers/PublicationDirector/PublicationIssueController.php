@@ -280,7 +280,17 @@ class PublicationIssueController extends Controller
             return back()->with('error', 'Attach at least one manuscript before publishing this issue.');
         }
 
+        $request->validate([
+            'published_at'      => 'nullable|date',
+            'manuscript_dates'   => 'nullable|array',
+            'manuscript_dates.*' => 'nullable|date',
+        ]);
+
         $publishedAt = $request->date('published_at') ?? now()->toDateString();
+        // array_filter drops blank rows (an untouched date input submits as
+        // an empty string, not an absent key, so a plain isset()/?? check
+        // wouldn't fall back to $publishedAt for those rows).
+        $manuscriptDateOverrides = array_filter($request->input('manuscript_dates', []));
         $journal = $issue->journal;
 
         // The doi column has a DB-level unique index specifically to catch
@@ -294,7 +304,7 @@ class PublicationIssueController extends Controller
         // page while leaving the transaction's rollback state unclear to
         // the user.
         try {
-            DB::transaction(function () use ($manuscripts, $journal, $issue, $publishedAt) {
+            DB::transaction(function () use ($manuscripts, $journal, $issue, $publishedAt, $manuscriptDateOverrides) {
                 $runningPage = 1;
 
                 // Seed the DOI sequence the same way the old TwgController
@@ -329,10 +339,16 @@ class PublicationIssueController extends Controller
                         $nextDoiNumber++;
                     }
 
+                    // Per-manuscript override, if the PD set one for this
+                    // row; otherwise every manuscript defaults to the
+                    // issue-wide publish date so the common case (no
+                    // overrides) behaves exactly as before.
+                    $manuscriptPublishedAt = $manuscriptDateOverrides[$manuscript->id] ?? $publishedAt;
+
                     $manuscript->update([
                         'doi'            => $doi,
                         'starting_page'  => $runningPage,
-                        'published_at'   => $publishedAt,
+                        'published_at'   => $manuscriptPublishedAt,
                         'stage'          => 'publication',
                     ]);
 

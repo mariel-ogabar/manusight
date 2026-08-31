@@ -196,14 +196,11 @@
                                     class="px-3 py-1.5 text-xs font-semibold text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors cursor-pointer">
                                     Reopen for Corrections
                                 </button>
-                                <form action="{{ route('publication-director.publication-issues.publish', $issue) }}" method="POST"
-                                    onsubmit="return confirm('Publish {{ $issue->label() }} with {{ $issue->manuscripts->count() }} manuscript(s)? DOIs and page numbers will be assigned and this cannot be undone.');">
-                                    @csrf
-                                    <button type="submit"
-                                        class="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 transition-colors cursor-pointer">
-                                        Publish Issue
-                                    </button>
-                                </form>
+                                <button type="button"
+                                    onclick="document.getElementById('publish-modal-{{ $issue->id }}').classList.remove('hidden')"
+                                    class="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 transition-colors cursor-pointer">
+                                    Publish Issue
+                                </button>
                             </div>
 
                             <!-- Reopen for Corrections modal -->
@@ -227,6 +224,48 @@
                                             <button type="submit"
                                                 class="px-3 py-1.5 text-xs font-semibold text-white bg-amber-600 rounded-lg hover:bg-amber-700 transition-colors cursor-pointer">
                                                 Reopen for Corrections
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+
+                            <!-- Publish Issue modal -->
+                            <div id="publish-modal-{{ $issue->id }}" class="hidden fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+                                <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6 space-y-4 max-h-[85vh] overflow-y-auto">
+                                    <h3 class="text-sm font-bold text-gray-900">Publish {{ $issue->label() }}?</h3>
+                                    <p class="text-xs text-gray-500">
+                                        DOIs and page numbers will be assigned to all {{ $issue->manuscripts->count() }} manuscript(s) and this cannot be undone.
+                                    </p>
+                                    <form action="{{ route('publication-director.publication-issues.publish', $issue) }}" method="POST" class="space-y-4">
+                                        @csrf
+                                        <div>
+                                            <label class="block text-xs font-semibold text-gray-700 mb-1">Publish date</label>
+                                            <input type="date" name="published_at" value="{{ now()->toDateString() }}"
+                                                class="w-full text-xs rounded-lg border-gray-300 focus:border-[#11244E] focus:ring-[#11244E]">
+                                            <p class="text-[11px] text-gray-400 mt-1">Applied to every manuscript below unless overridden.</p>
+                                        </div>
+
+                                        <div class="space-y-2">
+                                            <label class="block text-xs font-semibold text-gray-700">Per-manuscript override (optional)</label>
+                                            @foreach($issue->manuscripts as $manuscript)
+                                                <div class="flex items-center gap-2">
+                                                    <span class="flex-1 text-[11px] text-gray-600 truncate">{{ $manuscript->reference_no }}</span>
+                                                    <input type="date" name="manuscript_dates[{{ $manuscript->id }}]"
+                                                        class="text-xs rounded-lg border-gray-300 focus:border-[#11244E] focus:ring-[#11244E]">
+                                                </div>
+                                            @endforeach
+                                        </div>
+
+                                        <div class="flex justify-end gap-2">
+                                            <button type="button"
+                                                onclick="document.getElementById('publish-modal-{{ $issue->id }}').classList.add('hidden')"
+                                                class="px-3 py-1.5 text-xs font-semibold text-gray-600 hover:text-gray-800">
+                                                Cancel
+                                            </button>
+                                            <button type="submit"
+                                                class="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 transition-colors cursor-pointer">
+                                                Publish Issue
                                             </button>
                                         </div>
                                     </form>
