@@ -13,6 +13,12 @@
             </div>
         @endif
 
+        @if(session('warning'))
+            <div class="bg-amber-100 border border-amber-400 text-amber-800 px-4 py-3 rounded-xl relative shadow-sm mb-6">
+                {{ session('warning') }}
+            </div>
+        @endif
+
         @if($errors->any())
             <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-xl relative shadow-sm mb-6">
                 <ul class="list-disc list-inside text-xs">
