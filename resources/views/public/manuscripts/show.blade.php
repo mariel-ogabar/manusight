@@ -1,11 +1,13 @@
 <x-public-layout :title="$manuscript->title.' — '.$journal->title">
 
-    <a href="{{ route('public.issues.show', [$journal, $issue]) }}" class="text-xs text-gray-500 hover:text-[#11244E]">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
+
+    <a href="{{ route('public.issues.show', [$journal, $issue]) }}" class="inline-flex items-center gap-1 text-xs font-medium text-[#56657F] hover:text-[#1F2B4D] transition-colors">
         &larr; {{ $issue->label() }}
     </a>
 
-    <div class="mt-4 bg-white border border-gray-200 rounded-xl p-6">
-        <p class="text-xs text-[#11244E] font-medium">{{ $journal->title }} &middot; {{ $issue->label() }}</p>
+    <div class="mt-6 bg-white border border-blue-100 rounded-2xl shadow-[0_10px_30px_rgba(37,99,235,0.06)] p-6 sm:p-8">
+        <p class="text-xs text-[#1F2B4D] font-semibold">{{ $journal->title }} &middot; {{ $issue->label() }}</p>
 
         <h1 class="mt-2 text-xl font-semibold text-gray-900 leading-snug">{{ $manuscript->title }}</h1>
         @if ($manuscript->subtitle)
@@ -30,7 +32,7 @@
                 <span>{{ $manuscript->license }}</span>
             @endif
             @if ($manuscript->doi)
-                <a href="https://doi.org/{{ $manuscript->doi }}" target="_blank" class="text-[#11244E] hover:underline">
+                <a href="https://doi.org/{{ $manuscript->doi }}" target="_blank" class="text-[#1F2B4D] hover:underline">
                     doi.org/{{ $manuscript->doi }}
                 </a>
             @endif
@@ -52,12 +54,12 @@
         <div class="mt-6 flex flex-wrap items-center gap-3">
             @if ($finalFile)
                 <a href="{{ route('public.files.download', $finalFile) }}" target="_blank"
-                   class="inline-flex items-center gap-2 text-sm bg-[#11244E] text-white px-4 py-2 rounded-lg hover:bg-[#11244E]/90 transition">
+                   class="inline-flex items-center gap-2 text-sm bg-[#1F2B4D] text-white px-4 py-2 rounded-lg hover:bg-[#2E4374] transition">
                     Download PDF
                 </a>
             @endif
             <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('citation-text').innerText)"
-                    class="text-sm text-[#11244E] border border-[#11244E]/30 px-4 py-2 rounded-lg hover:bg-[#11244E]/5 transition">
+                    class="text-sm text-[#1F2B4D] border border-[#1F2B4D]/30 px-4 py-2 rounded-lg hover:bg-[#1F2B4D]/5 transition">
                 Copy Citation
             </button>
         </div>
@@ -65,6 +67,8 @@
         <div class="mt-4 bg-gray-50 border border-gray-200 rounded-lg p-4">
             <p id="citation-text" class="text-xs text-gray-600 leading-relaxed">{{ $manuscript->citation }}</p>
         </div>
+    </div>
+
     </div>
 
 </x-public-layout>
