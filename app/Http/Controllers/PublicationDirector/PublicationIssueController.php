@@ -535,7 +535,12 @@ class PublicationIssueController extends Controller
     }
 
     /**
-     * Update a manuscript's publication metadata.
+     * Update a manuscript's publication metadata: DOI, license, page
+     * range, and publish date. Volume/issue number are deliberately not
+     * accepted here — they're a denormalized copy of the manuscript's
+     * assigned PublicationIssue, kept in sync by attachManuscript() /
+     * detachManuscript() only, so editing them on this form could desync
+     * a manuscript from the issue it actually belongs to.
      *
      * Before publish, this is a free edit — nothing is live yet. Once the
      * manuscript's issue is published, the same fields are still
@@ -551,8 +556,6 @@ class PublicationIssueController extends Controller
         $rules = [
             'doi'            => ['nullable', 'string', 'max:255', Rule::unique('manuscripts', 'doi')->ignore($manuscript->id)],
             'license'        => ['nullable', Rule::in(self::LICENSES)],
-            'volume'         => 'nullable|string|max:50',
-            'issue_number'   => 'nullable|string|max:50',
             'starting_page'  => 'nullable|integer|min:1',
             'ending_page'    => 'nullable|integer|min:1|gte:starting_page',
             'published_at'   => 'nullable|date',
@@ -570,8 +573,6 @@ class PublicationIssueController extends Controller
         $manuscript->update([
             'doi'           => $validated['doi'] ?? null,
             'license'       => $validated['license'] ?? null,
-            'volume'        => $validated['volume'] ?? null,
-            'issue_number'  => $validated['issue_number'] ?? null,
             'starting_page' => $validated['starting_page'] ?? null,
             'ending_page'   => $validated['ending_page'] ?? null,
             'published_at'  => $validated['published_at'] ?? null,
