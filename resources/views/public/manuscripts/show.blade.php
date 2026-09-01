@@ -35,15 +35,34 @@
                     'email' => $co->email,
                     'is_corresponding' => $co->is_corresponding,
                 ]))
-                ->filter(fn ($author) => filled($author['name'] ?? null));
+                ->filter(fn ($author) => filled($author['name'] ?? null))
+                ->values();
 
             $correspondingAuthor = $authors->firstWhere('is_corresponding', true);
+
+            // Built as plain HTML strings here (rather than chained inline
+            // @if/@endif in the markup below) so nothing sits jammed
+            // together with no whitespace between directives — that
+            // pattern previously produced a Blade compile error.
+            $authorHtml = $authors->map(function ($author, $index) use ($authors) {
+                $html = '<span class="font-medium text-gray-900">'.e($author['name']).'</span>';
+
+                if ($author['is_corresponding']) {
+                    $html .= '<sup class="text-[#1F2B4D]" title="Corresponding author">*</sup>';
+                }
+
+                if ($author['affiliation']) {
+                    $html .= '<span class="text-gray-500">, '.e($author['affiliation']).'</span>';
+                }
+
+                if ($index < $authors->count() - 1) {
+                    $html .= '<span class="text-gray-400">; </span>';
+                }
+
+                return $html;
+            })->implode('');
         @endphp
-        <p class="mt-3 text-sm text-gray-700 leading-relaxed">
-            @foreach ($authors as $author)
-                <span class="font-medium text-gray-900">{{ $author['name'] }}</span>@if($author['is_corresponding'])<sup class="text-[#1F2B4D]" title="Corresponding author">*</sup>@endif@if($author['affiliation'])<span class="text-gray-500">, {{ $author['affiliation'] }}</span>@endif@if(!$loop->last)<span class="text-gray-400">; </span>@endif
-            @endforeach
-        </p>
+        <p class="mt-3 text-sm text-gray-700 leading-relaxed">{!! $authorHtml !!}</p>
         @if ($correspondingAuthor && $correspondingAuthor['email'])
             <p class="mt-1 text-xs text-gray-500">
                 <sup class="text-[#1F2B4D]">*</sup> Corresponding author:
