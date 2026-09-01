@@ -70,16 +70,27 @@
             </p>
         @endif
 
-        <div class="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500">
-            @if ($manuscript->subjectArea)
-                <span>{{ $manuscript->subjectArea->name }}</span>
-            @endif
-            @if ($manuscript->starting_page)
-                <span>pp. {{ $manuscript->starting_page }}{{ $manuscript->ending_page ? '–'.$manuscript->ending_page : '' }}</span>
-            @endif
-            @if ($manuscript->license)
-                <span>{{ $manuscript->license }}</span>
-            @endif
+        @php
+            // Explicit middot separators (matching the "Journal · Vol X"
+            // pattern used in the header line above) rather than relying
+            // solely on a flex gap for spacing — keeps this row visually
+            // correct even before a fresh asset build picks up new
+            // Tailwind utility combinations.
+            $metaParts = collect([
+                $manuscript->subjectArea?->name,
+                $manuscript->starting_page
+                    ? 'pp. '.$manuscript->starting_page.($manuscript->ending_page ? '–'.$manuscript->ending_page : '')
+                    : null,
+                $manuscript->license,
+            ])->filter();
+        @endphp
+        <div class="mt-4 flex flex-wrap items-center gap-y-1 text-xs text-gray-500">
+            @foreach ($metaParts as $index => $part)
+                <span>{{ $part }}</span>
+                @if (!$loop->last || $manuscript->doi)
+                    <span class="mx-2 text-gray-300">&middot;</span>
+                @endif
+            @endforeach
             @if ($manuscript->doi)
                 <a href="https://doi.org/{{ $manuscript->doi }}" target="_blank" class="text-[#1F2B4D] hover:underline">
                     doi.org/{{ $manuscript->doi }}
