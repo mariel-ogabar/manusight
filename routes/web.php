@@ -32,7 +32,7 @@ use Illuminate\Support\Facades\Storage;
 
 
 Route::get('/', function () {
-    return redirect()->route('login');
+    return redirect()->route('public.journals.index');
 });
 
 // PUBLIC ROUTES — no auth required. Read-only access to whatever has
