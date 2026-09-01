@@ -11,6 +11,7 @@ class Manuscript extends Model
 {
     protected $fillable = [
         'user_id',
+        'primary_author_is_corresponding',
         'journal_id',
         'reference_no',
         'title',
@@ -37,6 +38,13 @@ class Manuscript extends Model
         'publication_issue_id',
         'position'
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'primary_author_is_corresponding' => 'boolean',
+        ];
+    }
 
     public function journal()
     {

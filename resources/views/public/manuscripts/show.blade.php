@@ -25,19 +25,31 @@
                 $manuscript->user ? [
                     'name' => trim("{$manuscript->user->first_name} {$manuscript->user->last_name}"),
                     'affiliation' => $manuscript->user->authorProfile?->affiliation,
+                    'email' => $manuscript->user->email,
+                    'is_corresponding' => $manuscript->primary_author_is_corresponding,
                 ] : null,
             ])
                 ->merge($manuscript->coAuthors->map(fn ($co) => [
                     'name' => $co->name,
                     'affiliation' => $co->affiliation,
+                    'email' => $co->email,
+                    'is_corresponding' => $co->is_corresponding,
                 ]))
                 ->filter(fn ($author) => filled($author['name'] ?? null));
+
+            $correspondingAuthor = $authors->firstWhere('is_corresponding', true);
         @endphp
         <p class="mt-3 text-sm text-gray-700 leading-relaxed">
             @foreach ($authors as $author)
-                <span class="font-medium text-gray-900">{{ $author['name'] }}</span>@if($author['affiliation'])<span class="text-gray-500">, {{ $author['affiliation'] }}</span>@endif@if(!$loop->last)<span class="text-gray-400">; </span>@endif
+                <span class="font-medium text-gray-900">{{ $author['name'] }}</span>@if($author['is_corresponding'])<sup class="text-[#1F2B4D]" title="Corresponding author">*</sup>@endif@if($author['affiliation'])<span class="text-gray-500">, {{ $author['affiliation'] }}</span>@endif@if(!$loop->last)<span class="text-gray-400">; </span>@endif
             @endforeach
         </p>
+        @if ($correspondingAuthor && $correspondingAuthor['email'])
+            <p class="mt-1 text-xs text-gray-500">
+                <sup class="text-[#1F2B4D]">*</sup> Corresponding author:
+                <a href="mailto:{{ $correspondingAuthor['email'] }}" class="text-[#1F2B4D] hover:underline">{{ $correspondingAuthor['email'] }}</a>
+            </p>
+        @endif
 
         <div class="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500">
             @if ($manuscript->subjectArea)

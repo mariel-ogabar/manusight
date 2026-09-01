@@ -14,6 +14,14 @@ class CoAuthor extends Model
         'name',
         'email', 
         'affiliation',
-        'role'
+        'role',
+        'is_corresponding'
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'is_corresponding' => 'boolean',
+        ];
+    }
 }

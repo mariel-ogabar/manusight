@@ -30,6 +30,7 @@ class ManuscriptController extends Controller
             'page_count' => 'required|integer',
             'keywords' => 'required|array',
             'co_authors' => 'nullable|array',
+            'corresponding_author' => 'nullable|string',
             'manuscript_file' => 'required|file|mimes:pdf,docx,doc|mimetypes:application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,application/zip|max:25600',
             'cover_letter' => 'nullable|file|mimes:pdf,docx,doc|mimetypes:application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,application/zip|max:5120',
             'supplementary_file' => 'nullable|file|mimes:pdf,docx,doc|mimetypes:application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,application/zip|max:51200',
@@ -64,9 +65,16 @@ class ManuscriptController extends Controller
                 }
             } while ($exists);
 
+            // The submission form's radio group covers the primary author
+            // ("primary") plus every co-author row (keyed by its co_authors[]
+            // index). Anything unrecognized falls back to the primary author
+            // being corresponding, matching the form's default-checked radio.
+            $correspondingAuthor = (string) $request->input('corresponding_author', 'primary');
+
             // Create the main manuscript record
             $manuscript = Manuscript::create([
                 'user_id' => Auth::id(),
+                'primary_author_is_corresponding' => $correspondingAuthor === 'primary',
                 'journal_id' => $journal->id,
                 'reference_no' => $referenceNumber,
                 'title' => $request->title,
@@ -86,9 +94,11 @@ class ManuscriptController extends Controller
 
             // Save Co-Authors
             if ($request->has('co_authors')) {
-                foreach ($request->co_authors as $coAuthor) {
+                foreach ($request->co_authors as $index => $coAuthor) {
                     if (!empty($coAuthor['name'])) {
-                        $manuscript->coAuthors()->create($coAuthor);
+                        $manuscript->coAuthors()->create(array_merge($coAuthor, [
+                            'is_corresponding' => $correspondingAuthor === (string) $index,
+                        ]));
                     }
                 }
             }

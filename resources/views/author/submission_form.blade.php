@@ -187,6 +187,18 @@
                                 <label class="block text-xs font-medium text-gray-700 mb-1">Address</label>
                                 <input type="text" value="{{ optional($authorProfile)->address ?? optional($user)->address }}" class="w-full border border-gray-300 bg-gray-50 text-gray-500 rounded-lg px-3 py-2 text-xs outline-none cursor-not-allowed" readonly>
                             </div>
+
+                            <div class="pt-2 border-t border-gray-100">
+                                <label class="flex items-start gap-2.5 cursor-pointer">
+                                    <input type="radio" name="corresponding_author" value="primary"
+                                        class="corresponding-author-radio mt-0.5 w-4 h-4 text-[#11244E] border-gray-300 focus:ring-[#11244E]"
+                                        checked>
+                                    <span class="text-xs text-gray-700">
+                                        <span class="font-semibold">This is the corresponding author.</span>
+                                        <span class="block text-[11px] text-gray-500 mt-0.5">Reprint requests and post-publication correspondence go here by default. Uncheck by selecting a co-author instead, in the next step.</span>
+                                    </span>
+                                </label>
+                            </div>
                         </div>
                     </div>
 
@@ -233,6 +245,11 @@
                                     <label class="block text-[11px] font-bold text-gray-600 uppercase tracking-wider mb-1">Adviser DOI Link</label>
                                     <input type="text" name="co_authors[0][doi_link]" value="https://doi.org/" placeholder="https://doi.org/10.xxxx/xxxxx" class="coauthor-doi-input w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none bg-white">
                                 </div>
+                                <label class="flex items-center gap-2 mt-3 pt-3 border-t border-gray-200 cursor-pointer">
+                                    <input type="radio" name="corresponding_author" value="0"
+                                        class="corresponding-author-radio w-4 h-4 text-[#11244E] border-gray-300 focus:ring-[#11244E]">
+                                    <span class="text-[11px] font-medium text-gray-600">This is the corresponding author</span>
+                                </label>
                             </div>
                         </div>
                     </div>
@@ -662,6 +679,11 @@
                         <label class="block text-[11px] font-bold text-gray-600 uppercase tracking-wider mb-1">Adviser DOI Link</label>
                         <input type="text" name="co_authors[${coAuthorIndex}][doi_link]" value="https://doi.org/" placeholder="https://doi.org/10.xxxx/xxxxx" class="coauthor-doi-input w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none bg-white">
                     </div>
+                    <label class="flex items-center gap-2 mt-3 pt-3 border-t border-gray-200 cursor-pointer">
+                        <input type="radio" name="corresponding_author" value="${coAuthorIndex}"
+                            class="corresponding-author-radio w-4 h-4 text-[#11244E] border-gray-300 focus:ring-[#11244E]">
+                        <span class="text-[11px] font-medium text-gray-600">This is the corresponding author</span>
+                    </label>
                 `;
                 coAuthorsContainer.appendChild(block);
                 attachRoleListener(block);
@@ -670,7 +692,13 @@
 
             coAuthorsContainer.addEventListener('click', (e) => {
                 if (e.target.closest('.remove-coauthor')) {
-                    e.target.closest('.co-author-block').remove();
+                    const block = e.target.closest('.co-author-block');
+                    const radio = block.querySelector('.corresponding-author-radio');
+                    if (radio && radio.checked) {
+                        const primaryRadio = document.querySelector('.corresponding-author-radio[value="primary"]');
+                        if (primaryRadio) primaryRadio.checked = true;
+                    }
+                    block.remove();
                 }
             });
 
