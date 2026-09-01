@@ -6,9 +6,17 @@
     </x-slot>
 
     <div class="py-12">
-        <div class="max-w-6xl mx-auto bg-white p-8 rounded shadow">
+        <div class="max-w-6xl mx-auto w-full">
+            
+            <a href="{{ route('publication-director.dashboard') }}" class="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#11244E] transition-colors mb-4">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                </svg>
+                Back to Dashboard
+            </a>
 
-            <h2 class="text-2xl font-bold mb-6">Edit Journal</h2>
+            <div class="bg-white p-8 rounded shadow">
+                <h2 class="text-2xl font-bold mb-6">Edit Journal</h2>
 
             <form
                 action="{{ route('publication-director.journals.update', $journal) }}"
