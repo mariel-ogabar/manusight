@@ -103,6 +103,11 @@
             <p class="mt-2 text-sm text-gray-700 leading-relaxed">{{ $manuscript->abstract }}</p>
         @endif
 
+        @if ($manuscript->ai_declaration)
+            <h2 class="mt-6 text-sm font-semibold text-gray-700 uppercase tracking-wide">AI Declaration Statement</h2>
+            <p class="mt-2 text-sm text-gray-700 leading-relaxed">{{ $manuscript->ai_declaration }}</p>
+        @endif
+
         @if ($manuscript->keywords->isNotEmpty())
             <div class="mt-4 flex flex-wrap gap-2">
                 @foreach ($manuscript->keywords as $keyword)

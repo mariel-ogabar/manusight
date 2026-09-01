@@ -26,6 +26,7 @@ class ManuscriptController extends Controller
             'title' => 'required|string|max:255',
             'subtitle' => 'nullable|string|max:255',
             'abstract' => 'required|string',
+            'ai_declaration' => 'required|string',
             'subject_area_id' => 'required|exists:subject_areas,id',
             'page_count' => 'required|integer',
             'keywords' => 'required|array',
@@ -37,6 +38,7 @@ class ManuscriptController extends Controller
         ], [
             'title.required' => 'The title field is required.',
             'abstract.required' => 'The abstract field is required.',
+            'ai_declaration.required' => 'The AI Declaration Statement is required.',
             'page_count.required' => 'The page count field is required.',
             'keywords.required' => 'Please provide at least one keyword.',
             'manuscript_file.required' => 'Please upload the main manuscript file.',
@@ -80,6 +82,7 @@ class ManuscriptController extends Controller
                 'title' => $request->title,
                 'subtitle' => $request->subtitle,
                 'abstract' => $request->abstract,
+                'ai_declaration' => $request->ai_declaration,
                 'subject_area_id' => $request->subject_area_id,
                 'page_count' => $request->page_count,
                 'stage' => 'initial_assessment',

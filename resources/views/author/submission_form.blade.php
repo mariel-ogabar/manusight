@@ -104,6 +104,12 @@
                             </div>
 
                             <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">AI Declaration Statement <span class="text-red-500">*</span></label>
+                                <textarea name="ai_declaration" rows="3" placeholder="Describe any AI-assisted tools used in preparing this manuscript (e.g. grammar/editing), or state that none were used." class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none transition resize-none" required></textarea>
+                                <p class="text-[11px] text-gray-500 mt-1">Required for every submission — describe AI-assisted tools used, or state that none were used.</p>
+                            </div>
+
+                            <div>
                                 <label class="block text-xs font-medium text-gray-700 mb-1">Subject Area <span class="text-red-500">*</span></label>
                                 <select name="subject_area_id" id="subjectAreaSelect" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-[#11244E] outline-none bg-white" required>
                                     <option value="" disabled selected>Subject area...</option>
@@ -366,6 +372,10 @@
                                 <label class="flex items-start gap-2.5 p-4 hover:bg-gray-50 cursor-pointer transition">
                                     <input type="checkbox" class="agreement-check mt-0.5 w-4 h-4 text-[#11244E] rounded border-gray-300 focus:ring-[#11244E]">
                                     <span class="text-gray-700 font-medium leading-relaxed">I acknowledge the terms and conditions of manuscript submission to this journal.</span>
+                                </label>
+                                <label class="flex items-start gap-2.5 p-4 hover:bg-gray-50 cursor-pointer transition">
+                                    <input type="checkbox" class="agreement-check mt-0.5 w-4 h-4 text-[#11244E] rounded border-gray-300 focus:ring-[#11244E]">
+                                    <span class="text-gray-700 font-medium leading-relaxed">I confirm the AI Declaration Statement I provided is accurate and complete.</span>
                                 </label>
                             </div>
                         </div>

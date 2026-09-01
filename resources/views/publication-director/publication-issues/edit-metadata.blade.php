@@ -58,6 +58,13 @@
             </div>
         @endif
 
+        @if($manuscript->ai_declaration)
+            <div class="bg-gray-50 border border-gray-200 rounded-xl p-4 mb-6">
+                <span class="block text-xs font-semibold text-gray-700 mb-1">AI Declaration Statement <span class="text-gray-400 font-normal">(submitted by author, read-only)</span></span>
+                <p class="text-sm text-gray-600 leading-relaxed whitespace-pre-line">{{ $manuscript->ai_declaration }}</p>
+            </div>
+        @endif
+
         <form action="{{ route('publication-director.manuscripts.publication-details.update', $manuscript) }}" method="POST"
             class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 space-y-5">
             @csrf
