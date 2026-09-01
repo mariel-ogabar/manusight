@@ -169,6 +169,7 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
         Route::get('/journals/{journal}/published-manuscripts', [PublicationIssueController::class, 'publishedManuscripts'])->name('publication-issues.published');
         Route::get('/manuscripts/{manuscript}/publication-details', [PublicationIssueController::class, 'editMetadata'])->name('manuscripts.publication-details.edit');
         Route::put('/manuscripts/{manuscript}/publication-details', [PublicationIssueController::class, 'updateMetadata'])->name('manuscripts.publication-details.update');
+        Route::get('/publication-issues/{issue}/manage', [PublicationIssueController::class, 'manage'])->name('publication-issues.manage');
 });
 
 

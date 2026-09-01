@@ -31,13 +31,13 @@
             </p>
         </div>
 
-        {{-- Not-published banner + shortcut into the Manage panel on the
-             journal page. This is the one place management actions are
-             linked to from here — this page itself stays read-only. --}}
+        {{-- Not-published banner + shortcut into the standalone Manage
+             page. This is the one place management actions are linked to
+             from here — this page itself stays read-only. --}}
         @unless($issue->isPublished())
             <div class="mb-6 px-4 py-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 flex items-center justify-between gap-3 flex-wrap">
                 <span>This issue hasn't been published yet.</span>
-                <a href="{{ route('publication-director.publication-issues.journal', $issue->journal) }}?manage={{ $issue->id }}"
+                <a href="{{ route('publication-director.publication-issues.manage', $issue) }}"
                     class="flex-shrink-0 font-semibold text-[#11244E] hover:underline whitespace-nowrap">
                     Manage this issue →
                 </a>

@@ -86,6 +86,37 @@ class PublicationIssueController extends Controller
     }
 
     /**
+     * Standalone "Manage Issue" page — everything that changes state:
+     * attach/detach/reorder manuscripts, send to layout, reopen for
+     * corrections, publish. This used to be a modal overlaid on
+     * showJournal(); it's now its own page (linked from the "Manage &
+     * Send to Layout" action there and from show()'s "Manage this
+     * issue →" banner) so it has room to breathe and is directly
+     * linkable/bookmarkable/back-buttonable.
+     *
+     * Published issues have nothing left to manage, so they're bounced
+     * to the read-only show() page instead.
+     */
+    public function manage(PublicationIssue $issue)
+    {
+        if ($issue->isPublished()) {
+            return redirect()->route('publication-director.publication-issues.show', $issue);
+        }
+
+        $issue->load('journal', 'manuscripts');
+
+        $journalUnassigned = Manuscript::where('journal_id', $issue->journal_id)
+            ->where('stage', 'production')
+            ->where('production_stage', 'ready_for_publication')
+            ->whereNull('publication_issue_id')
+            ->get();
+
+        $combinedFile = $issue->combinedFile();
+
+        return view('publication-director.publication-issues.manage', compact('issue', 'journalUnassigned', 'combinedFile'));
+    }
+
+    /**
      * Create a new draft issue for a journal.
      *
      * The volume/issue_number uniqueness check is done here via a scoped
