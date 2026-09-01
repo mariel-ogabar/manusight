@@ -37,6 +37,17 @@
                                     ->filter()
                                     ->implode(', ') }}
                             </p>
+                            @php
+                                // TOC rows stay compact — just the lead affiliation
+                                // (primary author's, falling back to the first
+                                // co-author's) rather than every author's, which
+                                // belongs on the manuscript's own page.
+                                $leadAffiliation = $manuscript->user?->authorProfile?->affiliation
+                                    ?? $manuscript->coAuthors->pluck('affiliation')->filter()->first();
+                            @endphp
+                            @if ($leadAffiliation)
+                                <p class="text-[11px] text-gray-400 mt-0.5">{{ $leadAffiliation }}</p>
+                            @endif
                         </div>
                         <p class="text-xs text-gray-400 flex-shrink-0">
                             @if ($manuscript->starting_page)

@@ -14,11 +14,29 @@
             <p class="text-sm text-gray-500 mt-1">{{ $manuscript->subtitle }}</p>
         @endif
 
-        <p class="mt-3 text-sm text-gray-700">
-            {{ collect([$manuscript->user?->first_name.' '.$manuscript->user?->last_name])
-                ->merge($manuscript->coAuthors->pluck('name'))
-                ->filter()
-                ->implode(', ') }}
+        @php
+            // Primary author (User) + co-authors, each paired with its own
+            // affiliation — authorProfile->affiliation for the primary
+            // author, co_authors.affiliation for the rest. Built as a list
+            // of ['name', 'affiliation'] pairs rather than two separate
+            // implode()s so each author's affiliation renders directly
+            // next to their own name, not lumped at the end.
+            $authors = collect([
+                $manuscript->user ? [
+                    'name' => trim("{$manuscript->user->first_name} {$manuscript->user->last_name}"),
+                    'affiliation' => $manuscript->user->authorProfile?->affiliation,
+                ] : null,
+            ])
+                ->merge($manuscript->coAuthors->map(fn ($co) => [
+                    'name' => $co->name,
+                    'affiliation' => $co->affiliation,
+                ]))
+                ->filter(fn ($author) => filled($author['name'] ?? null));
+        @endphp
+        <p class="mt-3 text-sm text-gray-700 leading-relaxed">
+            @foreach ($authors as $author)
+                <span class="font-medium text-gray-900">{{ $author['name'] }}</span>@if($author['affiliation'])<span class="text-gray-500">, {{ $author['affiliation'] }}</span>@endif@if(!$loop->last)<span class="text-gray-400">; </span>@endif
+            @endforeach
         </p>
 
         <div class="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500">

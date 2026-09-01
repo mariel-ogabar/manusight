@@ -69,7 +69,7 @@ class PublicController extends Controller
         abort_unless($issue->isPublished(), 404);
 
         $manuscripts = $issue->manuscripts()
-            ->with(['user', 'coAuthors'])
+            ->with(['user.authorProfile', 'coAuthors'])
             ->get();
 
         $combinedFile = $issue->combinedFile();
@@ -91,7 +91,7 @@ class PublicController extends Controller
         abort_unless($issue->isPublished(), 404);
         abort_unless($manuscript->publication_issue_id === $issue->id, 404);
 
-        $manuscript->load(['user', 'coAuthors', 'keywords', 'subjectArea', 'journal']);
+        $manuscript->load(['user.authorProfile', 'coAuthors', 'keywords', 'subjectArea', 'journal']);
 
         $finalFile = $manuscript->getLatestFile('final_proof');
 
