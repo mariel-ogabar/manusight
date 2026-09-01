@@ -17,16 +17,20 @@ use Tests\TestCase;
 
 /**
  * Covers the Part 4 wrap-up checks called out in the AI Declaration /
- * corresponding-author implementation plan:
+ * corresponding-author implementation plan, plus the acceptance
+ * criteria for issue #19 (structured Acknowledgement field):
  *
- *   1. A manuscript can be submitted with an AI declaration and a
- *      corresponding-author flag (via the real store() endpoint, not a
- *      direct model write, so form wiring is exercised too).
- *   2. Both display correctly on the public manuscript page once
+ *   1. A manuscript can be submitted with an AI declaration, an optional
+ *      acknowledgement, and a corresponding-author flag (via the real
+ *      store() endpoint, not a direct model write, so form wiring is
+ *      exercised too).
+ *   2. All three display correctly on the public manuscript page once
  *      published.
  *   3. An existing manuscript created before these fields existed
- *      (nullable, no co-authors, no declaration) still renders on the
- *      public page without error.
+ *      (nullable, no co-authors, no declaration/acknowledgement) still
+ *      renders on the public page without error.
+ *   4. A brand-new submission that simply leaves Acknowledgement blank
+ *      still succeeds — it's optional, not required like ai_declaration.
  */
 class ManuscriptAuthorDeclarationTest extends TestCase
 {
@@ -146,6 +150,7 @@ class ManuscriptAuthorDeclarationTest extends TestCase
             'title' => 'AI-Assisted Research Paper',
             'abstract' => 'Test abstract covering the study.',
             'ai_declaration' => 'ChatGPT was used to check grammar; all analysis and writing is the authors\' own.',
+            'acknowledgement' => 'This work was supported by a DOST-SEI scholarship grant.',
             'subject_area_id' => $this->subjectArea->id,
             'page_count' => 10,
             'keywords' => ['testing', 'ai'],
@@ -173,6 +178,10 @@ class ManuscriptAuthorDeclarationTest extends TestCase
         $this->assertEquals(
             'ChatGPT was used to check grammar; all analysis and writing is the authors\' own.',
             $manuscript->ai_declaration
+        );
+        $this->assertEquals(
+            'This work was supported by a DOST-SEI scholarship grant.',
+            $manuscript->acknowledgement
         );
         $this->assertFalse($manuscript->primary_author_is_corresponding);
 
@@ -202,6 +211,8 @@ class ManuscriptAuthorDeclarationTest extends TestCase
         $page->assertOk();
         $page->assertSee('AI Declaration Statement');
         $page->assertSee('ChatGPT was used to check grammar');
+        $page->assertSee('Acknowledgement');
+        $page->assertSee('DOST-SEI scholarship grant');
         $page->assertSee('Maria Santos');
         // The corresponding co-author's email is what should be published,
         // not the primary author's.
@@ -235,6 +246,7 @@ class ManuscriptAuthorDeclarationTest extends TestCase
         $manuscript->refresh();
 
         $this->assertNull($manuscript->ai_declaration);
+        $this->assertNull($manuscript->acknowledgement);
         $this->assertTrue($manuscript->primary_author_is_corresponding);
 
         $issue = $this->draftIssue();
@@ -244,9 +256,51 @@ class ManuscriptAuthorDeclarationTest extends TestCase
 
         $page->assertOk();
         $page->assertDontSee('AI Declaration Statement');
+        $page->assertDontSee('Acknowledgement');
         // Primary author still renders as corresponding with no crash
         // from a missing co-author list.
         $page->assertSee('Andres Cruz');
         $page->assertSee($this->author->email);
+    }
+
+    public function test_acknowledgement_is_genuinely_optional_on_submission(): void
+    {
+        // Distinct from the legacy-manuscript case above: this is a
+        // brand-new submission through the real store() endpoint that
+        // simply chooses to leave Acknowledgement blank — the core
+        // "authors can optionally provide one" acceptance criterion.
+        // ai_declaration is still required, since that's a separate
+        // field with its own (required) rule.
+        Storage::fake('public');
+
+        $response = $this->actingAs($this->author)->post(route('manuscripts.store'), [
+            'journal_id' => $this->journal->id,
+            'title' => 'No Acknowledgement Paper',
+            'abstract' => 'Test abstract.',
+            'ai_declaration' => 'No AI tools were used.',
+            // 'acknowledgement' intentionally omitted.
+            'subject_area_id' => $this->subjectArea->id,
+            'page_count' => 5,
+            'keywords' => ['testing'],
+            'manuscript_file' => UploadedFile::fake()->create('manuscript.pdf', 300, 'application/pdf'),
+        ]);
+
+        $response->assertSessionHas('success');
+
+        $manuscript = Manuscript::where('title', 'No Acknowledgement Paper')->firstOrFail();
+        $this->assertNull($manuscript->acknowledgement);
+
+        $manuscript->update([
+            'stage' => 'production',
+            'production_stage' => 'ready_for_publication',
+        ]);
+
+        $issue = $this->draftIssue();
+        $this->publish($issue, $manuscript);
+
+        $page = $this->get(route('public.manuscripts.show', [$this->journal, $issue, $manuscript]));
+
+        $page->assertOk();
+        $page->assertDontSee('Acknowledgement');
     }
 }

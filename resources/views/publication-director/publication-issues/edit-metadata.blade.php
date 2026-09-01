@@ -65,6 +65,13 @@
             </div>
         @endif
 
+        @if($manuscript->acknowledgement)
+            <div class="bg-gray-50 border border-gray-200 rounded-xl p-4 mb-6">
+                <span class="block text-xs font-semibold text-gray-700 mb-1">Acknowledgement <span class="text-gray-400 font-normal">(submitted by author, read-only)</span></span>
+                <p class="text-sm text-gray-600 leading-relaxed whitespace-pre-line">{{ $manuscript->acknowledgement }}</p>
+            </div>
+        @endif
+
         <form action="{{ route('publication-director.manuscripts.publication-details.update', $manuscript) }}" method="POST"
             class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 space-y-5">
             @csrf

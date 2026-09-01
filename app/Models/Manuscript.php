@@ -18,6 +18,7 @@ class Manuscript extends Model
         'subtitle',
         'abstract',
         'ai_declaration',
+        'acknowledgement',
         'subject_area_id',
         'page_count',
         'doi',
