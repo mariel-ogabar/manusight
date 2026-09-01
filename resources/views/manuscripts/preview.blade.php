@@ -112,7 +112,10 @@
        <div class="bg-white rounded-b-2xl shadow-xl overflow-hidden p-6 min-h-[80vh] border border-gray-200 flex justify-center">
             @if(in_array($fileExtension, ['docx', 'doc']))
                 <div id="app" class="w-full h-[75vh]">
-                    <docx-viewer file-url="{{ $previewPdfUrl }}" />
+                    <docx-viewer 
+                        file-url="{{ $previewPdfUrl }}"
+                        save-url="{{ route('files.update', ['file' => $mainFile->id]) }}"
+                    />
                 </div>
             @else
                 <div class="w-full h-[75vh] bg-white rounded-lg overflow-hidden border border-gray-200 relative flex flex-col">

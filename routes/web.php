@@ -394,6 +394,44 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
     Route::post('/manuscripts/{manuscript}/files/{file}/annotations',[ManuscriptAnnotationController::class, 'store'])->name('annotations.store');
     Route::delete('/annotations/{annotation}', [ManuscriptAnnotationController::class, 'destroy']);
 
+
+
+
+ Route::get('/manuscripts/files/{file}/stream', function ($file) {
+        $manuscriptFile = \App\Models\ManuscriptFile::findOrFail($file);
+        $path = $manuscriptFile->pdf_preview_path ?? $manuscriptFile->file_path;
+        
+        if (!Storage::disk('public')->exists($path)) {
+            abort(404);
+        }
+        
+        $fullPath = Storage::disk('public')->path($path);
+        $filename = $manuscriptFile->original_name ?: basename($path);
+
+        return response()->file($fullPath, [
+            'Content-Disposition' => 'inline; filename="' . $filename . '"'
+        ]);
+    })->name('files.stream');
+    
+    Route::post('/files/{file}/update', [ManuscriptAnnotationController::class,'update'])
+        ->name('files.update');
+
+    Route::get('/reviewer/attachments/{attachment}/stream', function ($attachmentId) {
+        $attachment = \App\Models\ReviewAttachment::findOrFail($attachmentId);
+        
+        $path = $attachment->pdf_preview_path ?? $attachment->file_path;
+        
+        if (!Storage::disk('public')->exists($path)) {
+            abort(404);
+        }
+        
+        $filename = $attachment->original_name ?: basename($path);
+
+        return response()->file(Storage::disk('public')->path($path), [
+            'Content-Disposition' => 'inline; filename="' . $filename . '"'
+        ]);
+    })->name('reviewer.attachment.stream');
+
 });
 
 // Routes for the invited staff member to set their password

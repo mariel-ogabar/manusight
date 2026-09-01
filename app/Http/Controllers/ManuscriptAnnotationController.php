@@ -8,6 +8,7 @@ use App\Models\ManuscriptFile;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class ManuscriptAnnotationController extends Controller
@@ -68,6 +69,31 @@ class ManuscriptAnnotationController extends Controller
             'annotations',
             'fileNameForUrl'
         ));
+        }
+
+    public function update(Request $request, ManuscriptFile $file)
+    {
+        $content = $request->getContent();
+  
+        if (empty($content)) {
+            return response()->json([
+                'message' => 'No document data received.'
+            ], 422);
+        }
+
+        $extension = strtolower(pathinfo($file->file_path, PATHINFO_EXTENSION));
+
+        if ($extension !== 'docx') {
+            return response()->json([
+                'message' => 'Only DOCX files can be edited.'
+            ], 422);
+        }
+
+        Storage::disk('public')->put($file->file_path, $content);
+
+        return response()->json([
+            'message' => 'Document saved successfully.'
+        ]);
     }
 
     /**
