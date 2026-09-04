@@ -6,10 +6,10 @@ Machine Learning component of the MANUSIGHT Publishing Workflow Management Syste
 
 The ML component predicts the estimated duration of each publishing workflow stage:
 
-1. Editorial Assessment
-2. Reviewer Assignment
-3. Peer Review
-4. Revision
+1. Initial Assessment
+2. Peer Review
+3. Revision
+4. Production
 5. Publication
 
 The current approach uses Random Forest Regression models.
