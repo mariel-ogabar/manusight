@@ -64,26 +64,43 @@
     }
 @endphp
 
-<!-- Top Header & Metadata Info -->
-<div class="bg-white p-6 shadow sm:rounded-lg flex justify-between items-center mb-6">
-    <div>
-        <h3 class="text-xl font-bold text-gray-900">{{ $manuscript->title }}</h3>
-        <p class="text-xs text-gray-500 mt-1 flex items-center space-x-3">
-            <span>📄 {{ $manuscript->reference_no }}</span>
-            <span>📚 {{ $manuscript->journal->title ?? 'Research Journal' }}</span>
-            <span>📅 Submitted: {{ $manuscript->created_at->format('n/j/Y') }}</span>
-        </p>
-    </div>
-    <div>
-        <span class="px-3 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-800 uppercase">
-            Peer Review Stage (Round {{ $viewingRound }})
-        </span>
+<!-- Manuscript Header & Metadata na may Shadow lamang at Walang Accent Border sa Kaliwa -->
+<div class="bg-white p-6 shadow sm:rounded-2xl border border-gray-200 space-y-3 mb-6 relative">
+    <div class="space-y-2">
+        <h1 class="text-xl font-bold tracking-tight text-gray-900">{{ $manuscript->title ?? 'Untitled Manuscript' }}</h1>
+
+        <div class="flex flex-wrap items-center gap-y-1.5 gap-x-4 text-gray-500 text-xs pt-1">
+            <div class="inline-flex items-center gap-1">
+                <svg class="w-3.5 h-3.5 text-gray-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                <span class="font-mono font-semibold text-gray-700">{{ $manuscript->reference_no }}</span>
+            </div>
+
+            <div class="inline-flex items-center gap-1">
+                <span class="text-gray-400">Category:</span>
+                <span class="font-medium text-gray-700">{{ $manuscript->journal->title ?? 'Unassigned' }}</span>
+            </div>
+
+            <div class="inline-flex items-center gap-1 text-blue-600 font-medium bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100 normal-case">
+                <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                Peer Review Stage (Round {{ $viewingRound }})
+            </div>
+        </div>
+
+        <div class="flex items-center gap-4 text-gray-400 text-[11px] pt-0.5">
+            <span>Submitted: {{ $manuscript->created_at->format('n/j/Y') }}</span>
+            <span>•</span>
+            <span>Updated: {{ $manuscript->updated_at->format('n/j/Y') }}</span>
+        </div>
     </div>
 </div>
 
-<!-- Tracker Bar (Steps inside Peer Review) -->
-<div class="bg-white p-6 shadow sm:rounded-lg overflow-x-auto mb-6">
-    <div class="flex items-center justify-between min-w-[700px]">
+<!-- Stepper Navigation -->
+<div class="py-2">
+    <div class="flex items-center justify-between max-w-3xl mx-auto">
         @foreach($stages as $key => $label)
             @php
                 $index = array_search($key, $stagesKeys);
@@ -91,27 +108,29 @@
                 $isCurrent = ($key === $activeCurrentStage);
             @endphp
 
-            <div class="flex items-center space-x-2">
-                @if($isPassedOrCurrent)
-                    <a href="{{ route('editor.manuscripts.stage', [$manuscript, $key, $viewingRound]) }}" class="flex flex-col items-center group">
-                        <div class="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm transition {{ $isCurrent ? 'bg-indigo-900 text-white ring-4 ring-indigo-100' : 'bg-emerald-600 text-white hover:bg-emerald-700' }}">
-                            {{ $index + 1 }}
-                        </div>
-                        <span class="text-xs mt-1 text-center font-semibold {{ $isCurrent ? 'text-indigo-900 font-bold' : 'text-gray-700' }}">{{ $label }}</span>
-                    </a>
-                @else
-                    <div class="flex flex-col items-center opacity-50 cursor-not-allowed">
-                        <div class="w-10 h-10 rounded-full bg-gray-200 text-gray-500 flex items-center justify-center font-bold text-sm">
-                            {{ $index + 1 }}
-                        </div>
-                        <span class="text-xs mt-1 text-center text-gray-400">{{ $label }}</span>
+            @if($isPassedOrCurrent)
+                <a href="{{ route('editor.manuscripts.stage', [$manuscript, $key, $viewingRound]) }}" class="flex flex-col items-center group cursor-pointer">
+                    <div class="w-8 h-8 rounded-full border {{ $isCurrent ? 'border-[#11244E] text-[#11244E] bg-white shadow-xs font-semibold' : 'border-emerald-600 bg-emerald-600 text-white font-semibold' }} flex items-center justify-center text-xs transition">
+                        {{ $index + 1 }}
                     </div>
-                @endif
+                    <span class="text-[11px] {{ $isCurrent ? 'font-bold text-[#11244E]' : 'font-semibold text-emerald-600' }} text-center max-w-[80px] leading-tight mt-1.5">
+                        {{ $label }}
+                    </span>
+                </a>
+            @else
+                <div class="flex flex-col items-center opacity-60 cursor-not-allowed">
+                    <div class="w-8 h-8 rounded-full border border-gray-300 text-gray-400 flex items-center justify-center font-semibold text-xs shadow-xs">
+                        {{ $index + 1 }}
+                    </div>
+                    <span class="text-[11px] font-medium text-gray-400 text-center max-w-[80px] leading-tight mt-1.5">
+                        {{ $label }}
+                    </span>
+                </div>
+            @endif
 
-                @if(!$loop->last)
-                    <div class="w-16 h-0.5 {{ $index < $maxAllowedIndex ? 'bg-emerald-600' : 'bg-gray-200' }}"></div>
-                @endif
-            </div>
+            @if(!$loop->last)
+                <div class="flex-1 h-[1px] {{ $index < $maxAllowedIndex ? 'bg-emerald-600' : 'bg-gray-200' }} mx-3 -mt-5"></div>
+            @endif
         @endforeach
     </div>
 </div>

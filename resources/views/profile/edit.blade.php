@@ -11,11 +11,11 @@
             ← Back to Dashboard
         </a>
         
-        <!-- Header Section -->
-        <div class="mb-8">
-            <h1 class="text-3xl font-bold text-[#11244E]">Account Settings</h1>
-            <p class="text-gray-500 mt-1 text-sm">Manage your profile and account preferences.</p>
-        </div>
+        <!-- Header and Subtitle Section -->
+<div class="mb-6">
+    <h1 class="text-2xl font-bold text-[#11244E]">Account Settings</h1>
+    <p class="text-gray-500 mt-0.5 text-xs">Manage your profile and account preferences.</p>
+</div>
 
         <!-- Tabs Navigation -->
         <div class="border-b border-gray-200 mb-6">
