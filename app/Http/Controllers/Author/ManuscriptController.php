@@ -91,14 +91,15 @@ class ManuscriptController extends Controller
                 'stage' => 'initial_assessment',
             ]);
 
-            // RF-1 log entry — placeholder for now since the FastAPI service
-            // isn't wired up yet (predicted_days/model_version/predicted_at
-            // stay null). Snapshotting the computable features now, at the
-            // real start of Initial Assessment, so the value used for
+            // RF-1 log entry — snapshotting the computable features now, at
+            // the real start of Initial Assessment, so the value used for
             // training later matches what was actually true at that moment
             // — not recomputed after the fact from a possibly-changed
             // workload. eic_workload/avg_eic_duration are only meaningful
-            // if the journal has an EIC assigned.
+            // if the journal has an EIC assigned. Once the row is created,
+            // MlPredictionService calls the FastAPI /predict endpoint to
+            // fill in predicted_days — if that call fails or the service
+            // is offline, the row just stays a null placeholder.
             if ($journal->eic_id) {
                 $eicWorkload = Manuscript::where('stage', 'initial_assessment')
                     ->whereHas('journal', fn ($q) => $q->where('eic_id', $journal->eic_id))
@@ -108,7 +109,7 @@ class ManuscriptController extends Controller
                     ->whereNotNull('actual_initial_assessment_days')
                     ->avg('actual_initial_assessment_days');
 
-                MlPrediction::create([
+                $prediction = MlPrediction::create([
                     'manuscript_id' => $manuscript->id,
                     'stage' => 'initial_assessment',
                     'model_version' => MlPrediction::RF1_MODEL_VERSION,
@@ -118,6 +119,8 @@ class ManuscriptController extends Controller
                         'avg_eic_duration' => $avgEicDuration,
                     ],
                 ]);
+
+                app(\App\Services\MlPredictionService::class)->predictInitialAssessment($prediction);
             }
 
             // Save Keywords
