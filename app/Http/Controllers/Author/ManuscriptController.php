@@ -111,6 +111,7 @@ class ManuscriptController extends Controller
                 MlPrediction::create([
                     'manuscript_id' => $manuscript->id,
                     'stage' => 'initial_assessment',
+                    'model_version' => MlPrediction::RF1_MODEL_VERSION,
                     'input_features' => [
                         'subject_area' => $manuscript->subjectArea->name ?? null,
                         'eic_workload' => $eicWorkload,
