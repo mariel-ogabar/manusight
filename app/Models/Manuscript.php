@@ -97,6 +97,12 @@ class Manuscript extends Model
         return $this->hasMany(EditorialFeedback::class);
     }
 
+        public function mlPredictions(): HasMany
+    {
+        return $this->hasMany(MlPrediction::class);
+    }
+
+
     public function annotations()
     {
         return $this->hasMany(ManuscriptAnnotation::class);
