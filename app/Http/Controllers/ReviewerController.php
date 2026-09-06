@@ -127,7 +127,8 @@ class ReviewerController extends Controller
                 $query->where('is_selected', true)
                       ->where('round_assigned', $currentReviewRound);
             },
-            'user'
+            'user',
+            'mlPredictions'
         ]);
 
         $review = Review::where('manuscript_id', $manuscript->id)

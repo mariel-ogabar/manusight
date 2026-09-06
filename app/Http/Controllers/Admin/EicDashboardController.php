@@ -57,7 +57,7 @@ class EicDashboardController extends Controller
             return redirect()->route('eic.manuscripts.stage', ['manuscript' => $manuscript->id, 'stage' => $targetStage]);
         }
         
-        $manuscript->load(['journal', 'files', 'feedbacks', 'assignedEditor', 'reviews.reviewer', 'publicationIssue']);
+        $manuscript->load(['journal', 'files', 'feedbacks', 'assignedEditor', 'reviews.reviewer', 'publicationIssue', 'mlPredictions']);
 
         $currentRound = $manuscript->current_round ?? 1;
         $round = $round ? (int)$round : $currentRound;

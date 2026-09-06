@@ -107,7 +107,7 @@ class AuthorWorkflowController extends Controller
             }
         }
 
-        $manuscript->load(['journal', 'files', 'feedbacks', 'reviews']);
+        $manuscript->load(['journal', 'files', 'feedbacks', 'reviews', 'mlPredictions']);
 
         // 🟢 MALINIS NA FILTERS BASE SA STAGE AT ROUND LAMANG
        $revisionFiles = \App\Models\ManuscriptFile::where('manuscript_id', $manuscript->id)
