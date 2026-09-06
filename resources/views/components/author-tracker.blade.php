@@ -60,7 +60,8 @@
             <span>📅 Submitted: {{ $manuscript->created_at->format('n/j/Y') }}</span>
         </p>
     </div>
-    <div>
+    <div class="flex items-center gap-3">
+        <x-timeline-estimation-modal :manuscript="$manuscript" />
         <span class="px-3 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-800 uppercase">
             {{ ucfirst(str_replace('_', ' ', $currentDbStage)) }}
         </span>

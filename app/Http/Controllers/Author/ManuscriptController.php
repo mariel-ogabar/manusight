@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Manuscript;
 use App\Models\Journal;
 use App\Models\User;
+use App\Models\MlPrediction;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
@@ -89,6 +90,38 @@ class ManuscriptController extends Controller
                 'page_count' => $request->page_count,
                 'stage' => 'initial_assessment',
             ]);
+
+            // RF-1 log entry — snapshotting the computable features now, at
+            // the real start of Initial Assessment, so the value used for
+            // training later matches what was actually true at that moment
+            // — not recomputed after the fact from a possibly-changed
+            // workload. eic_workload/avg_eic_duration are only meaningful
+            // if the journal has an EIC assigned. Once the row is created,
+            // MlPredictionService calls the FastAPI /predict endpoint to
+            // fill in predicted_days — if that call fails or the service
+            // is offline, the row just stays a null placeholder.
+            if ($journal->eic_id) {
+                $eicWorkload = Manuscript::where('stage', 'initial_assessment')
+                    ->whereHas('journal', fn ($q) => $q->where('eic_id', $journal->eic_id))
+                    ->count();
+
+                $avgEicDuration = Manuscript::whereHas('journal', fn ($q) => $q->where('eic_id', $journal->eic_id))
+                    ->whereNotNull('actual_initial_assessment_days')
+                    ->avg('actual_initial_assessment_days');
+
+                $prediction = MlPrediction::create([
+                    'manuscript_id' => $manuscript->id,
+                    'stage' => 'initial_assessment',
+                    'model_version' => MlPrediction::RF1_MODEL_VERSION,
+                    'input_features' => [
+                        'subject_area' => $manuscript->subjectArea->name ?? null,
+                        'eic_workload' => $eicWorkload,
+                        'avg_eic_duration' => $avgEicDuration,
+                    ],
+                ]);
+
+                app(\App\Services\MlPredictionService::class)->predictInitialAssessment($prediction);
+            }
 
             // Save Keywords
             if ($request->has('keywords')) {

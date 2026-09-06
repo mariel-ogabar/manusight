@@ -36,9 +36,12 @@
             <span>{{ $manuscript->journal->title ?? '' }}</span>
         </p>
     </div>
-    <span class="px-3 py-1 text-xs font-semibold rounded-full bg-indigo-100 text-indigo-800 uppercase">
-        TWG Production Stage
-    </span>
+    <div class="flex items-center gap-3">
+        <x-timeline-estimation-modal :manuscript="$manuscript" />
+        <span class="px-3 py-1 text-xs font-semibold rounded-full bg-indigo-100 text-indigo-800 uppercase">
+            TWG Production Stage
+        </span>
+    </div>
 </div>
  
 <div class="bg-white p-6 shadow sm:rounded-lg overflow-x-auto mb-6">
