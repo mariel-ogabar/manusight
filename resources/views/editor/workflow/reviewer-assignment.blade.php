@@ -229,37 +229,68 @@
                                         $revName = strtolower($reviewer->name ?? (($reviewer->first_name ?? '') . ' ' . ($reviewer->last_name ?? '')));
                                         $revEmail = strtolower($reviewer->email ?? '');
                                     @endphp
-                                    <div class="p-3 bg-white rounded-xl border border-gray-200 flex items-center justify-between hover:bg-gray-50"
-                                         x-show="searchReviewer === '' || '{{ $revName }}'.includes(searchReviewer.toLowerCase()) || '{{ $revEmail }}'.includes(searchReviewer.toLowerCase())">
-                                        <div class="flex items-center space-x-3">
-                                            <input type="checkbox" name="reviewer_ids[]" value="{{ $reviewer->id }}" id="reviewer_{{ $reviewer->id }}"
-                                                {{ in_array($reviewer->id, $assignedReviewerIds) ? 'checked' : '' }}
-                                                class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500">
-                                            <div>
-                                                <div class="flex items-center space-x-2">
-                                                    <label for="reviewer_{{ $reviewer->id }}" class="text-sm font-bold text-gray-900 cursor-pointer">
+                                    <div class="p-4 bg-white rounded-xl border border-gray-200 flex flex-col space-y-3 hover:bg-gray-50 transition"
+                                        x-show="searchReviewer === '' || '{{ $revName }}'.includes(searchReviewer.toLowerCase()) || '{{ $revEmail }}'.includes(searchReviewer.toLowerCase())">
+                                        
+                                        <div class="flex items-start justify-between">
+                                            <div class="flex items-start space-x-3">
+                                                <input type="checkbox" name="reviewer_ids[]" value="{{ $reviewer->id }}" id="reviewer_{{ $reviewer->id }}"
+                                                    {{ in_array($reviewer->id, $assignedReviewerIds) ? 'checked' : '' }}
+                                                    class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500 mt-1">
+                                                <div>
+                                                    <!-- Name & Email Address -->
+                                                    <label for="reviewer_{{ $reviewer->id }}" class="text-sm font-bold text-gray-900 cursor-pointer block">
                                                         {{ $reviewer->name ?? (($reviewer->first_name ?? '') . ' ' . ($reviewer->last_name ?? '')) }}
                                                     </label>
-                                                    @if(isset($reviewer->is_recommended) && $reviewer->is_recommended)
-                                                        <span class="px-2 py-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-800 rounded-md">
-                                                            RECOMMENDED
-                                                        </span>
-                                                    @endif
+                                                    <span class="block text-xs text-gray-500">{{ $reviewer->email ?? '' }}</span>
+
+                                                    <!-- Subject Areas (Separate Pills) -->
+                                                    <div class="flex flex-wrap gap-1.5 mt-2">
+                                                        @forelse($reviewer->subject_areas_list ?? [] as $subj)
+                                                            <span class="px-2 py-0.5 text-[10px] font-medium bg-gray-100 text-gray-700 rounded-md border border-gray-200">
+                                                                {{ $subj }}
+                                                            </span>
+                                                        @empty
+                                                            <span class="text-[10px] text-gray-400 italic">No subject areas listed</span>
+                                                        @endforelse
+                                                    </div>
                                                 </div>
-                                                <span class="block text-xs text-gray-500">{{ $reviewer->email ?? '' }}</span>
-                                                <span class="block text-[11px] text-gray-500 mt-0.5">
-                                                    Active Workload: <span class="font-medium text-gray-700">{{ $reviewer->active_workload ?? 0 }} active</span> 
-                                                    &bull; Match Score: <span class="font-medium text-gray-700">{{ $reviewer->match_score ?? 0 }} keyword(s)</span>
+                                            </div>
+
+                                            <div class="flex flex-col items-end space-y-1.5">
+                                                <span class="text-xs px-2.5 py-1 bg-emerald-50 text-emerald-700 font-semibold rounded-md border border-emerald-200">
+                                                    Available
+                                                </span>
+                                                <span class="text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">
+                                                    Match: {{ $reviewer->match_score ?? 0 }}%
                                                 </span>
                                             </div>
                                         </div>
-                                        <span class="text-xs px-2.5 py-1 bg-emerald-50 text-emerald-700 font-semibold rounded-md border border-emerald-200">
-                                            Available
-                                        </span>
+
+                                        <!-- Metrics Row (Workload, Completed, Declined, Cancelled) -->
+                                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 border-t border-gray-100 text-center">
+                                            <div class="bg-gray-50 p-2 rounded-lg">
+                                                <div class="text-xs font-bold text-gray-900">{{ $reviewer->active_workload ?? 0 }} / {{ $reviewer->max_capacity ?? 3 }}</div>
+                                                <div class="text-[10px] text-gray-500 font-medium">Active / Workload</div>
+                                            </div>
+                                            <div class="bg-gray-50 p-2 rounded-lg">
+                                                <div class="text-xs font-bold text-emerald-600">{{ $reviewer->completed_reviews_count ?? 0 }}</div>
+                                                <div class="text-[10px] text-gray-500 font-medium">Reviews Completed</div>
+                                            </div>
+                                            <div class="bg-gray-50 p-2 rounded-lg">
+                                                <div class="text-xs font-bold text-red-600">{{ $reviewer->declined_reviews_count ?? 0 }}</div>
+                                                <div class="text-[10px] text-gray-500 font-medium">Requests Declined</div>
+                                            </div>
+                                            <div class="bg-gray-50 p-2 rounded-lg">
+                                                <div class="text-xs font-bold text-gray-600">{{ $reviewer->cancelled_reviews_count ?? 0 }}</div>
+                                                <div class="text-[10px] text-gray-500 font-medium">Requests Cancelled</div>
+                                            </div>
+                                        </div>
+
                                     </div>
                                 @empty
                                     <div class="p-6 text-center text-sm text-gray-500">
-                                        No reviewers are registered in the app yet.
+                                        No available or matching reviewers found (filtered by workload/availability).
                                     </div>
                                 @endforelse
                             </div>
