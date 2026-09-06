@@ -25,8 +25,7 @@ df = pd.read_csv(DATA_PATH)
 FEATURES = [
     "subject_area",
     "eic_workload",
-    "avg_eic_duration",
-    "completeness_flag"
+    "avg_eic_duration"
 ]
 
 TARGET = "initial_assessment_duration_days"
@@ -69,8 +68,7 @@ X_test_subject = encoder.transform(
 
 numeric_features = [
     "eic_workload",
-    "avg_eic_duration",
-    "completeness_flag"
+    "avg_eic_duration"
 ]
 
 X_train_numeric = X_train[numeric_features].to_numpy()

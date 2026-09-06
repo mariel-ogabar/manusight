@@ -20,8 +20,7 @@ new_manuscript = pd.DataFrame([
     {
         "subject_area": "Information and Communications Technology",
         "eic_workload": 10,
-        "avg_eic_duration": 4.2,
-        "completeness_flag": 1
+        "avg_eic_duration": 4.2
     }
 ])
 
@@ -39,8 +38,7 @@ subject_encoded = encoder.transform(
 
 numeric_features = [
     "eic_workload",
-    "avg_eic_duration",
-    "completeness_flag"
+    "avg_eic_duration"
 ]
 
 numeric = new_manuscript[
@@ -84,11 +82,6 @@ print(
 print(
     f"Avg EIC Duration  : "
     f"{new_manuscript.iloc[0]['avg_eic_duration']} days"
-)
-
-print(
-    f"Completeness Flag : "
-    f"{new_manuscript.iloc[0]['completeness_flag']}"
 )
 
 print(

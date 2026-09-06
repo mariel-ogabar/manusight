@@ -13,7 +13,7 @@ class MlPrediction extends Model
      * old and new predictions are never silently compared as if they
      * came from the same model. See create_ml_predictions_table migration.
      */
-    public const RF1_MODEL_VERSION = 'rf1_v1';
+    public const RF1_MODEL_VERSION = 'rf1_v2';
 
     protected $fillable = [
         'manuscript_id',
