@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Manuscript;
+use App\Models\MlPrediction;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -176,6 +177,26 @@ class EicDashboardController extends Controller
         $manuscript->update([
             'stage' => $nextStage,
         ]);
+
+        // 3b. Close out the RF-1 initial_assessment timer — but only on a
+        // final decision. 'revision' sends the manuscript back to the
+        // author; storeRevision() keeps it on 'initial_assessment' and it
+        // comes back through this same method once resubmitted, so the
+        // clock has to keep running rather than stop here. Only 'approve'
+        // and 'reject' actually end the stage.
+        if (in_array($request->decision, ['approve', 'reject'])) {
+            $actualDays = round($manuscript->created_at->diffInDays(now(), true), 2);
+
+            $manuscript->update([
+                'actual_initial_assessment_days' => $actualDays,
+            ]);
+
+            MlPrediction::where('manuscript_id', $manuscript->id)
+                ->where('stage', 'initial_assessment')
+                ->latest()
+                ->first()
+                ?->update(['actual_days' => $actualDays]);
+        }
 
         // 4. Magpadala ng notification sa author
        if ($manuscript->user_id) {
