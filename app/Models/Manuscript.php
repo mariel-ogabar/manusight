@@ -38,7 +38,9 @@ class Manuscript extends Model
         'assigned_typesetter_id',
         'current_round',
         'publication_issue_id',
-        'position'
+        'position',
+        'predicted_initial_assessment_days',
+        'actual_initial_assessment_days'
     ];
 
     protected function casts(): array
