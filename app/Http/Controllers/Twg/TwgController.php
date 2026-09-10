@@ -488,6 +488,17 @@ class TwgController extends Controller
 
         $productionFiles = $manuscript->files->where('is_selected', true);
 
+        // FALLBACK
+        if ($productionFiles->isEmpty()) {
+            $productionFiles = $manuscript->files
+                ->whereIn('file_type', ['manuscript', 'revision', 'copyedited'])
+                ->sortByDesc('version');
+
+            if ($productionFiles->isEmpty()) {
+                $productionFiles = $manuscript->files;
+            }
+        }
+
         $copyeditingNote = $manuscript->feedbacks
             ->where('role_type', 'twg')
             ->where('stage', 'twg_role_assignment')

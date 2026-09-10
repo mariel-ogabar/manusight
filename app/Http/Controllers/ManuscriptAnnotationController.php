@@ -32,10 +32,19 @@ class ManuscriptAnnotationController extends Controller
         $fileNameForUrl = $mainFile->original_name ?: basename($mainFile->file_path);
 
         $user = Auth::user();
+
         $isAuthor = $user && (
             (method_exists($user, 'hasRole') && $user->hasRole('author')) || 
             $manuscript->user_id === $user->id
         );
+
+        $isAuthorized = $isAuthor 
+            || ($user && $user->hasRole('editor')) 
+            || ($user && $user->hasRole('eic')) 
+            || ($user && $manuscript->assigned_copyeditor_id === $user->id)
+            || ($user && $manuscript->journal && $manuscript->journal->twg_coordinator_id === $user->id);
+
+        abort_unless($isAuthorized, 403, 'Unauthorized: Only the Author, Editor, or assigned Copyeditor can access the editor.');
 
         $hasEicDecision = $manuscript->feedbacks
             ->where('role_type', 'eic')
