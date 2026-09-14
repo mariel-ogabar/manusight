@@ -131,4 +131,75 @@ class MlPredictionService
 
         return null;
     }
+
+    /**
+     * Call the FastAPI /predict/publication endpoint for the Publication stage 
+     * and save/update the prediction inside the ml_predictions table.
+     */
+    public function getPublicationPrediction(Manuscript $manuscript, int $issueBacklog, int $staffWorkload): ?float
+    {
+        try {
+            $response = Http::timeout(config('services.ml_service.timeout', 3))
+                ->post(rtrim(config('services.ml_service.url'), '/') . '/predict/publication', [
+                    'subject_area' => $manuscript->subjectArea->name ?? $manuscript->subject_area,
+                    'number_of_pages' => $manuscript->page_count ?? 1,
+                    'issue_volume_backlog' => $issueBacklog,
+                    'editorial_indexing_staff_workload' => $staffWorkload,
+                ]);
+
+            if (! $response->successful()) {
+                Log::warning('MlPredictionService: /predict/publication returned a non-2xx response.', [
+                    'manuscript_id' => $manuscript->id ?? null,
+                    'status' => $response->status(),
+                    'body' => $response->body(),
+                ]);
+
+                return null;
+            }
+
+            $predictedDays = $response->json('predicted_days');
+            $modelVersion = $response->json('model_version');
+
+            if ($predictedDays === null) {
+                Log::warning('MlPredictionService: /predict/publication response missing predicted_days.', [
+                    'manuscript_id' => $manuscript->id ?? null,
+                    'body' => $response->body(),
+                ]);
+
+                return null;
+            }
+
+            MlPrediction::updateOrCreate(
+                [
+                    'manuscript_id' => $manuscript->id,
+                    'stage' => 'publication',
+                ],
+                [
+                    'model_version' => $modelVersion ?? 'rf5_v1',
+                    'input_features' => [
+                        'subject_area' => $manuscript->subjectArea->name ?? $manuscript->subject_area,
+                        'number_of_pages' => $manuscript->page_count ?? 1,
+                        'issue_volume_backlog' => $issueBacklog,
+                        'editorial_indexing_staff_workload' => $staffWorkload,
+                    ],
+                    'predicted_days' => $predictedDays,
+                    'predicted_at' => now(),
+                ]
+            );
+
+            $manuscript->update([
+                'predicted_publication_days' => $predictedDays,
+            ]);
+
+            return (float) $predictedDays;
+
+        } catch (Throwable $e) {
+            Log::warning('MlPredictionService: /predict/publication call failed.', [
+                'manuscript_id' => $manuscript->id ?? null,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        return null;
+    }
 }
