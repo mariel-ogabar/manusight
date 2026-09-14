@@ -775,7 +775,8 @@ class TwgController extends Controller
      */
     public function assignRoles(
         Request $request,
-        Manuscript $manuscript
+        Manuscript $manuscript,
+        \App\Services\MlPredictionService $mlService
     ) {
         if (
             !$manuscript->journal ||
@@ -818,6 +819,23 @@ class TwgController extends Controller
             'production_stage'       => 'copyediting_review',
             'copyediting_substage'   => 'awaiting_copyeditor',
         ]);
+
+        $ceWorkload = Manuscript::where('assigned_copyeditor_id', $request->assigned_copyeditor_id)
+            ->where(function ($q) {
+                $q->whereNull('production_stage')
+                    ->orWhere('production_stage', '!=', 'ready_for_publication');
+            })
+            ->count();
+
+        $tsWorkload = Manuscript::where('assigned_typesetter_id', $request->assigned_typesetter_id)
+            ->where(function ($q) {
+                $q->whereNull('production_stage')
+                    ->orWhere('production_stage', '!=', 'ready_for_publication');
+            })
+            ->count();
+
+        // Tumawag sa ML service — ito na ang kusang magsesave sa ml_predictions table (stage = 'production')
+        $mlService->getProductionPrediction($manuscript, $ceWorkload, $tsWorkload);
 
         if ($request->filled('copyediting_note')) {
             $manuscript->feedbacks()->create([

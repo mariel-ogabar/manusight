@@ -417,6 +417,19 @@ class AuthorWorkflowController extends Controller
                 'production_stage'     => 'ready_for_publication',
             ]);
 
+            // Kalkulahin at i-save ang actual production days para sa ML dataset
+            $actualDays = round($manuscript->created_at->diffInDays(now(), true), 2);
+            
+            $manuscript->update([
+                'actual_production_days' => $actualDays,
+            ]);
+
+            \App\Models\MlPrediction::where('manuscript_id', $manuscript->id)
+                ->where('stage', 'production')
+                ->latest()
+                ->first()
+                ?->update(['actual_days' => $actualDays]);
+
             if ($manuscript->journal && $manuscript->journal->twgCoordinator) {
                 $manuscript->journal->twgCoordinator->notify(new ManuscriptNotification(
                     "Author approved the final proof for manuscript ({$manuscript->reference_no}). It is now ready for publication.",
