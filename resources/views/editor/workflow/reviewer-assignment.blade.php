@@ -211,7 +211,7 @@
                         <!-- LEFT COLUMN: Select Reviewers List with Search Bar -->
                         <div class="flex flex-col space-y-2">
                             <div class="flex justify-between items-center">
-                                <label class="block text-xs font-bold text-gray-800">Select Reviewers * (Recommended based on expertise)</label>
+                                <label class="block text-xs font-bold text-gray-800">Select Reviewers</label>
                             </div>
 
                             <!-- SEARCH BAR PARA SA REVIEWERS (by name o email) -->
@@ -222,14 +222,15 @@
                                 <input type="text" x-model="searchReviewer" placeholder="Search by name or email..." class="w-full pl-9 pr-4 py-2 rounded-xl border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-xs">
                             </div>
 
-                            <!-- Listahan ng Reviewers na may filtering gamit ang Alpine.js -->
+                            <!-- Listahan ng Reviewers -->
                             <div class="flex-1 min-h-[330px] max-h-[450px] overflow-y-auto border border-gray-200 rounded-xl p-2.5 space-y-2 bg-gray-50">
                                 @forelse($recommendedReviewers ?? [] as $reviewer)
                                     @php
                                         $revName = strtolower($reviewer->name ?? (($reviewer->first_name ?? '') . ' ' . ($reviewer->last_name ?? '')));
                                         $revEmail = strtolower($reviewer->email ?? '');
                                     @endphp
-                                    <div class="p-4 bg-white rounded-xl border border-gray-200 flex flex-col space-y-3 hover:bg-gray-50 transition"
+                                    <!-- Kung recommended, may kulay at mas litaw ang border ng card -->
+                                    <div class="p-4 bg-white rounded-xl border {{ $reviewer->is_recommended ? 'border-indigo-400 ring-2 ring-indigo-50 shadow-sm' : 'border-gray-200' }} flex flex-col space-y-3 hover:bg-gray-50 transition"
                                         x-show="searchReviewer === '' || '{{ $revName }}'.includes(searchReviewer.toLowerCase()) || '{{ $revEmail }}'.includes(searchReviewer.toLowerCase())">
                                         
                                         <div class="flex items-start justify-between">
@@ -258,16 +259,27 @@
                                             </div>
 
                                             <div class="flex flex-col items-end space-y-1.5">
-                                                <span class="text-xs px-2.5 py-1 bg-emerald-50 text-emerald-700 font-semibold rounded-md border border-emerald-200">
-                                                    Available
-                                                </span>
-                                                <span class="text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">
-                                                    Match: {{ $reviewer->match_score ?? 0 }}%
-                                                </span>
+                                                <div class="flex items-center space-x-1.5">
+                                                    @if($reviewer->is_recommended)
+                                                        <span class="text-[11px] px-2 py-0.5 bg-indigo-50 text-indigo-700 font-bold rounded-md border border-indigo-200">
+                                                            Recommended
+                                                        </span>
+                                                    @endif
+
+                                                    @if($reviewer->is_available)
+                                                        <span class="text-xs px-2.5 py-1 bg-emerald-50 text-emerald-700 font-semibold rounded-md border border-emerald-200">
+                                                            Available
+                                                        </span>
+                                                    @else
+                                                        <span class="text-xs px-2.5 py-1 bg-amber-50 text-amber-700 font-semibold rounded-md border border-amber-200">
+                                                            Not Available
+                                                        </span>
+                                                    @endif
+                                                </div>
                                             </div>
                                         </div>
 
-                                        <!-- Metrics Row (Workload, Completed, Declined, Cancelled) -->
+                                        <!-- Metrics Row -->
                                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 border-t border-gray-100 text-center">
                                             <div class="bg-gray-50 p-2 rounded-lg">
                                                 <div class="text-xs font-bold text-gray-900">{{ $reviewer->active_workload ?? 0 }} / {{ $reviewer->max_capacity ?? 3 }}</div>
@@ -290,7 +302,7 @@
                                     </div>
                                 @empty
                                     <div class="p-6 text-center text-sm text-gray-500">
-                                        No available or matching reviewers found (filtered by workload/availability).
+                                        No reviewers registered in the system.
                                     </div>
                                 @endforelse
                             </div>
