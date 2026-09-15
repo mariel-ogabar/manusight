@@ -178,17 +178,12 @@ class EicDashboardController extends Controller
             'stage' => $nextStage,
         ]);
 
-        // 3b. Close out the RF-1 initial_assessment timer — but only on a
-        // final decision. 'revision' sends the manuscript back to the
-        // author; storeRevision() keeps it on 'initial_assessment' and it
-        // comes back through this same method once resubmitted, so the
-        // clock has to keep running rather than stop here. Only 'approve'
-        // and 'reject' actually end the stage.
         if (in_array($request->decision, ['approve', 'reject'])) {
             $actualDays = round($manuscript->created_at->diffInDays(now(), true), 2);
 
             $manuscript->update([
-                'actual_initial_assessment_days' => $actualDays,
+                'actual_initial_assessment_days'  => $actualDays,
+                'initial_assessment_completed_at' => $request->decision === 'approve' ? now() : null,
             ]);
 
             MlPrediction::where('manuscript_id', $manuscript->id)

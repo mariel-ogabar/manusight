@@ -63,11 +63,26 @@
         'status'    => 'completed',
         'date'      => $manuscript->created_at->format('M j, Y'),
     ];
-    $tableRows = collect([$submissionRow])->merge($timelineRows->values());
 
-    // Unique Alpine scope id so multiple instances of this component (rare,
-    // but harmless to guard against) never collide on the same page.
-    $modalScope = 'showTimelineModal' . $manuscript->id;
+    // Not an ML stage — no row in $mlStages/$timelineRows for this. It's the
+    // same recorded-not-predicted duration described in the peer-review-stage
+    // design notes: author agreement + section editor assignment + reviewer
+    // invitation, lumped into one composite gap on purpose.
+    $coordinationRow = [
+        'key'       => 'editor_reviewer_coordination',
+        'label'     => 'Time to Reviewer Assignment',
+        'estimated' => null,
+        'actual'    => $manuscript->editor_reviewer_coordination_days,
+        'variance'  => null,
+        'status'    => $manuscript->reviewer_assigned_at
+            ? 'completed'
+            : ($manuscript->initial_assessment_completed_at ? 'in_progress' : 'pending'),
+    ];
+
+    $tableRows = collect([$submissionRow])
+        ->push($timelineRows->get('initial_assessment'))
+        ->push($coordinationRow)
+        ->merge($timelineRows->except('initial_assessment')->values());
 @endphp
 
 <div x-data="{ {{ $modalScope }}: false }" class="inline-block">

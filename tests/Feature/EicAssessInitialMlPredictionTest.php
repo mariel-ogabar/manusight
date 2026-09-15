@@ -126,6 +126,8 @@ class EicAssessInitialMlPredictionTest extends TestCase
 
         $this->assertNotNull($prediction->actual_days);
         $this->assertEqualsWithDelta(5.0, (float) $prediction->actual_days, 0.1);
+
+        $this->assertNotNull($manuscript->initial_assessment_completed_at);
     }
 
     public function test_reject_decision_records_actual_days(): void
@@ -158,6 +160,11 @@ class EicAssessInitialMlPredictionTest extends TestCase
         $this->assertNotNull($manuscript->actual_initial_assessment_days);
         $this->assertEqualsWithDelta(2.0, (float) $manuscript->actual_initial_assessment_days, 0.1);
         $this->assertNotNull($prediction->actual_days);
+
+        $this->assertNull(
+            $manuscript->initial_assessment_completed_at,
+            'A revision request should not stamp initial_assessment_completed_at — same reasoning as actual_initial_assessment_days above.'
+        );
     }
 
     public function test_revision_decision_does_not_record_actual_days(): void
