@@ -188,15 +188,13 @@ class EditorController extends Controller
         $manuscriptSubjectId = $manuscript->subject_area_id;
 
         $reviewers = User::role('reviewer')->with('reviewerProfile')->get();
-        $recommendations = [];
+        $allReviewersList = [];
 
         foreach ($reviewers as $reviewer) {
             $profile = $reviewer->reviewerProfile;
 
             // --- STEP 1: HARD FILTER 1 - Availability ---
-            if (!$profile || strtolower(trim($profile->availability ?? '')) !== 'available') {
-                continue;
-            }
+            $isAvailable = $profile && strtolower(trim($profile->availability ?? '')) === 'available';
 
             // --- STEP 1: HARD FILTER 2 - Capacity ---
             $maxPapers = (int) ($profile->max_papers ?? 3);
@@ -206,9 +204,7 @@ class EditorController extends Controller
                 ->whereIn('status', ['invited', 'in_progress'])
                 ->count();
 
-            if ($maxPapers <= 0 || $currentWorkload >= $maxPapers) {
-                continue;
-            }
+            $isCapacityValid = ($maxPapers > 0 && $currentWorkload < $maxPapers);
 
             // --- STEP 1: HARD FILTER 3 - Subject Area Match ---
             if (!$manuscriptSubjectId) {
@@ -219,10 +215,6 @@ class EditorController extends Controller
                 ->where('user_id', $reviewer->id)
                 ->where('subject_area_id', $manuscriptSubjectId)
                 ->exists();
-
-            if (!$hasSubjectMatch) {
-                continue;
-            }
 
             // --- STEP 2: WEIGHTED SCORING (Keyword Match & Remaining Workload Capacity) ---
             
@@ -252,6 +244,8 @@ class EditorController extends Controller
 
             // C. Final Weighted Score Formula (0.65 Keyword Match + 0.35 Remaining Workload Capacity)
             $finalScore = (0.65 * $jaccardScore) + (0.35 * $workloadScore);
+
+            $isRecommended = $isAvailable && $isCapacityValid && $hasSubjectMatch;
 
             // --- 🟢 ADDITIONAL STATS & METRICS FOR UI ---
             $reviewer->completed_reviews_count = DB::table('manuscript_reviewer')
@@ -290,16 +284,20 @@ class EditorController extends Controller
             $reviewer->subject_score = true;
             $reviewer->active_workload = $currentWorkload;
             $reviewer->max_capacity = $maxPapers;
-            $reviewer->is_recommended = true;
+            $reviewer->is_recommended = $isRecommended;
+            $reviewer->is_available = $isAvailable;
 
-            $recommendations[] = $reviewer;
+            $allReviewersList[] = $reviewer;
         }
 
-        usort($recommendations, function ($a, $b) {
+        usort($allReviewersList, function ($a, $b) {
+            if ($a->is_recommended !== $b->is_recommended) {
+                return $b->is_recommended <=> $a->is_recommended;
+            }
             return $b->match_score <=> $a->match_score;
         });
 
-        return collect($recommendations);
+        return collect($allReviewersList);
     }
 
     public function assignReviewers(Request $request, Manuscript $manuscript)
