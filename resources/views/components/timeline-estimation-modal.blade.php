@@ -1,4 +1,4 @@
-@props(['manuscript'])
+@props(['manuscript', 'modalScope' => 'timelineModal'])
 
 @php
     $currentDbStage = is_object($manuscript->stage) ? ($manuscript->stage->value ?? 'initial_assessment') : ($manuscript->stage ?? 'initial_assessment');
