@@ -445,6 +445,13 @@ class EicDashboardController extends Controller
 
         $manuscript->update(['stage' => 'production']);
 
+        // Paunang hula para sa production gamit ang zero workload bago pa mag-assign ng staff
+        try {
+            app(\App\Services\MlPredictionService::class)->getProductionPrediction($manuscript, 0, 0);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Failed to generate initial production prediction: ' . $e->getMessage());
+        }
+
         $twgCoordinator = $manuscript->journal?->twgCoordinator;
 
         if ($twgCoordinator) {
