@@ -70,7 +70,8 @@
         <h3 class="text-xl font-bold text-gray-900">{{ $manuscript->title }}</h3>
         <p class="text-xs text-gray-500 mt-1">📄 {{ $manuscript->reference_no }}</p>
     </div>
-    <div>
+    <div class="flex items-center gap-3">
+        <x-timeline-estimation-modal :manuscript="$manuscript" />
         <span class="px-3 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-800 uppercase">
             {{ ucfirst(str_replace('_', ' ', $currentDbStage)) }}
         </span>

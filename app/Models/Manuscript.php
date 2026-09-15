@@ -38,7 +38,9 @@ class Manuscript extends Model
         'assigned_typesetter_id',
         'current_round',
         'publication_issue_id',
-        'position'
+        'position',
+        'predicted_initial_assessment_days',
+        'actual_initial_assessment_days'
     ];
 
     protected function casts(): array
@@ -96,6 +98,12 @@ class Manuscript extends Model
     {
         return $this->hasMany(EditorialFeedback::class);
     }
+
+        public function mlPredictions(): HasMany
+    {
+        return $this->hasMany(MlPrediction::class);
+    }
+
 
     public function annotations()
     {

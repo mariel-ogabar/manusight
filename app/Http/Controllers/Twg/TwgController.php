@@ -477,6 +477,7 @@ class TwgController extends Controller
             'assignedTypesetter',
             'issues',
             'publicationIssue',
+            'mlPredictions',
         ]);
 
         $eicNote = $manuscript->feedbacks
