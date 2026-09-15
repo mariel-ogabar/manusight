@@ -36,6 +36,7 @@ class Manuscript extends Model
         'final_proof_substage',
         'assigned_copyeditor_id',
         'assigned_typesetter_id',
+        'assigned_proofreader_id',
         'current_round',
         'publication_issue_id',
         'position'
@@ -115,6 +116,11 @@ class Manuscript extends Model
     public function assignedTypesetter()  
     { 
         return $this->belongsTo(User::class, 'assigned_typesetter_id'); 
+    }
+
+    public function assignedProofreader()
+    {
+        return $this->belongsTo(User::class, 'assigned_proofreader_id');
     }
 
     public function reviewers()
