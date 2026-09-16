@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use App\Models\ManuscriptAnnotation;
@@ -36,18 +37,46 @@ class Manuscript extends Model
         'final_proof_substage',
         'assigned_copyeditor_id',
         'assigned_typesetter_id',
+        'assigned_proofreader_id',
         'current_round',
         'publication_issue_id',
         'position',
         'predicted_initial_assessment_days',
-        'actual_initial_assessment_days'
+        'actual_initial_assessment_days',
+        'initial_assessment_completed_at',
+        'reviewer_assigned_at',
+        'peer_review_started_at',
+        'peer_review_completed_at',
+        'actual_peer_review_days',
     ];
+
+    protected $appends = ['editor_reviewer_coordination_days'];
+
 
     protected function casts(): array
     {
         return [
             'primary_author_is_corresponding' => 'boolean',
+            'initial_assessment_completed_at' => 'datetime',
+            'reviewer_assigned_at'            => 'datetime',
+            'peer_review_started_at'          => 'datetime',
+            'peer_review_completed_at'        => 'datetime',
+            'actual_peer_review_days'         => 'decimal:2',
         ];
+    }
+
+    protected function editorReviewerCoordinationDays(): Attribute
+    {
+        return Attribute::get(function () {
+            if (! $this->initial_assessment_completed_at || ! $this->reviewer_assigned_at) {
+                return null;
+            }
+
+            return round(
+                $this->initial_assessment_completed_at->diffInDays($this->reviewer_assigned_at, true),
+                2
+            );
+        });
     }
 
     public function journal()
@@ -123,6 +152,11 @@ class Manuscript extends Model
     public function assignedTypesetter()  
     { 
         return $this->belongsTo(User::class, 'assigned_typesetter_id'); 
+    }
+
+    public function assignedProofreader()
+    {
+        return $this->belongsTo(User::class, 'assigned_proofreader_id');
     }
 
     public function reviewers()

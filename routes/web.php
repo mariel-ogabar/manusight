@@ -390,6 +390,9 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
     // ANNOTATION & PREVIEW ROUTES (Nasa ibaba na dapat ito)
     Route::get('/manuscripts/{manuscript}/files/{file}/preview', [ManuscriptAnnotationController::class, 'preview'])->name('manuscripts.preview');
     Route::get('/manuscripts/{manuscript}/annotate/{file}',[ManuscriptAnnotationController::class, 'show'])->name('manuscripts.annotate');
+    // INLINE TEXT EDITOR ROUTES (Author, Editor, Copyeditor)
+    Route::get('/manuscripts/{manuscript}/files/{file}/editor', [ManuscriptAnnotationController::class, 'editor'])->name('manuscripts.editor');
+    Route::post('/manuscripts/{manuscript}/files/{file}/editor', [ManuscriptAnnotationController::class, 'saveEditor'])->name('manuscripts.editor.save');
     Route::get('/{manuscript}/annotations',[ManuscriptAnnotationController::class,'index'])->name('annotations.index');
     Route::post('/manuscripts/{manuscript}/files/{file}/annotations',[ManuscriptAnnotationController::class, 'store'])->name('annotations.store');
     Route::delete('/annotations/{annotation}', [ManuscriptAnnotationController::class, 'destroy']);

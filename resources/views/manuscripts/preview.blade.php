@@ -16,49 +16,9 @@
             $previewPdfUrl = $mainFile ? route('files.stream', ['file' => $mainFile->id, 'filename' => $fileName]) : '';
         }
         
-        /*$mainFile = $mainFile ?? null;
-        
-        $isFeedback = request()->query('type') === 'feedback';
-        $isReviewerAttachment = isset($isReviewerAttachment) ? $isReviewerAttachment : (request()->query('type') === 'reviewer_attachment');
-        
-        $isTwgStage = !$isReviewerAttachment && !$isFeedback && in_array($manuscript->stage ?? '', ['twg_endorsement', 'production']);
-        
-        $fileName = $mainFile ? ($mainFile->original_name ?? basename($mainFile->file_path)) : 'Document Preview';
-        $originalExtension = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
-
-        if ($isTwgStage) {
-            $previewPath = $mainFile ? $mainFile->file_path : '';
-            $fileExtension = $originalExtension;
-        } else {
-            $hasPdfPreview = $mainFile && !empty($mainFile->pdf_preview_path);
-            $previewPath = $hasPdfPreview ? $mainFile->pdf_preview_path : ($mainFile->file_path ?? '');
-            
-            if ($isReviewerAttachment && !$hasPdfPreview) {
-                $fileExtension = $originalExtension;
-            } else {
-                $fileExtension = $hasPdfPreview ? 'pdf' : $originalExtension;
-            }
-        }
-
-        if ($isFeedback || $isReviewerAttachment) {
-            $previewPdfUrl = $previewPath ? Storage::url($previewPath) : '';
-        } else {
-            if ($isTwgStage) {
-                $previewPdfUrl = ($mainFile && !empty($mainFile->file_path)) ? Storage::url($mainFile->file_path) : '';
-            } else {
-                $hasPdfPreview = $mainFile && !empty($mainFile->pdf_preview_path);
-                $previewPdfUrl = $hasPdfPreview ? Storage::url($mainFile->pdf_preview_path) : (($mainFile && !empty($mainFile->file_path)) ? Storage::url($mainFile->file_path) : '');
-            }
-        }*/
-        
         $user = auth()->user();
         $isReviewerInvited = false;
 
-        // Explicit back destination takes priority — several pages (PD's
-        // publication-issues views, TWG's layout page) link into this
-        // shared preview from more than one place, so a single role-based
-        // guess can't get all of them right. Falls back to the old
-        // per-role guesses only when no back= param is given.
         $explicitBack = request()->query('back');
 
         if ($explicitBack) {
@@ -101,6 +61,14 @@
             </div>
             
             <div class="flex items-center gap-2">
+                <!-- INLINE TEXT EDITOR BUTTON (Para sa Author, Editor, TWG/Copyeditor) -->
+                @if($user->hasRole('author') || $user->hasRole('editor') || $user->hasRole('eic') || $user->hasAnyRole(['twg_coordinator', 'twg_member']))
+                    <a href="{{ route('manuscripts.editor', [$manuscript->id, $mainFile->id]) }}" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition shadow-sm flex items-center gap-1.5 cursor-pointer">
+                        ✏️ Open Text Editor
+                    </a>
+                @endif
+
+                <!-- ANNOTATE BUTTON (Para sa Reviewer) -->
                 @if($user->hasRole('reviewer') && !$isReviewerInvited && (!isset($isReviewerAttachment) || !$isReviewerAttachment) && !$isFeedback)
                     <a href="{{ route('manuscripts.annotate', [$manuscript->id, $mainFile->id]) }}" class="px-4 py-1.5 bg-[#11244E] hover:bg-indigo-900 text-white rounded-lg text-xs font-bold transition shadow-sm flex items-center gap-1.5">
                         ✏️ Open Annotate Mode
@@ -109,11 +77,20 @@
             </div>
         </div>
 
-       <div class="bg-white rounded-b-2xl shadow-xl overflow-hidden p-6 min-h-[80vh] border border-gray-200 flex justify-center">
+        <div class="bg-white rounded-b-2xl shadow-xl overflow-hidden p-6 min-h-[80vh] border border-gray-200 flex justify-center">
+            <!-- KASO 1: DOCX/DOC FILE -->
             @if(in_array($fileExtension, ['docx', 'doc']))
                 <div id="app" class="w-full h-[75vh]">
                     <docx-viewer file-url="{{ $previewPdfUrl }}" />
                 </div>
+
+            <!-- KASO 2: EDITED HTML FILE (Mula sa Text Editor) -->
+            @elseif(in_array($fileExtension, ['html', 'htm']))
+                <div class="w-full h-[75vh] bg-white rounded-xl overflow-auto border border-gray-200 p-8 text-gray-900 leading-relaxed shadow-inner max-w-4xl mx-auto prose prose-indigo">
+                    {!! Storage::disk('public')->get($mainFile->file_path) !!}
+                </div>
+
+            <!-- KASO 3: PDF AT IBA PANG FORMATS -->
             @else
                 <div class="w-full h-[75vh] bg-white rounded-lg overflow-hidden border border-gray-200 relative flex flex-col">
                     <div class="flex items-center justify-end gap-2 px-4 py-2 bg-gray-50 border-b border-gray-200 text-sm z-10">

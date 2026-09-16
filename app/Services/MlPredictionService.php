@@ -68,7 +68,8 @@ class MlPredictionService
      * Call the FastAPI /predict/production endpoint for TWG production phase 
      * and save/update the prediction inside the ml_predictions table.
      */
-    public function getProductionPrediction(Manuscript $manuscript, int $ceWorkload, int $tsWorkload): ?float
+    public function getProductionPrediction(Manuscript $manuscript, int $ceWorkload, int $tsWorkload, float $avgCeDuration = 0.0, 
+        float $avgTsDuration = 0.0): ?float
     {
         try {
             $response = Http::timeout(config('services.ml_service.timeout', 3))
@@ -77,6 +78,8 @@ class MlPredictionService
                     'number_of_pages' => $manuscript->page_count ?? 1,
                     'twg_copyeditor_workload' => $ceWorkload,
                     'twg_typesetter_workload' => $tsWorkload,
+                    'avg_copyediting_duration' => $avgCeDuration,
+                    'avg_typesetter_duration' => $avgTsDuration
                 ]);
 
             if (! $response->successful()) {
@@ -114,6 +117,8 @@ class MlPredictionService
                         'number_of_pages' => $manuscript->page_count ?? 1,
                         'twg_copyeditor_workload' => $ceWorkload,
                         'twg_typesetter_workload' => $tsWorkload,
+                        'avg_copyediting_duration' => $avgCeDuration,
+                        'avg_typesetter_duration' => $avgTsDuration
                     ],
                     'predicted_days' => $predictedDays,
                     'predicted_at' => now(),
@@ -133,6 +138,7 @@ class MlPredictionService
     }
 
     /**
+<<<<<<< HEAD
      * Call the FastAPI /predict/publication endpoint for the Publication stage 
      * and save/update the prediction inside the ml_predictions table.
      */
@@ -150,10 +156,33 @@ class MlPredictionService
             if (! $response->successful()) {
                 Log::warning('MlPredictionService: /predict/publication returned a non-2xx response.', [
                     'manuscript_id' => $manuscript->id ?? null,
+=======
+     * RF-2 early estimate. Called once, at manuscript submission
+     * (ManuscriptController::store()), before any editor or reviewer
+     * exists. Deliberately mirrors predictInitialAssessment()'s shape —
+     * same fail-safe behavior: any error just leaves the placeholder row
+     * (predicted_days null) untouched, never breaks submission.
+     */
+    public function predictPeerReviewEarly(MlPrediction $prediction): void
+    {
+        $features = $prediction->input_features ?? [];
+
+        try {
+            $response = Http::timeout(config('services.ml_service.timeout', 3))
+                ->post(rtrim(config('services.ml_service.url'), '/') . '/predict-peer-review-early', [
+                    'subject_area' => $features['subject_area'] ?? null,
+                    'page_count' => $features['page_count'] ?? null,
+                ]);
+
+            if (! $response->successful()) {
+                Log::warning('MlPredictionService: /predict-peer-review-early returned a non-2xx response.', [
+                    'ml_prediction_id' => $prediction->id,
+>>>>>>> 33572d02728ab2232662f0d14f7ed6b78d442332
                     'status' => $response->status(),
                     'body' => $response->body(),
                 ]);
 
+<<<<<<< HEAD
                 return null;
             }
 
@@ -201,5 +230,108 @@ class MlPredictionService
         }
 
         return null;
+=======
+                return;
+            }
+
+            $predictedDays = $response->json('predicted_days');
+            $modelVersion = $response->json('model_version') ?? MlPrediction::RF2_EARLY_MODEL_VERSION;
+
+            if ($predictedDays === null) {
+                Log::warning('MlPredictionService: /predict-peer-review-early response missing predicted_days.', [
+                    'ml_prediction_id' => $prediction->id,
+                    'body' => $response->body(),
+                ]);
+
+                return;
+            }
+
+            $prediction->update([
+                'predicted_days' => $predictedDays,
+                'model_version' => $modelVersion,
+                'predicted_at' => now(),
+            ]);
+        } catch (Throwable $e) {
+            Log::warning('MlPredictionService: /predict-peer-review-early call failed.', [
+                'ml_prediction_id' => $prediction->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * RF-2 recalculation. Called once, from EditorController::assignReviewers(),
+     * the first time reviewers are actually assigned to this manuscript —
+     * same event that sets reviewer_assigned_at. Reviewer-specific info
+     * is now available.
+     *
+     * Locked storage decision (option b): one row per manuscript+stage.
+     * The prediction currently sitting on the row (still the early
+     * estimate, or an earlier recalculation) is snapshotted into
+     * input_features['early_prediction'] before being overwritten —
+     * never added as a second row, so the timeline can always just read
+     * predicted_days/model_version/predicted_at for "the current
+     * estimate" without picking between rows.
+     *
+     * On any failure, the row is left completely untouched — including
+     * the snapshot — so a flaky ML service can never silently blank out
+     * an existing estimate.
+     */
+    public function predictPeerReviewRecalc(MlPrediction $prediction, array $reviewerFeatures): void
+    {
+        $existingFeatures = $prediction->input_features ?? [];
+
+        $earlyPrediction = $existingFeatures['early_prediction'] ?? (
+            $prediction->predicted_days !== null
+                ? [
+                    'predicted_days' => (float) $prediction->predicted_days,
+                    'model_version' => $prediction->model_version,
+                    'predicted_at' => optional($prediction->predicted_at)->toIso8601String(),
+                ]
+                : null
+        );
+
+        try {
+            $response = Http::timeout(config('services.ml_service.timeout', 3))
+                ->post(rtrim(config('services.ml_service.url'), '/') . '/predict-peer-review-recalc', $reviewerFeatures);
+
+            if (! $response->successful()) {
+                Log::warning('MlPredictionService: /predict-peer-review-recalc returned a non-2xx response.', [
+                    'ml_prediction_id' => $prediction->id,
+                    'status' => $response->status(),
+                    'body' => $response->body(),
+                ]);
+
+                return;
+            }
+
+            $predictedDays = $response->json('predicted_days');
+            $modelVersion = $response->json('model_version') ?? MlPrediction::RF2_RECALC_MODEL_VERSION;
+
+            if ($predictedDays === null) {
+                Log::warning('MlPredictionService: /predict-peer-review-recalc response missing predicted_days.', [
+                    'ml_prediction_id' => $prediction->id,
+                    'body' => $response->body(),
+                ]);
+
+                return;
+            }
+
+            $prediction->update([
+                'predicted_days' => $predictedDays,
+                'model_version' => $modelVersion,
+                'predicted_at' => now(),
+                'input_features' => array_merge($existingFeatures, [
+                    'early_prediction' => $earlyPrediction,
+                    'current_prediction_inputs' => $reviewerFeatures,
+                ]),
+            ]);
+        } catch (Throwable $e) {
+            Log::warning('MlPredictionService: /predict-peer-review-recalc call failed.', [
+                'ml_prediction_id' => $prediction->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+>>>>>>> 33572d02728ab2232662f0d14f7ed6b78d442332
     }
 }

@@ -13,6 +13,7 @@ use App\Notifications\ManuscriptNotification;
 use Illuminate\Validation\Rule;
 use App\Traits\ConvertsDocumentsToPdf;
 use App\Models\Journal;
+use App\Models\MlPrediction;
 
 class EditorController extends Controller
 {
@@ -188,15 +189,13 @@ class EditorController extends Controller
         $manuscriptSubjectId = $manuscript->subject_area_id;
 
         $reviewers = User::role('reviewer')->with('reviewerProfile')->get();
-        $recommendations = [];
+        $allReviewersList = [];
 
         foreach ($reviewers as $reviewer) {
             $profile = $reviewer->reviewerProfile;
 
             // --- STEP 1: HARD FILTER 1 - Availability ---
-            if (!$profile || strtolower(trim($profile->availability ?? '')) !== 'available') {
-                continue;
-            }
+            $isAvailable = $profile && strtolower(trim($profile->availability ?? '')) === 'available';
 
             // --- STEP 1: HARD FILTER 2 - Capacity ---
             $maxPapers = (int) ($profile->max_papers ?? 3);
@@ -206,9 +205,7 @@ class EditorController extends Controller
                 ->whereIn('status', ['invited', 'in_progress'])
                 ->count();
 
-            if ($maxPapers <= 0 || $currentWorkload >= $maxPapers) {
-                continue;
-            }
+            $isCapacityValid = ($maxPapers > 0 && $currentWorkload < $maxPapers);
 
             // --- STEP 1: HARD FILTER 3 - Subject Area Match ---
             if (!$manuscriptSubjectId) {
@@ -219,10 +216,6 @@ class EditorController extends Controller
                 ->where('user_id', $reviewer->id)
                 ->where('subject_area_id', $manuscriptSubjectId)
                 ->exists();
-
-            if (!$hasSubjectMatch) {
-                continue;
-            }
 
             // --- STEP 2: WEIGHTED SCORING (Keyword Match & Remaining Workload Capacity) ---
             
@@ -252,6 +245,8 @@ class EditorController extends Controller
 
             // C. Final Weighted Score Formula (0.65 Keyword Match + 0.35 Remaining Workload Capacity)
             $finalScore = (0.65 * $jaccardScore) + (0.35 * $workloadScore);
+
+            $isRecommended = $isAvailable && $isCapacityValid && $hasSubjectMatch;
 
             // --- 🟢 ADDITIONAL STATS & METRICS FOR UI ---
             $reviewer->completed_reviews_count = DB::table('manuscript_reviewer')
@@ -290,16 +285,20 @@ class EditorController extends Controller
             $reviewer->subject_score = true;
             $reviewer->active_workload = $currentWorkload;
             $reviewer->max_capacity = $maxPapers;
-            $reviewer->is_recommended = true;
+            $reviewer->is_recommended = $isRecommended;
+            $reviewer->is_available = $isAvailable;
 
-            $recommendations[] = $reviewer;
+            $allReviewersList[] = $reviewer;
         }
 
-        usort($recommendations, function ($a, $b) {
+        usort($allReviewersList, function ($a, $b) {
+            if ($a->is_recommended !== $b->is_recommended) {
+                return $b->is_recommended <=> $a->is_recommended;
+            }
             return $b->match_score <=> $a->match_score;
         });
 
-        return collect($recommendations);
+        return collect($allReviewersList);
     }
 
     public function assignReviewers(Request $request, Manuscript $manuscript)
@@ -325,8 +324,50 @@ class EditorController extends Controller
         ]);
 
         $targetRound = $request->input('round', $manuscript->current_round ?? 1); 
-        
-        
+
+        // Close out "Time to Reviewer Assignment" — fires once, on the very
+        // first reviewer invitation for this manuscript. Later invitations
+        // (round 2, re-inviting after a decline, adding a second reviewer to
+        // the same round) don't touch this; it specifically measures the gap
+        // from Initial Assessment approval to the *first* reviewer being
+        // assigned, matching the "Time to Reviewer Assignment" metric.
+        //
+        // RF-2 recalculation shares this exact guard: reviewer-specific
+        // info first becomes available at this same event, so the
+        // recalculation must fire once here too — not on every later
+        // invitation — same reasoning as reviewer_assigned_at above.
+        $isFirstReviewerAssignment = is_null($manuscript->reviewer_assigned_at) && $manuscript->initial_assessment_completed_at;
+
+        if ($isFirstReviewerAssignment) {
+            $manuscript->update(['reviewer_assigned_at' => now()]);
+        }        
+
+        // RF-2 recalculation feature snapshot — taken HERE, before the
+        // insert loop below writes this manuscript's own manuscript_reviewer
+        // rows. workload() and responseRate() are reviewer-global queries
+        // (not scoped to this manuscript), so computing them after the
+        // insert would count this very assignment as part of the reviewer's
+        // "pre-existing" workload and as an unanswered entry in their
+        // response-rate denominator — leaking the current assignment into
+        // its own feature vector. Snapshotting first keeps every reviewer
+        // feature a clean "state of the system before this assignment"
+        // value, matching reviewer_assigned_at's own before/after timing.
+        $reviewerFeatureSnapshot = null;
+
+        if ($isFirstReviewerAssignment) {
+            $reviewerFeatures = app(\App\Services\ReviewerFeatureService::class);
+
+            $reviewerFeatureSnapshot = collect($request->reviewer_ids)->map(fn ($reviewerId) => [
+                'workload' => $reviewerFeatures->workload($reviewerId),
+                'avg_review_duration' => $reviewerFeatures->avgReviewDuration($reviewerId),
+                'response_rate' => $reviewerFeatures->responseRate($reviewerId),
+                'availability' => $reviewerFeatures->availability($reviewerId),
+                'subject_match' => $manuscript->subject_area_id
+                    ? $reviewerFeatures->hasSubjectMatch($reviewerId, $manuscript->subject_area_id)
+                    : null,
+            ]);
+        }
+
         /* $enableLimit = $request->input('enable_limit') === 'yes';
         $reviewersLimit = $enableLimit ? (int) $request->reviewers_limit : 99;
 
@@ -388,6 +429,32 @@ class EditorController extends Controller
                     $emailMessage,
                     route('reviewer.manuscripts.show', $manuscript->id)
                 ));
+            }
+        }
+
+        // RF-2 recalculation — fires once, right after this manuscript's
+        // first-ever reviewer invitations are in the database, but uses the
+        // $reviewerFeatureSnapshot captured BEFORE that insert (see above)
+        // so the feature vector reflects each reviewer's standing
+        // load/history excluding this new assignment. Uses
+        // ReviewerFeatureService so RF-2's feature definitions stay in one
+        // place rather than drifting from getReviewerRecommendations()'s
+        // versions of the same numbers.
+        if ($isFirstReviewerAssignment && $reviewerFeatureSnapshot) {
+            $peerReviewPrediction = MlPrediction::where('manuscript_id', $manuscript->id)
+                ->where('stage', 'peer_review')
+                ->first();
+
+            if ($peerReviewPrediction) {
+                $perReviewer = $reviewerFeatureSnapshot;
+
+                app(\App\Services\MlPredictionService::class)->predictPeerReviewRecalc($peerReviewPrediction, [
+                    'reviewer_count' => $perReviewer->count(),
+                    'reviewer_workload' => round($perReviewer->avg('workload'), 2),
+                    'reviewer_avg_duration' => $perReviewer->pluck('avg_review_duration')->filter(fn ($v) => ! is_null($v))->avg(),
+                    'reviewer_response_rate' => $perReviewer->pluck('response_rate')->filter(fn ($v) => ! is_null($v))->avg(),
+                    'reviewer_subject_match_ratio' => round($perReviewer->pluck('subject_match')->filter()->count() / max($perReviewer->count(), 1), 2),
+                ]);
             }
         }
 
