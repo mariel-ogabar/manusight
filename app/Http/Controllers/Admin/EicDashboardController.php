@@ -243,33 +243,14 @@ class EicDashboardController extends Controller
         ]);
 
         // RF-2: this is the actual start of peer-review handling — not the
-        // Author Agreement step that first flips stage to 'peer_review' (no
-        // editor or reviewer exists yet at that point), and not
-        // reviewer_assigned_at (that's "time to first reviewer," a narrower
-        // metric). Guarded so re-assigning the editor mid-flow never resets
-        // an already-started clock.
+        // Author Agreement step that first flips stage to 'peer_review'
+        // (no editor or reviewer exists yet at that point), and not
+        // reviewer_assigned_at (that's "time to first reviewer," a
+        // narrower metric). Guarded so re-assigning the editor mid-flow
+        // never resets an already-started clock.
         if (is_null($manuscript->peer_review_started_at)) {
             $manuscript->update(['peer_review_started_at' => now()]);
         }
-
-        // RF-2 placeholder row, mirroring the RF-1 pattern at
-        // ManuscriptController::store(): created immediately with
-        // predicted_days null, filled in later once
-        // MlPredictionService::predictPeerReviewEarly() actually exists.
-        // firstOrCreate so re-assigning the editor never wipes out a
-        // prediction (or recalculation) already sitting on this row.
-        MlPrediction::firstOrCreate(
-            [
-                'manuscript_id' => $manuscript->id,
-                'stage' => 'peer_review',
-            ],
-            [
-                'model_version' => MlPrediction::RF2_EARLY_MODEL_VERSION,
-                'input_features' => [
-                    'subject_area' => $manuscript->subjectArea->name ?? $manuscript->subject_area ?? null,
-                ],
-            ]
-        );
 
         // 3. Kunin ang impormasyon ng napiling Editor
         $editor = User::findOrFail($request->editor_id);
@@ -381,6 +362,37 @@ class EicDashboardController extends Controller
         };
 
         $manuscript->update(['stage' => $nextStage]);
+
+        // RF-2: this decision — whichever of the four it is — is what
+        // closes out Peer Review. Do NOT gate this on reviewer completion;
+        // confirmed the workflow already allows approval with reviewers
+        // still outstanding, and duration must reflect that same rule.
+        // 'reject' still counts as a completion: stage still moves off
+        // 'peer_review' (to 'final_editorial_decision'), so the clock
+        // still stops here.
+        if ($manuscript->peer_review_started_at) {
+            $actualPeerReviewDays = round(
+                $manuscript->peer_review_started_at->diffInDays(now(), true),
+                2
+            );
+
+            $manuscript->update([
+                'peer_review_completed_at' => now(),
+                'actual_peer_review_days' => $actualPeerReviewDays,
+            ]);
+
+            // Single row per manuscript+stage (locked decision: option b —
+            // recalculation overwrites predicted_days/model_version/
+            // predicted_at in place rather than adding a second row; the
+            // early estimate is preserved inside input_features, not as a
+            // separate ml_predictions row). Backfilling actual_days here
+            // works whether this row is still the early estimate or has
+            // since been recalculated.
+            MlPrediction::where('manuscript_id', $manuscript->id)
+                ->where('stage', 'peer_review')
+                ->first()
+                ?->update(['actual_days' => $actualPeerReviewDays]);
+        }
 
         // 5. Notify the assigned editor and the manuscript's author about this decision.
         //    Standard editorial practice (as in OJS-style systems): an "editorial

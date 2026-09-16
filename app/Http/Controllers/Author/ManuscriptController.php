@@ -123,6 +123,27 @@ class ManuscriptController extends Controller
                 app(\App\Services\MlPredictionService::class)->predictInitialAssessment($prediction);
             }
 
+            // RF-2 early estimate — fires here, at submission, per the
+            // spec: before Initial Assessment, Agreement, or Editor
+            // Assignment even happen, using only submission-level
+            // features. Deliberately NOT gated on $journal->eic_id like
+            // the RF-1 block above, since RF-2 doesn't depend on EIC
+            // workload. peer_review_started_at (the actual duration
+            // clock) is set separately, later, in
+            // EicDashboardController::assignEditor() — this is only the
+            // prediction, not the measurement.
+            $peerReviewPrediction = MlPrediction::create([
+                'manuscript_id' => $manuscript->id,
+                'stage' => 'peer_review',
+                'model_version' => MlPrediction::RF2_EARLY_MODEL_VERSION,
+                'input_features' => [
+                    'subject_area' => $manuscript->subjectArea->name ?? null,
+                    'page_count' => $manuscript->page_count,
+                ],
+            ]);
+
+            app(\App\Services\MlPredictionService::class)->predictPeerReviewEarly($peerReviewPrediction);
+
             // Save Keywords
             if ($request->has('keywords')) {
                 foreach ($request->keywords as $keyword) {

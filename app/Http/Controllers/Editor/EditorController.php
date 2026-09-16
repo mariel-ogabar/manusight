@@ -13,6 +13,7 @@ use App\Notifications\ManuscriptNotification;
 use Illuminate\Validation\Rule;
 use App\Traits\ConvertsDocumentsToPdf;
 use App\Models\Journal;
+use App\Models\MlPrediction;
 
 class EditorController extends Controller
 {
@@ -330,7 +331,14 @@ class EditorController extends Controller
         // the same round) don't touch this; it specifically measures the gap
         // from Initial Assessment approval to the *first* reviewer being
         // assigned, matching the "Time to Reviewer Assignment" metric.
-        if (is_null($manuscript->reviewer_assigned_at) && $manuscript->initial_assessment_completed_at) {
+        //
+        // RF-2 recalculation shares this exact guard: reviewer-specific
+        // info first becomes available at this same event, so the
+        // recalculation must fire once here too — not on every later
+        // invitation — same reasoning as reviewer_assigned_at above.
+        $isFirstReviewerAssignment = is_null($manuscript->reviewer_assigned_at) && $manuscript->initial_assessment_completed_at;
+
+        if ($isFirstReviewerAssignment) {
             $manuscript->update(['reviewer_assigned_at' => now()]);
         }        
         
@@ -395,6 +403,42 @@ class EditorController extends Controller
                     $emailMessage,
                     route('reviewer.manuscripts.show', $manuscript->id)
                 ));
+            }
+        }
+
+        // RF-2 recalculation — fires once, right after this manuscript's
+        // first-ever reviewer invitations are in the database. Computed
+        // AFTER the insert loop above (not before, alongside
+        // reviewer_assigned_at) so per-reviewer features reflect each
+        // reviewer's standing load/history excluding this new assignment.
+        // Uses ReviewerFeatureService so RF-2's feature definitions stay
+        // in one place rather than drifting from
+        // getReviewerRecommendations()'s versions of the same numbers.
+        if ($isFirstReviewerAssignment) {
+            $peerReviewPrediction = MlPrediction::where('manuscript_id', $manuscript->id)
+                ->where('stage', 'peer_review')
+                ->first();
+
+            if ($peerReviewPrediction) {
+                $reviewerFeatures = app(\App\Services\ReviewerFeatureService::class);
+
+                $perReviewer = collect($request->reviewer_ids)->map(fn ($reviewerId) => [
+                    'workload' => $reviewerFeatures->workload($reviewerId),
+                    'avg_review_duration' => $reviewerFeatures->avgReviewDuration($reviewerId),
+                    'response_rate' => $reviewerFeatures->responseRate($reviewerId),
+                    'availability' => $reviewerFeatures->availability($reviewerId),
+                    'subject_match' => $manuscript->subject_area_id
+                        ? $reviewerFeatures->hasSubjectMatch($reviewerId, $manuscript->subject_area_id)
+                        : null,
+                ]);
+
+                app(\App\Services\MlPredictionService::class)->predictPeerReviewRecalc($peerReviewPrediction, [
+                    'reviewer_count' => $perReviewer->count(),
+                    'reviewer_workload' => round($perReviewer->avg('workload'), 2),
+                    'reviewer_avg_duration' => $perReviewer->pluck('avg_review_duration')->filter(fn ($v) => ! is_null($v))->avg(),
+                    'reviewer_response_rate' => $perReviewer->pluck('response_rate')->filter(fn ($v) => ! is_null($v))->avg(),
+                    'reviewer_subject_match_ratio' => round($perReviewer->pluck('subject_match')->filter()->count() / max($perReviewer->count(), 1), 2),
+                ]);
             }
         }
 

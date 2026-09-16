@@ -46,7 +46,7 @@ class Manuscript extends Model
         'reviewer_assigned_at',
         'peer_review_started_at',
         'peer_review_completed_at',
-        'actual_peer_review_days'
+        'actual_peer_review_days',
     ];
 
     protected $appends = ['editor_reviewer_coordination_days'];
