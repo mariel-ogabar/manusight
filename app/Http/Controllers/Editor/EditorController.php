@@ -341,7 +341,33 @@ class EditorController extends Controller
         if ($isFirstReviewerAssignment) {
             $manuscript->update(['reviewer_assigned_at' => now()]);
         }        
-        
+
+        // RF-2 recalculation feature snapshot — taken HERE, before the
+        // insert loop below writes this manuscript's own manuscript_reviewer
+        // rows. workload() and responseRate() are reviewer-global queries
+        // (not scoped to this manuscript), so computing them after the
+        // insert would count this very assignment as part of the reviewer's
+        // "pre-existing" workload and as an unanswered entry in their
+        // response-rate denominator — leaking the current assignment into
+        // its own feature vector. Snapshotting first keeps every reviewer
+        // feature a clean "state of the system before this assignment"
+        // value, matching reviewer_assigned_at's own before/after timing.
+        $reviewerFeatureSnapshot = null;
+
+        if ($isFirstReviewerAssignment) {
+            $reviewerFeatures = app(\App\Services\ReviewerFeatureService::class);
+
+            $reviewerFeatureSnapshot = collect($request->reviewer_ids)->map(fn ($reviewerId) => [
+                'workload' => $reviewerFeatures->workload($reviewerId),
+                'avg_review_duration' => $reviewerFeatures->avgReviewDuration($reviewerId),
+                'response_rate' => $reviewerFeatures->responseRate($reviewerId),
+                'availability' => $reviewerFeatures->availability($reviewerId),
+                'subject_match' => $manuscript->subject_area_id
+                    ? $reviewerFeatures->hasSubjectMatch($reviewerId, $manuscript->subject_area_id)
+                    : null,
+            ]);
+        }
+
         /* $enableLimit = $request->input('enable_limit') === 'yes';
         $reviewersLimit = $enableLimit ? (int) $request->reviewers_limit : 99;
 
@@ -407,30 +433,20 @@ class EditorController extends Controller
         }
 
         // RF-2 recalculation — fires once, right after this manuscript's
-        // first-ever reviewer invitations are in the database. Computed
-        // AFTER the insert loop above (not before, alongside
-        // reviewer_assigned_at) so per-reviewer features reflect each
-        // reviewer's standing load/history excluding this new assignment.
-        // Uses ReviewerFeatureService so RF-2's feature definitions stay
-        // in one place rather than drifting from
-        // getReviewerRecommendations()'s versions of the same numbers.
-        if ($isFirstReviewerAssignment) {
+        // first-ever reviewer invitations are in the database, but uses the
+        // $reviewerFeatureSnapshot captured BEFORE that insert (see above)
+        // so the feature vector reflects each reviewer's standing
+        // load/history excluding this new assignment. Uses
+        // ReviewerFeatureService so RF-2's feature definitions stay in one
+        // place rather than drifting from getReviewerRecommendations()'s
+        // versions of the same numbers.
+        if ($isFirstReviewerAssignment && $reviewerFeatureSnapshot) {
             $peerReviewPrediction = MlPrediction::where('manuscript_id', $manuscript->id)
                 ->where('stage', 'peer_review')
                 ->first();
 
             if ($peerReviewPrediction) {
-                $reviewerFeatures = app(\App\Services\ReviewerFeatureService::class);
-
-                $perReviewer = collect($request->reviewer_ids)->map(fn ($reviewerId) => [
-                    'workload' => $reviewerFeatures->workload($reviewerId),
-                    'avg_review_duration' => $reviewerFeatures->avgReviewDuration($reviewerId),
-                    'response_rate' => $reviewerFeatures->responseRate($reviewerId),
-                    'availability' => $reviewerFeatures->availability($reviewerId),
-                    'subject_match' => $manuscript->subject_area_id
-                        ? $reviewerFeatures->hasSubjectMatch($reviewerId, $manuscript->subject_area_id)
-                        : null,
-                ]);
+                $perReviewer = $reviewerFeatureSnapshot;
 
                 app(\App\Services\MlPredictionService::class)->predictPeerReviewRecalc($peerReviewPrediction, [
                     'reviewer_count' => $perReviewer->count(),
