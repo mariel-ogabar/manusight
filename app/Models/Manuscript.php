@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use App\Models\ManuscriptAnnotation;
@@ -39,14 +40,37 @@ class Manuscript extends Model
         'assigned_proofreader_id',
         'current_round',
         'publication_issue_id',
-        'position'
+        'position',
+        'predicted_initial_assessment_days',
+        'actual_initial_assessment_days',
+        'initial_assessment_completed_at',
+        'reviewer_assigned_at'
     ];
+
+    protected $appends = ['editor_reviewer_coordination_days'];
+
 
     protected function casts(): array
     {
         return [
             'primary_author_is_corresponding' => 'boolean',
+            'initial_assessment_completed_at' => 'datetime',
+            'reviewer_assigned_at'            => 'datetime',
         ];
+    }
+
+    protected function editorReviewerCoordinationDays(): Attribute
+    {
+        return Attribute::get(function () {
+            if (! $this->initial_assessment_completed_at || ! $this->reviewer_assigned_at) {
+                return null;
+            }
+
+            return round(
+                $this->initial_assessment_completed_at->diffInDays($this->reviewer_assigned_at, true),
+                2
+            );
+        });
     }
 
     public function journal()
@@ -97,6 +121,12 @@ class Manuscript extends Model
     {
         return $this->hasMany(EditorialFeedback::class);
     }
+
+        public function mlPredictions(): HasMany
+    {
+        return $this->hasMany(MlPrediction::class);
+    }
+
 
     public function annotations()
     {

@@ -107,7 +107,7 @@ class AuthorWorkflowController extends Controller
             }
         }
 
-        $manuscript->load(['journal', 'files', 'feedbacks', 'reviews']);
+        $manuscript->load(['journal', 'files', 'feedbacks', 'reviews', 'mlPredictions']);
 
         // 🟢 MALINIS NA FILTERS BASE SA STAGE AT ROUND LAMANG
        $revisionFiles = \App\Models\ManuscriptFile::where('manuscript_id', $manuscript->id)
@@ -416,6 +416,19 @@ class AuthorWorkflowController extends Controller
                 'final_proof_substage' => 'completed',
                 'production_stage'     => 'ready_for_publication',
             ]);
+
+            // Kalkulahin at i-save ang actual production days para sa ML dataset
+            $actualDays = round($manuscript->created_at->diffInDays(now(), true), 2);
+            
+            $manuscript->update([
+                'actual_production_days' => $actualDays,
+            ]);
+
+            \App\Models\MlPrediction::where('manuscript_id', $manuscript->id)
+                ->where('stage', 'production')
+                ->latest()
+                ->first()
+                ?->update(['actual_days' => $actualDays]);
 
             if ($manuscript->journal && $manuscript->journal->twgCoordinator) {
                 $manuscript->journal->twgCoordinator->notify(new ManuscriptNotification(

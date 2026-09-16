@@ -12,6 +12,7 @@ use App\Models\EditorialFeedback;
 use App\Notifications\ManuscriptNotification;
 use Illuminate\Validation\Rule;
 use App\Traits\ConvertsDocumentsToPdf;
+use App\Models\Journal;
 
 class EditorController extends Controller
 {
@@ -21,115 +22,39 @@ class EditorController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
-        $query = $user->editorAssignedManuscripts()->with(['journal', 'user', 'feedbacks'])->latest();
-
-        if ($request->filled('search')) {
-            $search = $request->input('search');
-            $query->where(function($q) use ($search) {
-                $q->where('title', 'like', "%{$search}%")
-                  ->orWhere('reference_no', 'like', "%{$search}%");
-            });
-        }
-
-        if ($request->filled('stage')) {
-            $query->where('stage', $request->input('stage'));
-        }
-
-        $list = $query->get();
-
         $allAssigned = $user->editorAssignedManuscripts();
         $totalCount = $allAssigned->count();
         $underReviewCount = (clone $allAssigned)->where('stage', 'peer_review')->count();
         $needsRecCount = (clone $allAssigned)->where('stage', 'final_editorial_decision')->count();
         $acceptedCount = (clone $allAssigned)->where('stage', 'publication')->count();
 
-        // Group the editor's assigned manuscripts by journal so different
-        // journals' manuscripts never show up mixed together in one list
-        // (mirrors author/eic dashboards).
-        $journalFilter = $request->input('journal_search');
+        $journalQuery = \App\Models\Journal::whereHas('manuscripts', function($q) use ($user) {
+            $q->where('assigned_editor_id', $user->id);
+        })->withCount([
+            'manuscripts as total_manuscripts_count' => function($q) use ($user) {
+                $q->where('assigned_editor_id', $user->id);
+            },
+            'manuscripts as under_review_count' => function($q) use ($user) {
+                $q->where('assigned_editor_id', $user->id)->where('stage', 'peer_review');
+            },
+            'manuscripts as accepted_count' => function($q) use ($user) {
+                $q->where('assigned_editor_id', $user->id)->where('stage', 'publication');
+            }
+        ]);
 
-        $journalsQuery = \App\Models\Journal::whereIn('id', $user->editorAssignedManuscripts()->pluck('journal_id')->unique())
-            ->withCount([
-                'manuscripts as total_manuscripts_count' => function ($q) use ($user) {
-                    $q->where('assigned_editor_id', $user->id);
-                },
-                'manuscripts as under_review_count' => function ($q) use ($user) {
-                    $q->where('assigned_editor_id', $user->id)
-                      ->where('stage', 'peer_review');
-                },
-                'manuscripts as needs_rec_count' => function ($q) use ($user) {
-                    $q->where('assigned_editor_id', $user->id)
-                      ->where('stage', 'final_editorial_decision');
-                },
-                'manuscripts as accepted_count' => function ($q) use ($user) {
-                    $q->where('assigned_editor_id', $user->id)
-                      ->where('stage', 'publication');
-                },
-            ]);
-
-        if ($journalFilter) {
-            $journalsQuery->where('title', 'like', "%{$journalFilter}%");
+        if ($request->filled('journal_search')) {
+            $search = $request->input('journal_search');
+            $journalQuery->where('title', 'like', "%{$search}%");
         }
 
-        $editorJournals = $journalsQuery->orderBy('title')->get();
+        $editorJournals = $journalQuery->get();
 
         return view('editor.dashboard', compact(
-            'list', 
             'totalCount', 
             'underReviewCount', 
             'needsRecCount', 
             'acceptedCount',
             'editorJournals'
-        ));
-    }
-
-    /**
-     * List the current editor's assigned manuscripts, scoped to a single
-     * journal, so manuscripts from different journals never mix
-     * (mirrors Author\JournalController::manuscripts() and
-     * Eic\JournalController::manuscripts()).
-     */
-    public function journalManuscripts(Request $request, \App\Models\Journal $journal)
-    {
-        /** @var User $user */
-        $user = Auth::user();
-
-        $query = $user->editorAssignedManuscripts()
-            ->where('journal_id', $journal->id)
-            ->with(['journal', 'user', 'feedbacks'])
-            ->latest();
-
-        if ($request->filled('search')) {
-            $search = $request->input('search');
-            $query->where(function ($q) use ($search) {
-                $q->where('title', 'like', "%{$search}%")
-                  ->orWhere('reference_no', 'like', "%{$search}%");
-            });
-        }
-
-        if ($request->filled('stage')) {
-            $query->where('stage', $request->input('stage'));
-        }
-
-        $list = $query->get();
-
-        // Stage counters for this journal, unaffected by the search/stage
-        // filters above so the cards always reflect the journal's full
-        // totals.
-        $baseCounts = $user->editorAssignedManuscripts()->where('journal_id', $journal->id);
-
-        $totalCount = (clone $baseCounts)->count();
-        $underReviewCount = (clone $baseCounts)->where('stage', 'peer_review')->count();
-        $needsRecCount = (clone $baseCounts)->where('stage', 'final_editorial_decision')->count();
-        $acceptedCount = (clone $baseCounts)->where('stage', 'publication')->count();
-
-        return view('editor.journals.manuscripts', compact(
-            'journal',
-            'list',
-            'totalCount',
-            'underReviewCount',
-            'needsRecCount',
-            'acceptedCount'
         ));
     }
     public function show(Manuscript $manuscript, $stage = null, $round = null)
@@ -149,7 +74,8 @@ class EditorController extends Controller
             'reviewers',
             'keywords',
             'reviews.reviewer',
-            'reviews.attachments'
+            'reviews.attachments',
+            'mlPredictions'
         ]);
 
         $currentRound = $manuscript->current_round ?? 1;
@@ -221,43 +147,159 @@ class EditorController extends Controller
         return view($viewName, compact('manuscript', 'stage', 'round', 'currentRound', 'recommendedReviewers', 'assignedReviewerIds'));
     }
 
+    public function journalManuscripts(Journal $journal)
+    {
+        /** @var User $user */
+        $user = Auth::user();
+
+        $query = Manuscript::where('journal_id', $journal->id)
+            ->where('assigned_editor_id', $user->id);
+
+        $manuscripts = (clone $query)->with(['user', 'feedbacks'])->latest()->get();
+
+        $totalCount = (clone $query)->count();
+        $underReviewCount = (clone $query)->where('stage', 'peer_review')->count();
+        $needsRecCount = (clone $query)->where('stage', 'final_editorial_decision')->count();
+        $acceptedCount = (clone $query)->where('stage', 'publication')->count();
+
+        return view('editor.journals.manuscripts', [
+            'journal' => $journal,
+            'list' => $manuscripts,
+            'totalCount' => $totalCount,
+            'underReviewCount' => $underReviewCount,
+            'needsRecCount' => $needsRecCount,
+            'acceptedCount' => $acceptedCount,
+        ]);
+    }
+
     private function getReviewerRecommendations(Manuscript $manuscript)
     {
-        $manuscriptKeywords = $manuscript->keywords->pluck('keyword')->toArray();
+        // 1. Direktang kunin ang keywords ng manuscript mula sa database
+        $manuscriptKeywords = DB::table('manuscript_keywords')
+            ->where('manuscript_id', $manuscript->id)
+            ->get()
+            ->map(function ($row) {
+                return strtolower(trim($row->keyword ?? $row->name ?? $row->expertise ?? ''));
+            })
+            ->filter()
+            ->values()
+            ->toArray();
 
-        // Pool is every reviewer in the app, not just this journal's
-        // roster — the roster feature no longer manages reviewers, so any
-        // reviewer is eligible for invitation on any journal, filtered by
-        // keyword/expertise match below.
-        $reviewers = User::role('reviewer')->with('reviewerExpertises')->get();
+        $manuscriptSubjectId = $manuscript->subject_area_id;
 
-        return $reviewers
-        ->map(function($reviewer) use ($manuscriptKeywords) {
-            $activeWorkload = DB::table('manuscript_reviewer')
+        $reviewers = User::role('reviewer')->with('reviewerProfile')->get();
+        $allReviewersList = [];
+
+        foreach ($reviewers as $reviewer) {
+            $profile = $reviewer->reviewerProfile;
+
+            // --- STEP 1: HARD FILTER 1 - Availability ---
+            $isAvailable = $profile && strtolower(trim($profile->availability ?? '')) === 'available';
+
+            // --- STEP 1: HARD FILTER 2 - Capacity ---
+            $maxPapers = (int) ($profile->max_papers ?? 3);
+
+            $currentWorkload = DB::table('manuscript_reviewer')
                 ->where('reviewer_id', $reviewer->id)
                 ->whereIn('status', ['invited', 'in_progress'])
                 ->count();
 
-            $expertiseList = $reviewer->reviewerExpertises->pluck('expertise')->toArray();
-            
-            // Algorithm: I-intersect ang keywords ng manuscript at expertise ng reviewer
-            $matchedKeywords = array_intersect(
-                array_map('strtolower', $manuscriptKeywords), 
-                array_map('strtolower', $expertiseList)
-            );
-            
-            $matchScore = count($matchedKeywords);
-            
-            // Business Logic: RECOMMENDED kung tugma ang keywords at mababa ang active workload
-            $reviewer->is_recommended = ($matchScore > 0 && $activeWorkload < 3);
-            $reviewer->match_score = $matchScore;
-            $reviewer->active_workload = $activeWorkload;
+            $isCapacityValid = ($maxPapers > 0 && $currentWorkload < $maxPapers);
 
-            return $reviewer;
-        })
-        ->sortByDesc('match_score');
+            // --- STEP 1: HARD FILTER 3 - Subject Area Match ---
+            if (!$manuscriptSubjectId) {
+                continue;
+            }
+
+            $hasSubjectMatch = DB::table('reviewer_subject_area')
+                ->where('user_id', $reviewer->id)
+                ->where('subject_area_id', $manuscriptSubjectId)
+                ->exists();
+
+            // --- STEP 2: WEIGHTED SCORING (Keyword Match & Remaining Workload Capacity) ---
+            
+            // A. Keyword Match (Jaccard Similarity)
+            $reviewerKeywords = DB::table('reviewer_expertises')
+                ->where('user_id', $reviewer->id)
+                ->get()
+                ->map(function ($row) {
+                    return strtolower(trim($row->keyword ?? $row->expertise ?? $row->name ?? ''));
+                })
+                ->filter()
+                ->values()
+                ->toArray();
+
+            $jaccardScore = 0.0;
+            if (!empty($manuscriptKeywords) && !empty($reviewerKeywords)) {
+                $intersection = count(array_intersect($manuscriptKeywords, $reviewerKeywords));
+                $union = count(array_unique(array_merge($manuscriptKeywords, $reviewerKeywords)));
+
+                if ($union > 0) {
+                    $jaccardScore = $intersection / $union;
+                }
+            }
+
+            // B. Remaining Workload Capacity Ratio
+            $workloadScore = 1 - ($currentWorkload / $maxPapers);
+
+            // C. Final Weighted Score Formula (0.65 Keyword Match + 0.35 Remaining Workload Capacity)
+            $finalScore = (0.65 * $jaccardScore) + (0.35 * $workloadScore);
+
+            $isRecommended = $isAvailable && $isCapacityValid && $hasSubjectMatch;
+
+            // --- 🟢 ADDITIONAL STATS & METRICS FOR UI ---
+            $reviewer->completed_reviews_count = DB::table('manuscript_reviewer')
+                ->where('reviewer_id', $reviewer->id)
+                ->whereIn('status', ['completed', 'review_submitted'])
+                ->count();
+
+            $reviewer->declined_reviews_count = DB::table('manuscript_reviewer')
+                ->where('reviewer_id', $reviewer->id)
+                ->where('status', 'declined')
+                ->count();
+
+            $reviewer->cancelled_reviews_count = DB::table('manuscript_reviewer')
+                ->where('reviewer_id', $reviewer->id)
+                ->where('status', 'cancelled')
+                ->count();
+
+            $lastInvited = DB::table('manuscript_reviewer')
+                ->where('reviewer_id', $reviewer->id)
+                ->max('date_invited');
+
+            $reviewer->days_since_last_review = $lastInvited 
+                ? \Carbon\Carbon::parse($lastInvited)->diffInDays(now()) 
+                : 'N/A';
+
+            $reviewer->subject_areas_list = DB::table('reviewer_subject_area')
+                ->where('reviewer_subject_area.user_id', $reviewer->id)
+                ->join('subject_areas', 'reviewer_subject_area.subject_area_id', '=', 'subject_areas.id')
+                ->select('subject_areas.name')
+                ->get()
+                ->map(fn($row) => $row->name ?? 'Subject Area')
+                ->toArray();
+
+            $reviewer->match_score = round($finalScore * 100, 1);
+            $reviewer->jaccard_score = round($jaccardScore * 100, 1);
+            $reviewer->subject_score = true;
+            $reviewer->active_workload = $currentWorkload;
+            $reviewer->max_capacity = $maxPapers;
+            $reviewer->is_recommended = $isRecommended;
+            $reviewer->is_available = $isAvailable;
+
+            $allReviewersList[] = $reviewer;
+        }
+
+        usort($allReviewersList, function ($a, $b) {
+            if ($a->is_recommended !== $b->is_recommended) {
+                return $b->is_recommended <=> $a->is_recommended;
+            }
+            return $b->match_score <=> $a->match_score;
+        });
+
+        return collect($allReviewersList);
     }
-    
+
     public function assignReviewers(Request $request, Manuscript $manuscript)
     {
         // Reject any reviewer_id that doesn't actually hold the reviewer
@@ -281,7 +323,16 @@ class EditorController extends Controller
         ]);
 
         $targetRound = $request->input('round', $manuscript->current_round ?? 1); 
-        
+
+        // Close out "Time to Reviewer Assignment" — fires once, on the very
+        // first reviewer invitation for this manuscript. Later invitations
+        // (round 2, re-inviting after a decline, adding a second reviewer to
+        // the same round) don't touch this; it specifically measures the gap
+        // from Initial Assessment approval to the *first* reviewer being
+        // assigned, matching the "Time to Reviewer Assignment" metric.
+        if (is_null($manuscript->reviewer_assigned_at) && $manuscript->initial_assessment_completed_at) {
+            $manuscript->update(['reviewer_assigned_at' => now()]);
+        }        
         
         /* $enableLimit = $request->input('enable_limit') === 'yes';
         $reviewersLimit = $enableLimit ? (int) $request->reviewers_limit : 99;
@@ -408,7 +459,10 @@ class EditorController extends Controller
             ->where('manuscript_id', $manuscript->id)
             ->where('reviewer_id', $reviewer->id)
             ->where('round', $targetRound)
-            ->update(['status' => 'cancelled']);
+            ->update([
+                'status' => 'cancelled',
+                'message' => $request->reason,
+            ]);
 
         // Notification message gamit ang iisang reason na nilagay mo
         if ($currentStatus === 'invited') {
