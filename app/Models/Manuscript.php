@@ -44,7 +44,10 @@ class Manuscript extends Model
         'predicted_initial_assessment_days',
         'actual_initial_assessment_days',
         'initial_assessment_completed_at',
-        'reviewer_assigned_at'
+        'reviewer_assigned_at',
+        'peer_review_started_at',
+        'peer_review_completed_at',
+        'actual_peer_review_days',
     ];
 
     protected $appends = ['editor_reviewer_coordination_days'];
@@ -56,6 +59,9 @@ class Manuscript extends Model
             'primary_author_is_corresponding' => 'boolean',
             'initial_assessment_completed_at' => 'datetime',
             'reviewer_assigned_at'            => 'datetime',
+            'peer_review_started_at'          => 'datetime',
+            'peer_review_completed_at'        => 'datetime',
+            'actual_peer_review_days'         => 'decimal:2',
         ];
     }
 
