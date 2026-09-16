@@ -833,9 +833,18 @@ class TwgController extends Controller
                     ->orWhere('production_stage', '!=', 'ready_for_publication');
             })
             ->count();
+        
+        $avgCopyeditingDuration = Manuscript::where('assigned_copyeditor_id', $request->assigned_copyeditor_id)
+            ->whereNotNull('actual_production_days')
+            ->avg('actual_production_days') ?? 0.0;
+
+        $avgTypesetterDuration = Manuscript::where('assigned_typesetter_id', $request->assigned_typesetter_id)
+            ->whereNotNull('actual_production_days')
+            ->avg('actual_production_days') ?? 0.0;
 
         // Tumawag sa ML service — ito na ang kusang magsesave sa ml_predictions table (stage = 'production')
-        $mlService->getProductionPrediction($manuscript, $ceWorkload, $tsWorkload);
+        $mlService->getProductionPrediction($manuscript, $ceWorkload, $tsWorkload, round((float)$avgCopyeditingDuration, 2), 
+            round((float)$avgTypesetterDuration, 2));
 
         if ($request->filled('copyediting_note')) {
             $manuscript->feedbacks()->create([

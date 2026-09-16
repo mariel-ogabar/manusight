@@ -68,7 +68,8 @@ class MlPredictionService
      * Call the FastAPI /predict/production endpoint for TWG production phase 
      * and save/update the prediction inside the ml_predictions table.
      */
-    public function getProductionPrediction(Manuscript $manuscript, int $ceWorkload, int $tsWorkload): ?float
+    public function getProductionPrediction(Manuscript $manuscript, int $ceWorkload, int $tsWorkload, float $avgCeDuration = 0.0, 
+        float $avgTsDuration = 0.0): ?float
     {
         try {
             $response = Http::timeout(config('services.ml_service.timeout', 3))
@@ -77,6 +78,8 @@ class MlPredictionService
                     'number_of_pages' => $manuscript->page_count ?? 1,
                     'twg_copyeditor_workload' => $ceWorkload,
                     'twg_typesetter_workload' => $tsWorkload,
+                    'avg_copyediting_duration' => $avgCeDuration,
+                    'avg_typesetter_duration' => $avgTsDuration
                 ]);
 
             if (! $response->successful()) {
@@ -114,6 +117,8 @@ class MlPredictionService
                         'number_of_pages' => $manuscript->page_count ?? 1,
                         'twg_copyeditor_workload' => $ceWorkload,
                         'twg_typesetter_workload' => $tsWorkload,
+                        'avg_copyediting_duration' => $avgCeDuration,
+                        'avg_typesetter_duration' => $avgTsDuration
                     ],
                     'predicted_days' => $predictedDays,
                     'predicted_at' => now(),
