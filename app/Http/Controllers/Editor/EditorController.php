@@ -323,7 +323,16 @@ class EditorController extends Controller
         ]);
 
         $targetRound = $request->input('round', $manuscript->current_round ?? 1); 
-        
+
+        // Close out "Time to Reviewer Assignment" — fires once, on the very
+        // first reviewer invitation for this manuscript. Later invitations
+        // (round 2, re-inviting after a decline, adding a second reviewer to
+        // the same round) don't touch this; it specifically measures the gap
+        // from Initial Assessment approval to the *first* reviewer being
+        // assigned, matching the "Time to Reviewer Assignment" metric.
+        if (is_null($manuscript->reviewer_assigned_at) && $manuscript->initial_assessment_completed_at) {
+            $manuscript->update(['reviewer_assigned_at' => now()]);
+        }        
         
         /* $enableLimit = $request->input('enable_limit') === 'yes';
         $reviewersLimit = $enableLimit ? (int) $request->reviewers_limit : 99;

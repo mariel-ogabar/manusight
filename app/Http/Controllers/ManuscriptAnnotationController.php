@@ -15,7 +15,7 @@ class ManuscriptAnnotationController extends Controller
     /**
      * Show the annotation page for one specific file.
      */
-    public function show(int $manuscriptId,int $fileId, Request $request): View 
+    public function show(int $manuscriptId, int $fileId, Request $request): View 
     {
         $manuscript = Manuscript::with([
             'files',
@@ -32,10 +32,20 @@ class ManuscriptAnnotationController extends Controller
         $fileNameForUrl = $mainFile->original_name ?: basename($mainFile->file_path);
 
         $user = Auth::user();
+
         $isAuthor = $user && (
             (method_exists($user, 'hasRole') && $user->hasRole('author')) || 
             $manuscript->user_id === $user->id
         );
+
+        $isAuthorized = $isAuthor 
+            || ($user && $user->hasRole('editor')) 
+            || ($user && $user->hasRole('eic')) 
+            || ($user && $manuscript->assigned_copyeditor_id === $user->id)
+            || ($user && $manuscript->journal && $manuscript->journal->twg_coordinator_id === $user->id)
+            || ($user && method_exists($user, 'hasRole') && $user->hasRole('reviewer'));
+
+        abort_unless($isAuthorized, 403, 'Unauthorized: Only the Author, Editor, Copyeditor, or Reviewer can access this page.');
 
         $hasEicDecision = $manuscript->feedbacks
             ->where('role_type', 'eic')
@@ -50,12 +60,9 @@ class ManuscriptAnnotationController extends Controller
                 ->where('manuscript_id', $manuscript->id)
                 ->where('manuscript_file_id', $mainFile->id);
 
-            // Kung Reviewer ang nag-a-access, sarili lang niyang annotations ang makikita niya
             if ($isReviewer) {
                 $query->where('user_id', $user->id);
-            } 
-            // Kung may tiyak na reviewer_id na ipinasa sa URL (galing sa button ng EIC/Editor/Author)
-            elseif ($request->has('reviewer_id')) {
+            } elseif ($request->has('reviewer_id')) {
                 $query->where('user_id', $request->reviewer_id);
             }
 
@@ -71,7 +78,7 @@ class ManuscriptAnnotationController extends Controller
     }
 
     /**
-     * Show a clean, annotation-free preview of the file.
+     * Show a clean preview of the file.
      */
     public function preview(int $manuscriptId, int $fileId, Request $request): View
     {
@@ -82,7 +89,6 @@ class ManuscriptAnnotationController extends Controller
         if ($request->query('type') === 'feedback') {
             $index = (int) $request->query('index', 0);
             
-            // 🟢 Kunin ang feedback ng manuscript nang hindi umaasa sa maling $fileId
             $feedbacks = \App\Models\EditorialFeedback::where('manuscript_id', $manuscript->id)
                 ->whereNotNull('file_path')
                 ->get();
@@ -103,7 +109,7 @@ class ManuscriptAnnotationController extends Controller
             $selectedPreview = $previewPaths[$index] ?? $previewPaths[0] ?? null;
 
             $mainFile = (object) [
-                'id' => $feedback->id, // Ito na ang tamang EditorialFeedback ID para sa stream route
+                'id' => $feedback->id,
                 'file_path' => $selectedPath,
                 'pdf_preview_path' => $selectedPreview,
                 'original_name' => basename($selectedPath),
@@ -128,18 +134,139 @@ class ManuscriptAnnotationController extends Controller
     }
 
     /**
+     * Display the Inline Rich Text Editor for Author, Editor, and Copyeditor.
+     */
+    public function editor(int $manuscriptId, int $fileId): View
+    {
+        $manuscript = Manuscript::with(['files', 'user', 'journal'])->findOrFail($manuscriptId);
+        $targetFile = ManuscriptFile::where('manuscript_id', $manuscript->id)->findOrFail($fileId);
+
+        // Awtomatikong kunin ang pinakabagong version ng file
+        $mainFile = $manuscript->files()
+            ->where(function($q) use ($targetFile) {
+                $q->where('file_type', $targetFile->file_type)
+                  ->orWhere('file_type', 'manuscript')
+                  ->orWhere('file_type', 'revision');
+            })
+            ->orderByDesc('version')
+            ->first() ?? $targetFile;
+
+        $user = Auth::user();
+
+        $isAuthor = $user && ((method_exists($user, 'hasRole') && $user->hasRole('author')) || $manuscript->user_id === $user->id);
+        $isAuthorized = $isAuthor 
+            || ($user && $user->hasRole('editor')) 
+            || ($user && $user->hasRole('eic')) 
+            || ($user && $manuscript->assigned_copyeditor_id === $user->id)
+            || ($user && $manuscript->journal && $manuscript->journal->twg_coordinator_id === $user->id);
+
+        abort_unless($isAuthorized, 403, 'Unauthorized: Only the Author, Editor, or Copyeditor can access the text editor.');
+
+        if ($user->hasRole('author')) {
+            $backUrl = route('author.manuscripts.stage', [$manuscript->id, $manuscript->stage ?? 'initial_assessment']);
+        } elseif ($user->hasAnyRole(['twg_coordinator', 'twg_member'])) {
+            $backUrl = route('twg.manuscripts.stage', [$manuscript->id, 'copyediting_review']);
+        } elseif ($user->hasRole('editor')) {
+            $backUrl = route('editor.manuscripts.stage', [$manuscript->id, $manuscript->stage ?? 'reviewer-assignment']);
+        } else {
+            $backUrl = route('eic.manuscripts.stage', [$manuscript->id, $manuscript->stage ?? 'initial_assessment']);
+        }
+
+        $initialContent = '';
+        $path = $mainFile->file_path ? str_replace('\\', '/', $mainFile->file_path) : null;
+        $fullDiskPath = $path ? \Illuminate\Support\Facades\Storage::disk('public')->path($path) : null;
+        $extension = $fullDiskPath ? strtolower(pathinfo($fullDiskPath, PATHINFO_EXTENSION)) : '';
+
+        if ($fullDiskPath && file_exists($fullDiskPath) && $extension === 'docx' && class_exists('ZipArchive')) {
+            $zip = new \ZipArchive();
+            if ($zip->open($fullDiskPath) === true) {
+                $xml = $zip->getFromName('word/document.xml');
+                $zip->close();
+                if ($xml) {
+                    $dom = new \DOMDocument();
+                    @$dom->loadXML($xml, LIBXML_NOENT | LIBXML_XINCLUDE | LIBXML_NOERROR | LIBXML_NOWARNING);
+                    $paragraphs = $dom->getElementsByTagName('p');
+                    foreach ($paragraphs as $p) {
+                        $text = trim($p->textContent);
+                        if (!empty($text)) {
+                            $initialContent .= '<p>' . htmlspecialchars($text) . '</p>';
+                        }
+                    }
+                }
+            }
+        }
+
+        if (empty(trim($initialContent))) {
+            $initialContent = '<h1>' . htmlspecialchars($manuscript->title ?? 'Manuscript Content') . '</h1><p>Start typing or revising your manuscript content here...</p>';
+        }
+
+        return view('manuscripts.editor', compact('manuscript', 'mainFile', 'backUrl', 'initialContent'));
+    }
+
+    /**
+     * Save the edited content as a real .docx file.
+     */
+    public function saveEditor(Request $request, int $manuscriptId, int $fileId): JsonResponse
+    {
+        $manuscript = Manuscript::findOrFail($manuscriptId);
+        $mainFile = ManuscriptFile::where('manuscript_id', $manuscript->id)->findOrFail($fileId);
+
+        $user = Auth::user();
+        $isAuthor = $user && ((method_exists($user, 'hasRole') && $user->hasRole('author')) || $manuscript->user_id === $user->id);
+        $isAuthorized = $isAuthor 
+            || ($user && $user->hasRole('editor')) 
+            || ($user && $user->hasRole('eic')) 
+            || ($user && $manuscript->assigned_copyeditor_id === $user->id)
+            || ($user && $manuscript->journal && $manuscript->journal->twg_coordinator_id === $user->id);
+
+        abort_unless($isAuthorized, 403, 'Unauthorized.');
+
+        $request->validate([
+            'docx_file' => 'required|file|max:30720',
+        ]);
+
+        $nextVersion = ($mainFile->version ?? 1) + 1;
+        $uploadedFile = $request->file('docx_file');
+        
+        $baseName = pathinfo($mainFile->original_name ?: 'manuscript.docx', PATHINFO_FILENAME);
+        $cleanName = preg_replace('/\s*\(v\d+\)$/i', '', $baseName);
+        $newOriginalName = $cleanName . ' (v' . $nextVersion . ').docx';
+
+        $storagePath = $uploadedFile->store('manuscripts/edited', 'public');
+
+        $newFile = $manuscript->files()->create([
+            'file_type'     => $mainFile->file_type ?? 'manuscript',
+            'file_path'     => $storagePath,
+            'original_name' => $newOriginalName,
+            'version'       => $nextVersion,
+            'is_selected'   => true,
+        ]);
+
+        $manuscript->feedbacks()->create([
+            'user_id'        => $user->id,
+            'role_type'      => $user->hasRole('author') ? 'author' : ($user->hasRole('editor') ? 'editor' : 'twg'),
+            'stage'          => $manuscript->stage ?? 'production',
+            'remarks'        => 'Updated manuscript content via Inline Text Editor (' . $newOriginalName . ').',
+            'recommendation' => 'content_revised',
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Manuscript content saved as .docx successfully!',
+            'new_file_id' => $newFile->id,
+            'version' => $nextVersion,
+            'redirect_url' => route('manuscripts.editor', [$manuscript->id, $newFile->id]),
+        ]);
+    }
+
+    /**
      * Save an annotation for one specific file.
      */
     public function store(Request $request, int $manuscriptId, int $fileId): JsonResponse 
     {
         $manuscript = Manuscript::findOrFail($manuscriptId);
+        $mainFile = ManuscriptFile::where('manuscript_id', $manuscript->id)->findOrFail($fileId);
 
-        $mainFile = ManuscriptFile::where(
-            'manuscript_id',
-            $manuscript->id
-        )->findOrFail($fileId);
-
-        // I-adjust ang validation rules para mas maging maluwag sa data types
         $validated = $request->validate([
             'selected_text' => ['required', 'string'],
             'comment' => ['required', 'string', 'max:1000'],
@@ -178,10 +305,10 @@ class ManuscriptAnnotationController extends Controller
     /**
      * Return annotations for one specific file.
      */
-    public function index(int $manuscriptId,int $fileId): JsonResponse 
+    public function index(int $manuscriptId, int $fileId): JsonResponse 
     {
         $manuscript = Manuscript::with('feedbacks')->findOrFail($manuscriptId);
-        $file = ManuscriptFile::where('manuscript_id',$manuscriptId)->findOrFail($fileId);
+        $file = ManuscriptFile::where('manuscript_id', $manuscriptId)->findOrFail($fileId);
 
         $user = Auth::user();
         $isAuthor = $user && (
@@ -218,8 +345,7 @@ class ManuscriptAnnotationController extends Controller
      */
     public function destroy(int $id): JsonResponse
     {
-        $annotation =
-            ManuscriptAnnotation::findOrFail($id);
+        $annotation = ManuscriptAnnotation::findOrFail($id);
 
         if ($annotation->user_id !== Auth::id()) {
             return response()->json([
