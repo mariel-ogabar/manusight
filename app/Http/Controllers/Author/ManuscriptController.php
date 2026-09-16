@@ -123,6 +123,15 @@ class ManuscriptController extends Controller
                 app(\App\Services\MlPredictionService::class)->predictInitialAssessment($prediction);
             }
 
+            // Initial baseline prediction para sa Production (RF-4) habang nasa Submission pa lang
+            try {
+                $manuscript->load('subjectArea');
+                
+                app(\App\Services\MlPredictionService::class)->getProductionPrediction($manuscript, 0, 0);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Failed to generate initial baseline production prediction: ' . $e->getMessage());
+            }
+
             // Save Keywords
             if ($request->has('keywords')) {
                 foreach ($request->keywords as $keyword) {
