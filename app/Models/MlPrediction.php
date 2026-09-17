@@ -35,6 +35,25 @@ class MlPrediction extends Model
      */
     public const RF2_RECALC_MODEL_VERSION = 'rf2_v1_recalc';
 
+    /**
+     * Placeholder model_version for the RF-3 early row created at
+     * ManuscriptController::store(), a speculative estimate made before
+     * it's even known whether the manuscript will ever enter Revision.
+     * Overwritten with whatever model_version the ML API actually
+     * returns once predictRevisionEarly() responds successfully — same
+     * fallback role RF2_EARLY_MODEL_VERSION plays for RF-2.
+     */
+    public const RF3_EARLY_MODEL_VERSION = 'rf3_v1_early';
+
+    /**
+     * model_version written once the recalculation point (triggered from
+     * EicDashboardController::submitFinalDecision() on minor_revision or
+     * major_revision) overwrites the row. Distinct from
+     * RF3_EARLY_MODEL_VERSION so the single revision row's current
+     * model_version always tells you which prediction point produced it.
+     */
+    public const RF3_RECALC_MODEL_VERSION = 'rf3_v1_recalc';
+
     protected $fillable = [
         'manuscript_id',
         'stage',

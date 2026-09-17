@@ -39,7 +39,7 @@ class MlPredictionService
                 return;
             }
 
-            $predictedDays = $response->json('predicted_days');
+            $predictedDays = $response->json('predicted_duration_days');
             $modelVersion = $response->json('model_version');
 
             if ($predictedDays === null || $modelVersion === null) {
@@ -75,7 +75,7 @@ class MlPredictionService
             $response = Http::timeout(config('services.ml_service.timeout', 3))
                 ->post(rtrim(config('services.ml_service.url'), '/') . '/predict/production', [
                     'subject_area' => $manuscript->subjectArea->name ?? $manuscript->subject_area,
-                    'number_of_pages' => $manuscript->page_count ?? 1,
+                    'page_count' => $manuscript->page_count ?? 1,
                     'twg_copyeditor_workload' => $ceWorkload,
                     'twg_typesetter_workload' => $tsWorkload,
                     'avg_copyediting_duration' => $avgCeDuration,
@@ -92,11 +92,11 @@ class MlPredictionService
                 return null;
             }
 
-            $predictedDays = $response->json('predicted_days');
+            $predictedDays = $response->json('predicted_duration_days');
             $modelVersion = $response->json('model_version');
 
             if ($predictedDays === null) {
-                Log::warning('MlPredictionService: /predict/production response missing predicted_days.', [
+                Log::warning('MlPredictionService: /predict/production response missing predicted_duration_days.', [
                     'manuscript_id' => $manuscript->id ?? null,
                     'body' => $response->body(),
                 ]);
@@ -114,7 +114,7 @@ class MlPredictionService
                     'model_version' => $modelVersion ?? 'rf4_v1',
                     'input_features' => [
                         'subject_area' => $manuscript->subjectArea->name ?? $manuscript->subject_area,
-                        'number_of_pages' => $manuscript->page_count ?? 1,
+                        'page_count' => $manuscript->page_count ?? 1,
                         'twg_copyeditor_workload' => $ceWorkload,
                         'twg_typesetter_workload' => $tsWorkload,
                         'avg_copyediting_duration' => $avgCeDuration,
@@ -165,11 +165,11 @@ class MlPredictionService
                 return;
             }
 
-            $predictedDays = $response->json('predicted_days');
+            $predictedDays = $response->json('predicted_duration_days');
             $modelVersion = $response->json('model_version') ?? MlPrediction::RF2_EARLY_MODEL_VERSION;
 
             if ($predictedDays === null) {
-                Log::warning('MlPredictionService: /predict-peer-review-early response missing predicted_days.', [
+                Log::warning('MlPredictionService: /predict-peer-review-early response missing predicted_duration_days.', [
                     'ml_prediction_id' => $prediction->id,
                     'body' => $response->body(),
                 ]);
@@ -184,6 +184,144 @@ class MlPredictionService
             ]);
         } catch (Throwable $e) {
             Log::warning('MlPredictionService: /predict-peer-review-early call failed.', [
+                'ml_prediction_id' => $prediction->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * RF-3 speculative early estimate. Called once, at manuscript
+     * submission (ManuscriptController::store()), alongside RF-1 and
+     * RF-2's placeholders — before it's even known whether this
+     * manuscript will ever enter Revision. Mirrors
+     * predictInitialAssessment()'s shape: any error just leaves the
+     * placeholder row (predicted_days null) untouched, never breaks
+     * submission.
+     *
+     * NOTE: endpoint path assumed as /predict-revision-early to match
+     * RF-2's hyphenated route naming (/predict-peer-review-early). This
+     * must be confirmed against the actual FastAPI routes once the RF-3
+     * models are added to main.py — do not treat this as settled.
+     */
+    public function predictRevisionEarly(MlPrediction $prediction): void
+    {
+        $features = $prediction->input_features ?? [];
+
+        try {
+            $response = Http::timeout(config('services.ml_service.timeout', 3))
+                ->post(rtrim(config('services.ml_service.url'), '/') . '/predict-revision-early', [
+                    'subject_area' => $features['subject_area'] ?? null,
+                    'page_count' => $features['page_count'] ?? null,
+                ]);
+
+            if (! $response->successful()) {
+                Log::warning('MlPredictionService: /predict-revision-early returned a non-2xx response.', [
+                    'ml_prediction_id' => $prediction->id,
+                    'status' => $response->status(),
+                    'body' => $response->body(),
+                ]);
+
+                return;
+            }
+
+            $predictedDays = $response->json('predicted_duration_days');
+            $modelVersion = $response->json('model_version') ?? MlPrediction::RF3_EARLY_MODEL_VERSION;
+
+            if ($predictedDays === null) {
+                Log::warning('MlPredictionService: /predict-revision-early response missing predicted_duration_days.', [
+                    'ml_prediction_id' => $prediction->id,
+                    'body' => $response->body(),
+                ]);
+
+                return;
+            }
+
+            $prediction->update([
+                'predicted_days' => $predictedDays,
+                'model_version' => $modelVersion,
+                'predicted_at' => now(),
+            ]);
+        } catch (Throwable $e) {
+            Log::warning('MlPredictionService: /predict-revision-early call failed.', [
+                'ml_prediction_id' => $prediction->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * RF-3 recalculation. Called once per Revision episode, from
+     * EicDashboardController::submitFinalDecision() the moment the EIC
+     * selects minor_revision or major_revision — the same event that
+     * sets revision_started_at. Revision-type and peer-review outcome
+     * info is now available.
+     *
+     * Locked storage decision (option b, same as RF-2): one row per
+     * manuscript+stage. The prediction currently sitting on the row
+     * (the speculative early estimate, or an earlier episode's
+     * recalculation) is snapshotted into input_features['early_prediction']
+     * before being overwritten — never added as a second row.
+     *
+     * On any failure, the row is left completely untouched — including
+     * the snapshot — so a flaky ML service can never silently blank out
+     * an existing estimate.
+     *
+     * NOTE: endpoint path assumed as /predict-revision-recalc to match
+     * RF-2's naming (/predict-peer-review-recalc). Confirm against the
+     * actual FastAPI routes before relying on this.
+     */
+    public function predictRevision(MlPrediction $prediction, array $revisionFeatures): void
+    {
+        $existingFeatures = $prediction->input_features ?? [];
+
+        $earlyPrediction = $existingFeatures['early_prediction'] ?? (
+            $prediction->predicted_days !== null
+                ? [
+                    'predicted_days' => (float) $prediction->predicted_days,
+                    'model_version' => $prediction->model_version,
+                    'predicted_at' => optional($prediction->predicted_at)->toIso8601String(),
+                ]
+                : null
+        );
+
+        try {
+            $response = Http::timeout(config('services.ml_service.timeout', 3))
+                ->post(rtrim(config('services.ml_service.url'), '/') . '/predict-revision-recalc', $revisionFeatures);
+
+            if (! $response->successful()) {
+                Log::warning('MlPredictionService: /predict-revision-recalc returned a non-2xx response.', [
+                    'ml_prediction_id' => $prediction->id,
+                    'status' => $response->status(),
+                    'body' => $response->body(),
+                ]);
+
+                return;
+            }
+
+            $predictedDays = $response->json('predicted_duration_days');
+            $modelVersion = $response->json('model_version') ?? MlPrediction::RF3_RECALC_MODEL_VERSION;
+
+            if ($predictedDays === null) {
+                Log::warning('MlPredictionService: /predict-revision-recalc response missing predicted_duration_days.', [
+                    'ml_prediction_id' => $prediction->id,
+                    'body' => $response->body(),
+                ]);
+
+                return;
+            }
+
+            $prediction->update([
+                'predicted_days' => $predictedDays,
+                'model_version' => $modelVersion,
+                'predicted_at' => now(),
+                'input_features' => array_merge($existingFeatures, [
+                    'early_prediction' => $earlyPrediction,
+                    'current_prediction_inputs' => $revisionFeatures,
+                ]),
+            ]);
+        } catch (Throwable $e) {
+            Log::warning('MlPredictionService: /predict-revision-recalc call failed.', [
                 'ml_prediction_id' => $prediction->id,
                 'error' => $e->getMessage(),
             ]);
@@ -236,11 +374,11 @@ class MlPredictionService
                 return;
             }
 
-            $predictedDays = $response->json('predicted_days');
+            $predictedDays = $response->json('predicted_duration_days');
             $modelVersion = $response->json('model_version') ?? MlPrediction::RF2_RECALC_MODEL_VERSION;
 
             if ($predictedDays === null) {
-                Log::warning('MlPredictionService: /predict-peer-review-recalc response missing predicted_days.', [
+                Log::warning('MlPredictionService: /predict-peer-review-recalc response missing predicted_duration_days.', [
                     'ml_prediction_id' => $prediction->id,
                     'body' => $response->body(),
                 ]);
