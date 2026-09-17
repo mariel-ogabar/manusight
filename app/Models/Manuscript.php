@@ -48,6 +48,9 @@ class Manuscript extends Model
         'peer_review_started_at',
         'peer_review_completed_at',
         'actual_peer_review_days',
+        'revision_started_at',
+        'revision_completed_at',
+        'actual_revision_days',
     ];
 
     protected $appends = ['editor_reviewer_coordination_days'];
@@ -62,6 +65,9 @@ class Manuscript extends Model
             'peer_review_started_at'          => 'datetime',
             'peer_review_completed_at'        => 'datetime',
             'actual_peer_review_days'         => 'decimal:2',
+            'revision_started_at'             => 'datetime',
+            'revision_completed_at'           => 'datetime',
+            'actual_revision_days'            => 'decimal:2',
         ];
     }
 
