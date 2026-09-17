@@ -394,6 +394,54 @@ class EicDashboardController extends Controller
                 ?->update(['actual_days' => $actualPeerReviewDays]);
         }
 
+        // RF-3: this is the start of a Revision episode. Fires only for
+        // minor_revision/major_revision — the two decisions that actually
+        // send the manuscript to 'revision' (see $nextStage above).
+        //
+        // Guard explained: revision_started_at must be set once per
+        // episode, not once ever. A manuscript that already completed a
+        // prior Revision episode (revision_completed_at is set) and is
+        // now being sent to revision again after a subsequent
+        // peer-review round needs a FRESH start timestamp for the new
+        // episode. Checking revision_completed_at (rather than only
+        // revision_started_at) is what distinguishes "still inside the
+        // same not-yet-finished episode" (skip — should not happen given
+        // this function only runs once per final decision, but guards
+        // against a duplicate submission of the same decision) from "a
+        // previous episode already closed out, this is a new one" (reset).
+        if (in_array($request->decision, ['minor_revision', 'major_revision'])) {
+            if (is_null($manuscript->revision_started_at) || $manuscript->revision_completed_at) {
+                $manuscript->update([
+                    'revision_started_at' => now(),
+                    'revision_completed_at' => null,
+                ]);
+            }
+
+            // Reviewer count for the round that was just reviewed —
+            // current_round hasn't been touched by this function yet
+            // (only $nextStage/stage are updated above; current_round is
+            // only ever incremented in EditorController's post-revision
+            // actions), so $manuscript->current_round here still refers
+            // to the round whose outcome is this decision.
+            $reviewerCount = $manuscript->reviewers()
+                ->wherePivot('round', $manuscript->current_round ?? 1)
+                ->count();
+
+            $revisionPrediction = MlPrediction::firstOrCreate(
+                ['manuscript_id' => $manuscript->id, 'stage' => 'revision']
+            );
+
+            app(\App\Services\MlPredictionService::class)->predictRevision($revisionPrediction, [
+                'subject_area' => $manuscript->subjectArea->name ?? $manuscript->subject_area,
+                'page_count' => $manuscript->page_count,
+                'revision_type' => $request->decision,
+                'peer_review_duration_days' => $manuscript->actual_peer_review_days !== null
+                    ? (float) $manuscript->actual_peer_review_days
+                    : null,
+                'reviewer_count' => $reviewerCount,
+            ]);
+        }
+
         // 5. Notify the assigned editor and the manuscript's author about this decision.
         //    Standard editorial practice (as in OJS-style systems): an "editorial
         //    decision" notification always reaches both the handling editor and the
