@@ -449,6 +449,8 @@ class EditorController extends Controller
                 $perReviewer = $reviewerFeatureSnapshot;
 
                 app(\App\Services\MlPredictionService::class)->predictPeerReviewRecalc($peerReviewPrediction, [
+                    'subject_area' => $manuscript->subjectArea->name ?? $manuscript->subject_area,
+                    'page_count' => $manuscript->page_count ?? 1,
                     'reviewer_count' => $perReviewer->count(),
                     'reviewer_workload' => round($perReviewer->avg('workload'), 2),
                     'reviewer_avg_duration' => $perReviewer->pluck('avg_review_duration')->filter(fn ($v) => ! is_null($v))->avg(),

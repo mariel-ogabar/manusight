@@ -39,7 +39,7 @@ class MlPredictionService
                 return;
             }
 
-            $predictedDays = $response->json('predicted_days');
+            $predictedDays = $response->json('predicted_duration_days');
             $modelVersion = $response->json('model_version');
 
             if ($predictedDays === null || $modelVersion === null) {
@@ -92,11 +92,11 @@ class MlPredictionService
                 return null;
             }
 
-            $predictedDays = $response->json('predicted_days');
+            $predictedDays = $response->json('predicted_duration_days');
             $modelVersion = $response->json('model_version');
 
             if ($predictedDays === null) {
-                Log::warning('MlPredictionService: /predict/production response missing predicted_days.', [
+                Log::warning('MlPredictionService: /predict/production response missing predicted_duration_days.', [
                     'manuscript_id' => $manuscript->id ?? null,
                     'body' => $response->body(),
                 ]);
@@ -165,11 +165,11 @@ class MlPredictionService
                 return;
             }
 
-            $predictedDays = $response->json('predicted_days');
+            $predictedDays = $response->json('predicted_duration_days');
             $modelVersion = $response->json('model_version') ?? MlPrediction::RF2_EARLY_MODEL_VERSION;
 
             if ($predictedDays === null) {
-                Log::warning('MlPredictionService: /predict-peer-review-early response missing predicted_days.', [
+                Log::warning('MlPredictionService: /predict-peer-review-early response missing predicted_duration_days.', [
                     'ml_prediction_id' => $prediction->id,
                     'body' => $response->body(),
                 ]);
@@ -236,11 +236,11 @@ class MlPredictionService
                 return;
             }
 
-            $predictedDays = $response->json('predicted_days');
+            $predictedDays = $response->json('predicted_duration_days');
             $modelVersion = $response->json('model_version') ?? MlPrediction::RF2_RECALC_MODEL_VERSION;
 
             if ($predictedDays === null) {
-                Log::warning('MlPredictionService: /predict-peer-review-recalc response missing predicted_days.', [
+                Log::warning('MlPredictionService: /predict-peer-review-recalc response missing predicted_duration_days.', [
                     'ml_prediction_id' => $prediction->id,
                     'body' => $response->body(),
                 ]);
