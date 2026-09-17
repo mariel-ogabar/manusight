@@ -132,6 +132,14 @@ class ManuscriptController extends Controller
                 \Illuminate\Support\Facades\Log::warning('Failed to generate initial baseline production prediction: ' . $e->getMessage());
             }
 
+            // Initial baseline prediction para sa Publication (RF-5) habang nasa Submission pa lang
+            try {
+            $manuscript->load('subjectArea');
+                app(\App\Services\MlPredictionService::class)->getPublicationPrediction($manuscript, 0, 0);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Failed to generate initial publication prediction: ' . $e->getMessage());
+            }
+
             // RF-2 early estimate — fires here, at submission, per the
             // spec: before Initial Assessment, Agreement, or Editor
             // Assignment even happen, using only submission-level

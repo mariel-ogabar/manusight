@@ -225,6 +225,22 @@ class PublicationIssueController extends Controller
             'license'               => $validated['license'] ?? $manuscript->license,
         ]);
 
+        try {
+            $issueBacklog = $issue->manuscripts()->count();
+            $staffWorkload = Manuscript::where('stage', 'production')
+                ->where('production_stage', 'ready_for_publication')
+                ->whereNull('publication_issue_id')
+                ->count();
+
+            app(\App\Services\MlPredictionService::class)->getPublicationPrediction(
+                $manuscript, 
+                $issueBacklog, 
+                $staffWorkload
+            );
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Failed to generate publication prediction: ' . $e->getMessage());
+        }
+
         return back()->with('success', "Manuscript {$manuscript->reference_no} attached to {$issue->label()}.");
     }
 
@@ -485,6 +501,14 @@ class PublicationIssueController extends Controller
                     'published_at'  => $manuscriptPublishedAt,
                     'stage'         => 'publication',
                 ]);
+                //  Isara ang RF-5 publication timer at i-save ang actual days para sa ML dataset
+                $actualDays = round($manuscript->updated_at->diffInDays(now(), true), 2);
+
+                \App\Models\MlPrediction::where('manuscript_id', $manuscript->id)
+                    ->where('stage', 'publication')
+                    ->latest()
+                    ->first()
+                    ?->update(['actual_days' => $actualDays]);
 
                 $this->notifyPublished($manuscript, $issue);
             }
