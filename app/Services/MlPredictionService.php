@@ -75,7 +75,7 @@ class MlPredictionService
             $response = Http::timeout(config('services.ml_service.timeout', 3))
                 ->post(rtrim(config('services.ml_service.url'), '/') . '/predict/production', [
                     'subject_area' => $manuscript->subjectArea->name ?? $manuscript->subject_area,
-                    'page_count' => $manuscript->page_count ?? 1,
+                    'number_of_pages' => $manuscript->page_count ?? 1,
                     'twg_copyeditor_workload' => $ceWorkload,
                     'twg_typesetter_workload' => $tsWorkload,
                     'avg_copyediting_duration' => $avgCeDuration,
@@ -114,7 +114,7 @@ class MlPredictionService
                     'model_version' => $modelVersion ?? 'rf4_v1',
                     'input_features' => [
                         'subject_area' => $manuscript->subjectArea->name ?? $manuscript->subject_area,
-                        'page_count' => $manuscript->page_count ?? 1,
+                        'number_of_pages' => $manuscript->page_count ?? 1,
                         'twg_copyeditor_workload' => $ceWorkload,
                         'twg_typesetter_workload' => $tsWorkload,
                         'avg_copyediting_duration' => $avgCeDuration,
