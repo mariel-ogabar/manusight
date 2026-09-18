@@ -43,11 +43,17 @@ class StaffInvitationController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'first_name' => 'required|string|max:100',
+            'first_name'     => 'required|string|max:100',
             'middle_initial' => 'nullable|string|max:5',
-            'last_name' => 'required|string|max:100',
-            'email' => 'required|email|unique:users,email',
-            'role' => ['required', 'string', Rule::in(self::STAFF_ROLES)],
+            'last_name'      => 'required|string|max:100',
+            'email'          => [
+                'required',
+                'email',
+                Rule::unique('users', 'email')->whereNull('deleted_at'),
+            ],
+            'role'           => ['required', 'string', Rule::in(self::STAFF_ROLES)],
+        ], [
+            'email.unique' => 'This email is already in use by an active staff member.',
         ]);
 
         $this->invitations->inviteNewUser($request->only([
@@ -75,7 +81,7 @@ class StaffInvitationController extends Controller
             ->with('success', 'User role updated successfully.');
     }
 
-    public function destroy(User $user)
+    public function deactivate(User $user)
     {
         Permission::firstOrCreate(['name' => 'deactivated']);
 
@@ -97,19 +103,46 @@ class StaffInvitationController extends Controller
             ->with('success', 'User account activated successfully.');
     }
 
+    public function destroy(User $user)
+    {
+        // 1. Safeguard: Bawal burahin ang sariling account
+        if (auth()->id() === $user->id) {
+            return back()->with('error', 'You cannot delete your own account.');
+        }
+
+        // 2. Safeguard: Bawal burahin kung active EIC o TWG Coordinator ng Journal
+        if ($user->journalsAsEic()->exists()) {
+            return back()->with('error', 'Cannot delete this user because they are actively assigned as EIC to a journal.');
+        }
+
+        if ($user->journalsAsTwgCoordinator()->exists()) {
+            return back()->with('error', 'Cannot delete this user because they are actively assigned as TWG Coordinator to a journal.');
+        }
+
+        // 3. I-delete ang account (Soft Delete)
+        $user->delete();
+
+        return redirect()
+            ->route('publication-director.staff.index')
+            ->with('success', 'User account deleted successfully.');
+    }
+
     public function showSetupForm(Request $request)
     {
+        $user = User::where('email', $request->email)->first();
+
         return view('auth.accept-invite', [
             'token' => $request->token,
-            'email' => $request->email
+            'email' => $request->email,
+            'role'  => $user?->getRoleNames()->first() ?? 'Staff Member',
         ]);
     }
 
     public function completeRegistration(Request $request)
     {
         $request->validate([
-            'token' => 'required',
-            'email' => 'required|email|exists:users,email',
+            'token'    => 'required',
+            'email'    => 'required|email|exists:users,email',
             'password' => 'required|string|min:8|confirmed',
         ]);
 
