@@ -139,6 +139,7 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
         Route::post('/invite-staff', [StaffInvitationController::class, 'store'])->name('invite');
         Route::put('/staff/{user}', [StaffInvitationController::class, 'update'])->name('staff.update');
         Route::put('/staff/{user}/activate', [StaffInvitationController::class, 'activate'])->name('staff.activate');
+        Route::put('/staff/{user}/deactivate', [StaffInvitationController::class, 'deactivate'])->name('staff.deactivate');
         Route::delete('/staff/{user}', [StaffInvitationController::class, 'destroy'])->name('staff.destroy');
 
         Route::resource('subject-areas', SubjectAreaController::class)->except(['create', 'show', 'edit']);
