@@ -254,7 +254,6 @@ class TwgController extends Controller
             // Same working-queue behavior as the main TWG dashboard — once
             // published, a manuscript drops off this list (it's still
             // counted in the totals below, just not in the table).
-            ->where('stage', '!=', 'publication')
             ->with([
                 'journal',
                 'user',
@@ -273,7 +272,12 @@ class TwgController extends Controller
         }
 
         if ($request->filled('production_stage')) {
-            $query->where('production_stage', $request->input('production_stage'));
+            $stageFilter = $request->input('production_stage');
+            if ($stageFilter === 'published' || $stageFilter === 'publication') {
+                $query->where('stage', 'publication');
+            } else {
+                $query->where('production_stage', $stageFilter);
+            }
         }
 
         $list = $query->get();
@@ -284,7 +288,10 @@ class TwgController extends Controller
         $totalCount = (clone $baseQuery)->count();
 
         $completedCount = (clone $baseQuery)
-            ->where('production_stage', 'ready_for_publication')
+            ->where(function ($q) {
+                $q->where('production_stage', 'ready_for_publication')
+                    ->orWhere('stage', 'publication');
+            })
             ->count();
 
         $inProgressCount = $totalCount - $completedCount;
@@ -401,7 +408,6 @@ class TwgController extends Controller
             // Same working-queue behavior as the coordinator's per-journal
             // list — once published, a manuscript drops off this table
             // (it's still counted in the totals below).
-            ->where('stage', '!=', 'publication')
             ->with([
                 'journal',
                 'user',
@@ -420,7 +426,12 @@ class TwgController extends Controller
         }
 
         if ($request->filled('production_stage')) {
-            $query->where('production_stage', $request->input('production_stage'));
+            $stageFilter = $request->input('production_stage');
+            if ($stageFilter === 'published' || $stageFilter === 'publication') {
+                $query->where('stage', 'publication');
+            } else {
+                $query->where('production_stage', $stageFilter);
+            }
         }
 
         $list = $query->get();
@@ -428,9 +439,12 @@ class TwgController extends Controller
         $totalCount = (clone $baseQuery)->count();
 
         $completedCount = (clone $baseQuery)
-            ->where('production_stage', 'ready_for_publication')
+            ->where(function ($q) {
+                $q->where('production_stage', 'ready_for_publication')
+                    ->orWhere('stage', 'publication');
+            })
             ->count();
-
+       
         $inProgressCount = $totalCount - $completedCount;
 
         return view('twg.journals.taskqueue', compact(
