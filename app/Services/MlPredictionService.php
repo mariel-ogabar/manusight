@@ -65,76 +65,106 @@ class MlPredictionService
     }
 
     /**
-     * Call the FastAPI /predict/production endpoint for TWG production phase 
-     * and save/update the prediction inside the ml_predictions table.
+     * RF-4 Production early estimate. Called once at manuscript submission.
      */
-    public function getProductionPrediction(Manuscript $manuscript, int $ceWorkload, int $tsWorkload, float $avgCeDuration = 0.0, 
-        float $avgTsDuration = 0.0): ?float
+    public function predictProductionEarly(MlPrediction $prediction): void
     {
+        $features = $prediction->input_features ?? [];
+
         try {
             $response = Http::timeout(config('services.ml_service.timeout', 3))
-                ->post(rtrim(config('services.ml_service.url'), '/') . '/predict/production', [
-                    'subject_area' => $manuscript->subjectArea->name ?? $manuscript->subject_area,
-                    'page_count' => $manuscript->page_count ?? 1,
-                    'twg_copyeditor_workload' => $ceWorkload,
-                    'twg_typesetter_workload' => $tsWorkload,
-                    'avg_copyediting_duration' => $avgCeDuration,
-                    'avg_typesetter_duration' => $avgTsDuration
+                ->post(rtrim(config('services.ml_service.url'), '/') . '/predict-production-early', [
+                    'subject_area' => $features['subject_area'] ?? null,
+                    'page_count' => $features['page_count'] ?? null,
                 ]);
 
             if (! $response->successful()) {
-                Log::warning('MlPredictionService: /predict/production returned a non-2xx response.', [
-                    'manuscript_id' => $manuscript->id ?? null,
+                Log::warning('MlPredictionService: /predict-production-early returned a non-2xx response.', [
+                    'ml_prediction_id' => $prediction->id,
                     'status' => $response->status(),
                     'body' => $response->body(),
                 ]);
-
-                return null;
+                return;
             }
 
             $predictedDays = $response->json('predicted_duration_days');
-            $modelVersion = $response->json('model_version');
+            $modelVersion = $response->json('model_version') ?? 'rf4_early_v1';
 
             if ($predictedDays === null) {
-                Log::warning('MlPredictionService: /predict/production response missing predicted_duration_days.', [
-                    'manuscript_id' => $manuscript->id ?? null,
-                    'body' => $response->body(),
+                Log::warning('MlPredictionService: /predict-production-early response missing predicted_duration_days.', [
+                    'ml_prediction_id' => $prediction->id,
                 ]);
-
-                return null;
+                return;
             }
 
-            // I-save o i-update ang prediction sa ml_predictions table para sa production stage
-            MlPrediction::updateOrCreate(
-                [
-                    'manuscript_id' => $manuscript->id,
-                    'stage' => 'production',
-                ],
-                [
-                    'model_version' => $modelVersion ?? 'rf4_v1',
-                    'input_features' => [
-                        'subject_area' => $manuscript->subjectArea->name ?? $manuscript->subject_area,
-                        'page_count' => $manuscript->page_count ?? 1,
-                        'twg_copyeditor_workload' => $ceWorkload,
-                        'twg_typesetter_workload' => $tsWorkload,
-                        'avg_copyediting_duration' => $avgCeDuration,
-                        'avg_typesetter_duration' => $avgTsDuration
-                    ],
-                    'predicted_days' => $predictedDays,
-                    'predicted_at' => now(),
-                ]
-            );
-
-            return (float) $predictedDays;
-
+            $prediction->update([
+                'predicted_days' => $predictedDays,
+                'model_version' => $modelVersion,
+                'predicted_at' => now(),
+            ]);
         } catch (Throwable $e) {
-            Log::warning('MlPredictionService: /predict/production call failed.', [
-                'manuscript_id' => $manuscript->id ?? null,
+            Log::warning('MlPredictionService: /predict-production-early call failed.', [
+                'ml_prediction_id' => $prediction->id,
                 'error' => $e->getMessage(),
             ]);
         }
+    }
 
-        return null;
+    /**
+     * RF-4 Production recalculation. Called once when TWG roles are assigned.
+     */
+    public function predictProductionRecalc(MlPrediction $prediction, array $productionFeatures): void
+    {
+        $existingFeatures = $prediction->input_features ?? [];
+
+        $earlyPrediction = $existingFeatures['early_prediction'] ?? (
+            $prediction->predicted_days !== null
+                ? [
+                    'predicted_days' => (float) $prediction->predicted_days,
+                    'model_version' => $prediction->model_version,
+                    'predicted_at' => optional($prediction->predicted_at)->toIso8601String(),
+                ]
+                : null
+        );
+
+        try {
+            $response = Http::timeout(config('services.ml_service.timeout', 3))
+                ->post(rtrim(config('services.ml_service.url'), '/') . '/predict-production-recalc', $productionFeatures);
+
+            if (! $response->successful()) {
+                Log::warning('MlPredictionService: /predict-production-recalc returned a non-2xx response.', [
+                    'ml_prediction_id' => $prediction->id,
+                    'status' => $response->status(),
+                    'body' => $response->body(),
+                ]);
+                return;
+            }
+
+            $predictedDays = $response->json('predicted_duration_days');
+            $modelVersion = $response->json('model_version') ?? 'rf4_recalc_v1';
+
+            if ($predictedDays === null) {
+                Log::warning('MlPredictionService: /predict-production-recalc response missing predicted_duration_days.', [
+                    'ml_prediction_id' => $prediction->id,
+                ]);
+                return;
+            }
+
+            $prediction->update([
+                'predicted_days' => $predictedDays,
+                'model_version' => $modelVersion,
+                'predicted_at' => now(),
+                'input_features' => array_merge($existingFeatures, [
+                    'early_prediction' => $earlyPrediction,
+                    'current_prediction_inputs' => $productionFeatures,
+                ]),
+            ]);
+        } catch (Throwable $e) {
+            Log::warning('MlPredictionService: /predict-production-recalc call failed.', [
+                'ml_prediction_id' => $prediction->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     /**
@@ -404,69 +434,105 @@ class MlPredictionService
     }
 
     /**
-     * Call the FastAPI /predict/publication endpoint for the publication phase 
-     * and save/update the prediction inside the ml_predictions table.
+     * RF-5 Publication early estimate. Called once at manuscript submission.
      */
-    public function getPublicationPrediction(Manuscript $manuscript, int $issueBacklog, int $staffWorkload): ?float
+    public function predictPublicationEarly(MlPrediction $prediction): void
     {
+        $features = $prediction->input_features ?? [];
+
         try {
             $response = Http::timeout(config('services.ml_service.timeout', 3))
-                ->post(rtrim(config('services.ml_service.url'), '/') . '/predict/publication', [
-                    'subject_area' => $manuscript->subjectArea->name ?? $manuscript->subject_area,
-                    'number_of_pages' => $manuscript->page_count ?? 1,
-                    'issue_volume_backlog' => $issueBacklog,
-                    'editorial_indexing_staff_workload' => $staffWorkload,
+                ->post(rtrim(config('services.ml_service.url'), '/') . '/predict-publication-early', [
+                    'subject_area' => $features['subject_area'] ?? null,
+                    'page_count' => $features['page_count'] ?? null,
                 ]);
 
             if (! $response->successful()) {
-                Log::warning('MlPredictionService: /predict/publication returned a non-2xx response.', [
-                    'manuscript_id' => $manuscript->id ?? null,
+                Log::warning('MlPredictionService: /predict-publication-early returned a non-2xx response.', [
+                    'ml_prediction_id' => $prediction->id,
                     'status' => $response->status(),
                     'body' => $response->body(),
                 ]);
-
-                return null;
+                return;
             }
 
-            $predictedDays = $response->json('predicted_days');
-            $modelVersion = $response->json('model_version');
+            $predictedDays = $response->json('predicted_duration_days');
+            $modelVersion = $response->json('model_version') ?? 'rf5_early_v1';
 
             if ($predictedDays === null) {
-                Log::warning('MlPredictionService: /predict/publication response missing predicted_days.', [
-                    'manuscript_id' => $manuscript->id ?? null,
-                    'body' => $response->body(),
+                Log::warning('MlPredictionService: /predict-publication-early response missing predicted_duration_days.', [
+                    'ml_prediction_id' => $prediction->id,
                 ]);
-
-                return null;
+                return;
             }
 
-            MlPrediction::updateOrCreate(
-                [
-                    'manuscript_id' => $manuscript->id,
-                    'stage' => 'publication',
-                ],
-                [
-                    'model_version' => $modelVersion ?? 'rf5_v1',
-                    'input_features' => [
-                        'subject_area' => $manuscript->subjectArea->name ?? $manuscript->subject_area,
-                        'number_of_pages' => $manuscript->page_count ?? 1,
-                        'issue_volume_backlog' => $issueBacklog,
-                        'editorial_indexing_staff_workload' => $staffWorkload,
-                    ],
-                    'predicted_days' => $predictedDays,
-                    'predicted_at' => now(),
-                ]
-            );
-
-            return (float) $predictedDays;
-
+            $prediction->update([
+                'predicted_days' => $predictedDays,
+                'model_version' => $modelVersion,
+                'predicted_at' => now(),
+            ]);
         } catch (Throwable $e) {
-            Log::warning('MlPredictionService: /predict/publication call failed.', [
-                'manuscript_id' => $manuscript->id ?? null,
+            Log::warning('MlPredictionService: /predict-publication-early call failed.', [
+                'ml_prediction_id' => $prediction->id,
                 'error' => $e->getMessage(),
             ]);
         }
+    }
 
-        return null;
+    /**
+     * RF-5 Publication recalculation. Called when publication parameters are active.
+     */
+    public function predictPublicationRecalc(MlPrediction $prediction, array $publicationFeatures): void
+    {
+        $existingFeatures = $prediction->input_features ?? [];
+
+        $earlyPrediction = $existingFeatures['early_prediction'] ?? (
+            $prediction->predicted_days !== null
+                ? [
+                    'predicted_days' => (float) $prediction->predicted_days,
+                    'model_version' => $prediction->model_version,
+                    'predicted_at' => optional($prediction->predicted_at)->toIso8601String(),
+                ]
+                : null
+        );
+
+        try {
+            $response = Http::timeout(config('services.ml_service.timeout', 3))
+                ->post(rtrim(config('services.ml_service.url'), '/') . '/predict-publication-recalc', $publicationFeatures);
+
+            if (! $response->successful()) {
+                Log::warning('MlPredictionService: /predict-publication-recalc returned a non-2xx response.', [
+                    'ml_prediction_id' => $prediction->id,
+                    'status' => $response->status(),
+                    'body' => $response->body(),
+                ]);
+                return;
+            }
+
+            $predictedDays = $response->json('predicted_duration_days');
+            $modelVersion = $response->json('model_version') ?? 'rf5_recalc_v1';
+
+            if ($predictedDays === null) {
+                Log::warning('MlPredictionService: /predict-publication-recalc response missing predicted_duration_days.', [
+                    'ml_prediction_id' => $prediction->id,
+                ]);
+                return;
+            }
+
+            $prediction->update([
+                'predicted_days' => $predictedDays,
+                'model_version' => $modelVersion,
+                'predicted_at' => now(),
+                'input_features' => array_merge($existingFeatures, [
+                    'early_prediction' => $earlyPrediction,
+                    'current_prediction_inputs' => $publicationFeatures,
+                ]),
+            ]);
+        } catch (Throwable $e) {
+            Log::warning('MlPredictionService: /predict-publication-recalc call failed.', [
+                'ml_prediction_id' => $prediction->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 }

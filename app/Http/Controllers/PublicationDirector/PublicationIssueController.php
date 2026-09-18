@@ -10,6 +10,7 @@ use App\Notifications\ManuscriptNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use App\Models\MlPrediction;
 
 class PublicationIssueController extends Controller
 {
@@ -232,11 +233,22 @@ class PublicationIssueController extends Controller
                 ->whereNull('publication_issue_id')
                 ->count();
 
-            app(\App\Services\MlPredictionService::class)->getPublicationPrediction(
-                $manuscript, 
-                $issueBacklog, 
-                $staffWorkload
-            );
+            $publicationPrediction = MlPrediction::where('manuscript_id', $manuscript->id)
+                ->where('stage', 'publication')
+                ->first();
+
+            if ($publicationPrediction) {
+                // Tawagin ang bagong recalculation method gamit ang recirculation/active features
+                app(\App\Services\MlPredictionService::class)->predictPublicationRecalc(
+                    $publicationPrediction,
+                    [
+                        'subject_area' => $manuscript->subjectArea->name ?? $manuscript->subject_area,
+                        'page_count' => $manuscript->page_count ?? 1,
+                        'issue_volume_backlog' => $issueBacklog,
+                        'editorial_indexing_staff_workload' => $staffWorkload,
+                    ]
+                );
+            }
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('Failed to generate publication prediction: ' . $e->getMessage());
         }

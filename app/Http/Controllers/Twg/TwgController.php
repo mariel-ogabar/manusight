@@ -9,6 +9,7 @@ use App\Models\Manuscript;
 use App\Models\User;
 use App\Notifications\ManuscriptNotification;
 use Illuminate\Validation\Rule;
+use App\Models\MlPrediction;
 
 class TwgController extends Controller
 {
@@ -699,9 +700,29 @@ class TwgController extends Controller
             ->whereNotNull('actual_production_days')
             ->avg('actual_production_days') ?? 0.0;
 
-        // Tumawag sa ML service — ito na ang kusang magsesave sa ml_predictions table (stage = 'production')
-        $mlService->getProductionPrediction($manuscript, $ceWorkload, $tsWorkload, round((float)$avgCopyeditingDuration, 2), 
-            round((float)$avgTypesetterDuration, 2));
+        // Hanapin o likhain ang production prediction row para ma-update ito gamit ang recalculation model
+        $productionPrediction = MlPrediction::firstOrCreate(
+            [
+                'manuscript_id' => $manuscript->id,
+                'stage' => 'production',
+            ],
+            [
+                'model_version' => 'rf4_early_v1',
+                'input_features' => [
+                    'subject_area' => $manuscript->subjectArea->name ?? null,
+                    'page_count' => $manuscript->page_count,
+                ],
+            ]
+        );
+
+        $mlService->predictProductionRecalc($productionPrediction, [
+            'subject_area' => $manuscript->subjectArea->name ?? $manuscript->subject_area,
+            'page_count' => $manuscript->page_count,
+            'twg_copyeditor_workload' => $ceWorkload,
+            'twg_typesetter_workload' => $tsWorkload,
+            'avg_copyediting_duration' => round((float)$avgCopyeditingDuration, 2),
+            'avg_typesetter_duration' => round((float)$avgTypesetterDuration, 2),
+        ]);
 
         if ($request->filled('copyediting_note')) {
             $manuscript->feedbacks()->create([
