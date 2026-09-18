@@ -73,20 +73,22 @@
     // same recorded-not-predicted duration described in the peer-review-stage
     // design notes: author agreement + section editor assignment + reviewer
     // invitation, lumped into one composite gap on purpose.
-    $coordinationRow = [
-        'key'       => 'editor_reviewer_coordination',
-        'label'     => 'Time to Reviewer Assignment',
-        'estimated' => null,
-        'actual'    => $manuscript->editor_reviewer_coordination_days,
-        'variance'  => null,
-        'status'    => $manuscript->reviewer_assigned_at
-            ? 'completed'
-            : ($manuscript->initial_assessment_completed_at ? 'in_progress' : 'pending'),
-    ];
+    // Commented out — "Time to Reviewer Assignment" row hidden from the
+    // Timeline Estimation modal (progress bar + Stage Timeline table).
+    // $coordinationRow = [
+    //     'key'       => 'editor_reviewer_coordination',
+    //     'label'     => 'Time to Reviewer Assignment',
+    //     'estimated' => null,
+    //     'actual'    => $manuscript->editor_reviewer_coordination_days,
+    //     'variance'  => null,
+    //     'status'    => $manuscript->reviewer_assigned_at
+    //         ? 'completed'
+    //         : ($manuscript->initial_assessment_completed_at ? 'in_progress' : 'pending'),
+    // ];
 
     $tableRows = collect([$submissionRow])
         ->push($timelineRows->get('initial_assessment'))
-        ->push($coordinationRow)
+        // ->push($coordinationRow)
         ->merge($timelineRows->except('initial_assessment')->values());
 @endphp
 
