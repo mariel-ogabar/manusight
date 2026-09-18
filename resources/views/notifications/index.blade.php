@@ -29,34 +29,31 @@
         }
     @endphp
 
-    <div class="py-6 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto w-full space-y-4 font-sans text-xs">
+    <div class="max-w-[1200px] mx-auto w-full py-6 px-4 sm:px-6 lg:px-8 font-sans text-xs space-y-6">
 
         <!-- Back Navigation Link -->
-        <a href="{{ route('dashboard') }}" class="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#11244E] transition-colors mb-1">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-            </svg>
-            Back to Dashboard
-        </a>
-
-        <!-- Header and Subtitle Section -->
-        <div class="mb-3 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div>
-                <h1 class="text-2xl font-bold text-[#11244E]">Notifications</h1>
-                <p class="text-gray-500 mt-0.5 text-xs">{{ $unreadCount }} unread notifications</p>
+        <div>
+            <a href="{{ route('dashboard') }}" class="inline-flex items-center text-xs text-gray-500 hover:text-gray-900 mb-2 transition">
+                ← Back to Dashboard
+            </a>
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                    <h1 class="text-xl font-bold text-[#11244E]">Notifications</h1>
+                    <p class="text-xs text-gray-600 mt-0.5">{{ $unreadCount }} unread notifications</p>
+                </div>
+                
+                @if($unreadCount > 0)
+                    <form action="{{ route('notifications.read-all') ?? route('notifications.markAllRead') ?? '#' }}" method="POST">
+                        @csrf
+                        <button type="submit" class="text-blue-600 hover:text-blue-800 font-semibold text-xs transition cursor-pointer">
+                            Mark all as read
+                        </button>
+                    </form>
+                @endif
             </div>
-            
-            @if($unreadCount > 0)
-                <form action="{{ route('notifications.read-all') ?? route('notifications.markAllRead') ?? '#' }}" method="POST">
-                    @csrf
-                    <button type="submit" class="text-blue-600 hover:text-blue-800 font-semibold text-xs transition cursor-pointer">
-                        Mark all as read
-                    </button>
-                </form>
-            @endif
         </div>
 
-        <!-- Search Bar and Filter Bar without outer container -->
+        <!-- Search Bar and Filter Bar -->
         <form method="GET" action="{{ route('notifications.index') }}" class="flex flex-col sm:flex-row gap-3 items-center justify-between">
             <div class="relative w-full">
                 <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-gray-400">
@@ -64,7 +61,7 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
                     </svg>
                 </span>
-                <input type="text" name="search" value="{{ request('search') }}" placeholder="Search notifications..." class="w-full pl-9 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-xs focus:outline-none focus:border-[#11244E] focus:ring-1 focus:ring-[#11244E] transition shadow-xs">
+                <input type="text" name="search" value="{{ request('search') }}" placeholder="Search notifications..." class="w-full pl-9 pr-4 py-2 bg-white border border-gray-300 rounded-xl text-xs focus:outline-none focus:border-[#11244E] focus:ring-1 focus:ring-[#11244E] transition shadow-xs">
             </div>
 
             <div class="flex items-center gap-2 w-full sm:w-auto justify-end flex-shrink-0">
@@ -74,7 +71,7 @@
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
                         </svg>
                     </span>
-                    <select name="sort" id="sort" onchange="this.form.submit()" class="bg-white border border-gray-200 rounded-xl text-xs pl-9 pr-8 py-2.5 focus:outline-none focus:border-[#11244E] focus:ring-1 focus:ring-[#11244E] transition cursor-pointer shadow-xs min-w-[140px]">
+                    <select name="sort" id="sort" onchange="this.form.submit()" class="bg-white border border-gray-300 rounded-xl text-xs pl-9 pr-8 py-2 focus:outline-none focus:border-[#11244E] focus:ring-1 focus:ring-[#11244E] transition cursor-pointer shadow-xs min-w-[140px]">
                         <option value="newest" {{ request('sort', 'newest') === 'newest' ? 'selected' : '' }}>Newest first</option>
                         <option value="oldest" {{ request('sort') === 'oldest' ? 'selected' : '' }}>Oldest first</option>
                     </select>

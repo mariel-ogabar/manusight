@@ -45,7 +45,7 @@
             <x-input-error :messages="$errors->updatePassword->get('password_confirmation')" class="mt-1 text-xs text-red-600" />
         </div>
 
-        <div class="flex items-center justify-between pt-4 border-t border-gray-100">
+        <div class="flex items-center justify-between pt-4">
             <div>
                 @if (session('status') === 'password-updated')
                     <p

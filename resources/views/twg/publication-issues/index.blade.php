@@ -1,18 +1,22 @@
 <x-app-layout>
-    <div class="py-6 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full">
+    <!-- Main content container adhering to the layout design guide -->
+    <div class="py-6 px-4 sm:px-6 max-w-[1200px] mx-auto w-full font-sans text-xs space-y-4">
 
+        <!-- Success Notification Banner -->
         @if(session('success'))
-            <div id="successNotification" class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded-xl relative shadow-sm mb-6 transition-opacity duration-300">
+            <div id="successNotification" class="p-4 bg-green-50 text-green-600 rounded-xl shadow-xs border border-green-200 relative mb-6 transition-opacity duration-300">
                 {{ session('success') }}
             </div>
         @endif
 
+        <!-- Error Notification Banner -->
         @if(session('error'))
             <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-xl relative shadow-sm mb-6">
                 {{ session('error') }}
             </div>
         @endif
 
+        <!-- Validation Errors Banner -->
         @if($errors->any())
             <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-xl relative shadow-sm mb-6">
                 <ul class="list-disc list-inside text-xs">
@@ -23,60 +27,64 @@
             </div>
         @endif
 
-        <div class="mb-6 text-left">
-            <a href="{{ route('twg.dashboard') }}" class="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#11244E] transition-colors mb-2">
-                ← Back to Dashboard
-            </a>
-            <h1 class="text-3xl font-bold text-[#11244E]">Publication Issue Layout</h1>
-            <p class="text-gray-500 mt-1 text-sm">
-                Build the combined issue file — cover, table of contents, and merged pagination —
-                for issues the Publication Director has assembled and sent to layout.
-            </p>
+        <!-- Header and Action Bar Section -->
+        <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+            <div>
+                <a href="{{ route('twg.dashboard') }}" class="inline-flex items-center text-xs text-gray-500 hover:text-gray-900 mb-2 transition">
+                    ← Back to Dashboard
+                </a>
+                <h1 class="text-xl font-bold text-[#11244E]">Publication Issue Layout</h1>
+                <p class="text-xs text-gray-600 mt-0.5">
+                    Build the combined issue file — cover, table of contents, and merged pagination —
+                    for issues the Publication Director has assembled and sent to layout.
+                </p>
+            </div>
         </div>
 
         @php
             $isCoordinator = auth()->user()->hasRole('twg_coordinator');
         @endphp
 
-        <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-            <table class="min-w-full divide-y divide-gray-200">
-                <thead class="bg-gray-50">
+        <!-- Data Table Container & Structure -->
+        <div class="border border-gray-200 rounded-2xl bg-white overflow-hidden shadow-xs">
+            <table class="w-full divide-y divide-gray-100 border-collapse table-auto">
+                <thead class="border-b border-gray-100 text-[11px] font-bold text-gray-400 uppercase tracking-wider bg-white">
                     <tr>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Journal</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Issue</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Manuscripts</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Typesetter</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                        <th class="px-6 py-3 text-center border-r border-gray-100">Journal</th>
+                        <th class="px-6 py-3 text-center border-r border-gray-100">Issue</th>
+                        <th class="px-6 py-3 text-center border-r border-gray-100">Status</th>
+                        <th class="px-6 py-3 text-center border-r border-gray-100">Manuscripts</th>
+                        <th class="px-6 py-3 text-center border-r border-gray-100">Typesetter</th>
+                        <th class="px-6 py-3 text-center">Actions</th>
                     </tr>
                 </thead>
-                <tbody class="bg-white divide-y divide-gray-200">
+                <tbody class="bg-white divide-y divide-gray-100 text-xs">
                     @forelse($issues as $issue)
-                        <tr>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ $issue->journal?->title }}</td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm font-semibold text-gray-900">{{ $issue->label() }}</td>
-                            <td class="px-6 py-4 whitespace-nowrap">
+                        <tr class="hover:bg-gray-50 transition cursor-pointer">
+                            <td class="px-6 py-4 text-center border-r border-gray-100 text-gray-700">{{ $issue->journal?->title }}</td>
+                            <td class="px-6 py-4 text-center border-r border-gray-100 font-semibold text-gray-900">{{ $issue->label() }}</td>
+                            <td class="px-6 py-4 text-center border-r border-gray-100">
                                 @if($issue->isReadyToPublish())
                                     <span class="px-2 py-0.5 text-[10px] font-bold bg-violet-100 text-violet-700 rounded-full uppercase">Ready to Publish</span>
                                 @else
                                     <span class="px-2 py-0.5 text-[10px] font-bold bg-sky-100 text-sky-700 rounded-full uppercase">Awaiting Layout</span>
                                 @endif
                             </td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ $issue->manuscripts->count() }}</td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            <td class="px-6 py-4 text-center border-r border-gray-100 text-gray-500 font-mono">{{ $issue->manuscripts->count() }}</td>
+                            <td class="px-6 py-4 text-center border-r border-gray-100 text-gray-700">
                                 @if($issue->issueTypesetter)
                                     {{ $issue->issueTypesetter->first_name }} {{ $issue->issueTypesetter->last_name }}
                                 @else
                                     <span class="text-gray-400 italic">Unassigned</span>
                                 @endif
                             </td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                                <button type="button" onclick="openIssueModal({{ $issue->id }})" class="text-blue-600 hover:text-blue-900 cursor-pointer">View</button>
+                            <td class="px-6 py-4 text-center">
+                                <button type="button" onclick="openIssueModal({{ $issue->id }})" class="border border-blue-200 text-blue-600 hover:bg-blue-50 px-3 py-1.5 rounded-xl font-semibold inline-flex items-center transition cursor-pointer">View</button>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-6 py-4 text-center text-gray-500">
+                            <td colspan="6" class="px-6 py-10 text-center text-gray-500">
                                 @if($isCoordinator)
                                     No issues currently awaiting layout for your journal.
                                 @else
@@ -89,9 +97,7 @@
             </table>
         </div>
 
-        <!-- ISSUE DETAIL MODAL (one per issue) — houses everything that used
-             to live inline in the old card view: manuscript list, typesetter
-             assignment, combined file upload/approve. -->
+        <!-- Issue Detail Modals -->
         @foreach($issues as $issue)
             @php
                 $combinedFile = $issue->combinedFile();
@@ -119,7 +125,7 @@
                     </div>
 
                     <div class="px-6 py-4 space-y-5 overflow-y-auto">
-                        <!-- Manuscripts in this issue, in PD-assigned order -->
+                        <!-- Manuscripts List -->
                         <div class="border border-gray-200 rounded-xl overflow-hidden">
                             <div class="divide-y divide-gray-100">
                                 @foreach($issue->manuscripts as $manuscript)
@@ -131,7 +137,7 @@
                             </div>
                         </div>
 
-                        <!-- Typesetter assignment — Coordinator only -->
+                        <!-- Typesetter Assignment Section -->
                         <div class="border border-gray-200 rounded-xl p-4">
                             <h3 class="font-bold text-gray-900 text-sm mb-2">Typesetter</h3>
 
@@ -157,7 +163,7 @@
                             @endif
                         </div>
 
-                        <!-- Combined issue file -->
+                        <!-- Combined Issue File Section -->
                         <div class="border border-gray-200 rounded-xl p-4">
                             <h3 class="font-bold text-gray-900 text-sm mb-2">Combined Issue File</h3>
 
@@ -220,6 +226,7 @@
 
     </div>
 
+    <!-- Script handlers for modals and notifications -->
     <script>
         function openIssueModal(issueId) {
             document.getElementById(`issueModal-${issueId}`).classList.remove('hidden');
