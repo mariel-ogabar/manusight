@@ -41,8 +41,8 @@
                     class="mb-4"
                     :status="session('status')" />
 
-                <form method="POST" action="{{ route('invite.accept.submit', ['token' => request('token')]) }}">
-                    @csrf
+                    <form method="POST" action="{{ route('invite.complete', ['token' => request('token')]) }}">
+                        @csrf
 
                     <!-- Hidden Token -->
                     <input type="hidden" name="token" value="{{ request('token') }}">
