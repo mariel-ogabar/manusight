@@ -6,7 +6,13 @@
     </x-slot>
 
     @php
-        $isEndorsed = in_array($manuscript->stage, ['production']) || $manuscript->feedbacks->where('role_type', 'twg')->where('recommendation', '!=', 'not_endorse')->isNotEmpty();
+        // Endorsed = the manuscript has already moved past TWG Endorsement.
+        // submitEndorsement() sets stage to 'production' on endorse, so the stage alone is
+        // the source of truth. Do NOT infer this from role_type='twg' feedback: other code
+        // (inline editor saves, TWG role-assignment notes) also writes role_type='twg' rows
+        // with recommendations like 'content_revised', which wrongly hid the buttons.
+        $currentStage = is_object($manuscript->stage) ? ($manuscript->stage->value ?? null) : $manuscript->stage;
+        $isEndorsed = in_array($currentStage, ['production', 'publication'], true);
         
         $latestAcceptFeedback = $manuscript->feedbacks
             ->where('role_type', 'eic')

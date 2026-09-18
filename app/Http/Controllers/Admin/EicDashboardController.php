@@ -563,7 +563,7 @@ class EicDashboardController extends Controller
             }
         }
 
-        return redirect()->route('eic.dashboard')
+        return redirect()->route('eic.manuscripts.stage', [$manuscript, 'production'])
             ->with('success', 'Manuscript forwarded to the TWG Coordinator successfully.');
     }
 }
