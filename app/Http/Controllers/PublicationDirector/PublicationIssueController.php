@@ -10,6 +10,7 @@ use App\Notifications\ManuscriptNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use App\Models\MlPrediction;
 
 class PublicationIssueController extends Controller
 {
@@ -224,6 +225,33 @@ class PublicationIssueController extends Controller
             'doi'                   => $validated['doi'] ?? $manuscript->doi,
             'license'               => $validated['license'] ?? $manuscript->license,
         ]);
+
+        try {
+            $issueBacklog = $issue->manuscripts()->count();
+            $staffWorkload = Manuscript::where('stage', 'production')
+                ->where('production_stage', 'ready_for_publication')
+                ->whereNull('publication_issue_id')
+                ->count();
+
+            $publicationPrediction = MlPrediction::where('manuscript_id', $manuscript->id)
+                ->where('stage', 'publication')
+                ->first();
+
+            if ($publicationPrediction) {
+                // Tawagin ang bagong recalculation method gamit ang recirculation/active features
+                app(\App\Services\MlPredictionService::class)->predictPublicationRecalc(
+                    $publicationPrediction,
+                    [
+                        'subject_area' => $manuscript->subjectArea->name ?? $manuscript->subject_area,
+                        'page_count' => $manuscript->page_count ?? 1,
+                        'issue_volume_backlog' => $issueBacklog,
+                        'editorial_indexing_staff_workload' => $staffWorkload,
+                    ]
+                );
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Failed to generate publication prediction: ' . $e->getMessage());
+        }
 
         return back()->with('success', "Manuscript {$manuscript->reference_no} attached to {$issue->label()}.");
     }
@@ -485,6 +513,14 @@ class PublicationIssueController extends Controller
                     'published_at'  => $manuscriptPublishedAt,
                     'stage'         => 'publication',
                 ]);
+                //  Isara ang RF-5 publication timer at i-save ang actual days para sa ML dataset
+                $actualDays = round($manuscript->updated_at->diffInDays(now(), true), 2);
+
+                \App\Models\MlPrediction::where('manuscript_id', $manuscript->id)
+                    ->where('stage', 'publication')
+                    ->latest()
+                    ->first()
+                    ?->update(['actual_days' => $actualDays]);
 
                 $this->notifyPublished($manuscript, $issue);
             }

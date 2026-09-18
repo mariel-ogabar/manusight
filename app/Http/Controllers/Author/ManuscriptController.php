@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Manuscript;
 use App\Models\Journal;
 use App\Models\User;
+use App\Models\MlPrediction;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
@@ -89,6 +90,106 @@ class ManuscriptController extends Controller
                 'page_count' => $request->page_count,
                 'stage' => 'initial_assessment',
             ]);
+
+            // RF-1 log entry — snapshotting the computable features now, at
+            // the real start of Initial Assessment, so the value used for
+            // training later matches what was actually true at that moment
+            // — not recomputed after the fact from a possibly-changed
+            // workload. eic_workload/avg_eic_duration are only meaningful
+            // if the journal has an EIC assigned. Once the row is created,
+            // MlPredictionService calls the FastAPI /predict endpoint to
+            // fill in predicted_days — if that call fails or the service
+            // is offline, the row just stays a null placeholder.
+            if ($journal->eic_id) {
+                $eicWorkload = Manuscript::where('stage', 'initial_assessment')
+                    ->whereHas('journal', fn ($q) => $q->where('eic_id', $journal->eic_id))
+                    ->count();
+
+                $avgEicDuration = Manuscript::whereHas('journal', fn ($q) => $q->where('eic_id', $journal->eic_id))
+                    ->whereNotNull('actual_initial_assessment_days')
+                    ->avg('actual_initial_assessment_days');
+
+                $prediction = MlPrediction::create([
+                    'manuscript_id' => $manuscript->id,
+                    'stage' => 'initial_assessment',
+                    'model_version' => MlPrediction::RF1_MODEL_VERSION,
+                    'input_features' => [
+                        'subject_area' => $manuscript->subjectArea->name ?? null,
+                        'eic_workload' => $eicWorkload,
+                        'avg_eic_duration' => $avgEicDuration,
+                    ],
+                ]);
+
+                app(\App\Services\MlPredictionService::class)->predictInitialAssessment($prediction);
+            }
+
+            // RF-4 Production early estimate
+            $productionPrediction = MlPrediction::create([
+                'manuscript_id' => $manuscript->id,
+                'stage' => 'production',
+                'model_version' => 'rf4_early_v1',
+                'input_features' => [
+                    'subject_area' => $manuscript->subjectArea->name ?? null,
+                    'page_count' => $manuscript->page_count,
+                ],
+            ]);
+
+            app(\App\Services\MlPredictionService::class)->predictProductionEarly($productionPrediction);
+
+            // RF-5 Publication early estimate
+            $publicationPrediction = MlPrediction::create([
+                'manuscript_id' => $manuscript->id,
+                'stage' => 'publication',
+                'model_version' => 'rf5_early_v1',
+                'input_features' => [
+                    'subject_area' => $manuscript->subjectArea->name ?? null,
+                    'page_count' => $manuscript->page_count,
+                ],
+            ]);
+
+            app(\App\Services\MlPredictionService::class)->predictPublicationEarly($publicationPrediction);
+
+            // RF-2 early estimate — fires here, at submission, per the
+            // spec: before Initial Assessment, Agreement, or Editor
+            // Assignment even happen, using only submission-level
+            // features. Deliberately NOT gated on $journal->eic_id like
+            // the RF-1 block above, since RF-2 doesn't depend on EIC
+            // workload. peer_review_started_at (the actual duration
+            // clock) is set separately, later, in
+            // EicDashboardController::assignEditor() — this is only the
+            // prediction, not the measurement.
+            $peerReviewPrediction = MlPrediction::create([
+                'manuscript_id' => $manuscript->id,
+                'stage' => 'peer_review',
+                'model_version' => MlPrediction::RF2_EARLY_MODEL_VERSION,
+                'input_features' => [
+                    'subject_area' => $manuscript->subjectArea->name ?? null,
+                    'page_count' => $manuscript->page_count,
+                ],
+            ]);
+
+            app(\App\Services\MlPredictionService::class)->predictPeerReviewEarly($peerReviewPrediction);
+
+            // RF-3 speculative early estimate — fires here, at
+            // submission, alongside RF-1/RF-2, using only submission-level
+            // features. This is speculative in the strongest sense: at
+            // this point it isn't even known whether the manuscript will
+            // ever enter Revision at all. Not gated on $journal->eic_id
+            // for the same reason RF-2's early block isn't. Row lives at
+            // stage='revision' so RF-3's recalculation
+            // (EicDashboardController::submitFinalDecision()) can find and
+            // overwrite this same row rather than creating a second one.
+            $revisionPrediction = MlPrediction::create([
+                'manuscript_id' => $manuscript->id,
+                'stage' => 'revision',
+                'model_version' => MlPrediction::RF3_EARLY_MODEL_VERSION,
+                'input_features' => [
+                    'subject_area' => $manuscript->subjectArea->name ?? null,
+                    'page_count' => $manuscript->page_count,
+                ],
+            ]);
+
+            app(\App\Services\MlPredictionService::class)->predictRevisionEarly($revisionPrediction);
 
             // Save Keywords
             if ($request->has('keywords')) {
@@ -265,6 +366,35 @@ class ManuscriptController extends Controller
         $manuscript->update([
             'stage' => $targetStage 
         ]);
+
+        // RF-3: this is the end of the Revision stage — the author has
+        // just submitted the revised manuscript. Ground truth only; no
+        // prediction call here, since using the just-elapsed duration to
+        // predict the same duration would be target leakage. Gated on
+        // $currentStage (captured above, before the update) !== 'initial_assessment'
+        // because this same method also handles the unrelated
+        // Initial-Assessment revision-upload path, which was never a
+        // Revision-stage episode and has no revision_started_at to close.
+        if ($currentStage !== 'initial_assessment' && $manuscript->revision_started_at) {
+            $actualRevisionDays = round(
+                $manuscript->revision_started_at->diffInDays(now(), true),
+                2
+            );
+
+            $manuscript->update([
+                'revision_completed_at' => now(),
+                'actual_revision_days' => $actualRevisionDays,
+            ]);
+
+            // Single row per manuscript+stage, same locked pattern as
+            // RF-2's peer_review backfill: this works whether the row
+            // currently holds the early estimate or the revision-start
+            // recalculation.
+            MlPrediction::where('manuscript_id', $manuscript->id)
+                ->where('stage', 'revision')
+                ->first()
+                ?->update(['actual_days' => $actualRevisionDays]);
+        }
 
         $redirectRoute = ($targetStage === 'initial_assessment') ? 'initial_assessment' : 'peer_review';
 

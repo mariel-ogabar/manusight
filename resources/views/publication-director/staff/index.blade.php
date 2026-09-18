@@ -15,7 +15,7 @@
                 <ul class="list-disc list-inside space-y-1">
                     @foreach($errors->all() as $error)
                         <li>{{ $error }}</li>
-                    @endforeach
+                    <?php endforeach; ?>
                 </ul>
             </div>
         @endif
@@ -160,11 +160,10 @@
         <!-- Footer Section with Divider Line -->
         <div class="px-2 space-y-3">
             <span id="userCountDisplay" class="text-xs font-medium text-gray-500 block">
-                {{ $staffMembers->count() }} {{ $staffMembers->count() == 1 ? 'user found' : 'users found' }}
+                {{ $staffMembers->count() }} {{$staffMembers->count() == 1 ? 'user found' : 'users found' }}
             </span>
             
             <hr class="border-gray-200 my-2">
-
             <span class="text-xs text-gray-400 block">
                 Showing editorial workflow users only
             </span>
@@ -172,6 +171,7 @@
 
     </div>
 
+    <!-- ADD NEW USER MODAL -->
     <!-- ADD NEW USER MODAL -->
     <div id="addUserModal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden backdrop-blur-xs">
         <div class="bg-white rounded-2xl shadow-2xl border border-gray-100 w-full max-w-md mx-4 overflow-hidden transform transition-all font-sans text-xs">
@@ -197,7 +197,7 @@
                     <select name="role" required class="w-full rounded-xl border-gray-300 text-xs shadow-xs focus:border-[#11244E] focus:ring-[#11244E] bg-white">
                         @foreach($roles as $role)
                             <option value="{{ $role->name }}">{{ ucwords(str_replace('_', ' ', $role->name)) }}</option>
-                        @endforeach
+                        <?php endforeach; ?>
                     </select>
                 </div>
                 <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-gray-100 mt-4">
@@ -233,7 +233,7 @@
                     <select name="role" id="editUserRoleSelect" required class="w-full rounded-xl border-gray-300 text-xs shadow-xs focus:border-[#11244E] focus:ring-[#11244E] bg-white">
                         @foreach($roles as $role)
                             <option value="{{ $role->name }}">{{ ucwords(str_replace('_', ' ', $role->name)) }}</option>
-                        @endforeach
+                        <?php endforeach; ?>
                     </select>
                 </div>
 
@@ -305,9 +305,36 @@
         </div>
     </div>
 
+    <!-- DELETE USER MODAL -->
+    <div id="deleteUserModal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden backdrop-blur-xs">
+        <div class="bg-white rounded-2xl shadow-2xl border border-gray-100 w-full max-w-sm mx-4 overflow-hidden transform transition-all">
+            <div class="px-6 pt-6 pb-4 border-b border-gray-100">
+                <div class="flex items-center justify-center w-12 h-12 mx-auto bg-red-100 rounded-full mb-4">
+                    <svg class="w-6 h-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                </div>
+                <h3 class="text-lg font-bold text-gray-900 text-center">Delete User Account</h3>
+                <p class="text-sm text-gray-500 mt-2 text-center">Are you sure you want to permanently delete <span id="deleteUserNameDisplay" class="font-bold text-gray-800"></span>? This action cannot be undone.</p>
+            </div>
+
+            <form id="deleteUserForm" method="POST" class="p-6 pt-0">
+                @csrf
+                @method('DELETE')
+                <div class="flex items-center justify-center gap-3 mt-6">
+                    <button type="button" onclick="closeDeleteModal()" class="w-full px-4 py-2 border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 cursor-pointer">
+                        Cancel
+                    </button>
+                    <button type="submit" class="w-full px-5 py-2 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700 shadow-sm cursor-pointer">
+                        Yes, Delete
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- JAVASCRIPT FUNCTIONS -->
     <script>
-        // ADD MODAL
         function openAddUserModal() {
             document.getElementById('addUserModal').classList.remove('hidden');
         }
@@ -315,7 +342,6 @@
             document.getElementById('addUserModal').classList.add('hidden');
         }
 
-        // EDIT MODAL
         function openEditUserModal(id, name, email, role) {
             const modal = document.getElementById('editUserModal');
             const form = document.getElementById('editUserForm');
@@ -335,12 +361,11 @@
             document.getElementById('editUserModal').classList.add('hidden');
         }
 
-        // DEACTIVATE MODAL
         function openDeactivateModal(id, name) {
             const modal = document.getElementById('deactivateUserModal');
             const form = document.getElementById('deactivateUserForm');
             
-            form.action = `/publication-director/staff/${id}`;
+            form.action = `/publication-director/staff/${id}/deactivate`;
             document.getElementById('deactivateUserNameDisplay').innerText = name;
             
             modal.classList.remove('hidden');
@@ -349,7 +374,6 @@
             document.getElementById('deactivateUserModal').classList.add('hidden');
         }
 
-        // ACTIVATE MODAL
         function openActivateModal(id, name) {
             const modal = document.getElementById('activateUserModal');
             const form = document.getElementById('activateUserForm');
@@ -363,7 +387,19 @@
             document.getElementById('activateUserModal').classList.add('hidden');
         }
 
-        // DOM CONTENT LOADED (Live Search + Auto Hide Notification)
+        function openDeleteModal(id, name) {
+            const modal = document.getElementById('deleteUserModal');
+            const form = document.getElementById('deleteUserForm');
+            
+            form.action = `/publication-director/staff/${id}`;
+            document.getElementById('deleteUserNameDisplay').innerText = name;
+            
+            modal.classList.remove('hidden');
+        }
+        function closeDeleteModal() {
+            document.getElementById('deleteUserModal').classList.add('hidden');
+        }
+
         document.addEventListener('DOMContentLoaded', function() {
             // AUTO HIDE SUCCESS NOTIFICATION
             const notification = document.getElementById('successNotification');
@@ -376,7 +412,6 @@
                 }, 800);
             }
 
-            // LIVE SEARCH TABLE FILTERING
             const searchInput = document.getElementById('searchInput');
             const userRows = document.querySelectorAll('.user-row');
             const noMatchRow = document.getElementById('noSearchMatchRow');

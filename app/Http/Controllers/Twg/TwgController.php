@@ -9,6 +9,7 @@ use App\Models\Manuscript;
 use App\Models\User;
 use App\Notifications\ManuscriptNotification;
 use Illuminate\Validation\Rule;
+use App\Models\MlPrediction;
 
 class TwgController extends Controller
 {
@@ -20,22 +21,6 @@ class TwgController extends Controller
         'ready_for_publication'     => 'Ready for Publication',
     ];
 
-    /**
-     * Sub-stages within the "Copyediting Review" production stage.
-     *
-     * awaiting_copyeditor -> in_review -> pending_author -> author_responded
-     * -> approved -> completed (advances production_stage)
-     *
-     * returned_to_twg loops back to awaiting_copyeditor once the
-     * TWG Coordinator reassigns the manuscript.
-     *
-     * Note: author_responded is reached whether the Author approves or
-     * requests revisions (see AuthorWorkflowController::
-     * submitCopyeditingReview) — either way the Coordinator sees the
-     * Author's comment first and then decides whether to approve it
-     * forward to Typesetting, send it back to the Copyeditor, or
-     * forward it to the Author again.
-     */
     public const COPYEDITING_SUBSTAGES = [
         'awaiting_copyeditor' => 'Awaiting Copyeditor',
         'in_review'           => 'In Progress',
@@ -46,10 +31,6 @@ class TwgController extends Controller
         'completed'           => 'Completed',
     ];
 
-    /**
-     * Typesetting & Layout Review is TWG-internal — Typesetter and
-     * Coordinator only, no Author leg (layout isn't the Author's call).
-     */
     public const TYPESETTING_SUBSTAGES = [
         'awaiting_typesetter' => 'Awaiting Typesetter',
         'in_review'           => 'In Progress',
@@ -58,17 +39,6 @@ class TwgController extends Controller
         'completed'           => 'Completed',
     ];
 
-    /**
-     * Final Proof Generation — Coordinator generates the camera-ready
-     * proof and the Author gets one review pass on it (typos/formatting
-     * only, not content). No Copyeditor/Typesetter equivalent here;
-     * the Coordinator is the only TWG-side actor.
-     *
-     * null -> pending_author_review (Coordinator uploads/re-uploads)
-     *   -> completed (Author approves — advances production_stage)
-     *   -> needs_correction (Author flags it; loops back to null once
-     *      the Coordinator re-uploads a corrected proof)
-     */
     public const FINAL_PROOF_SUBSTAGES = [
         'pending_author_review' => 'Pending Author Review',
         'needs_correction'      => 'Needs Correction',
@@ -76,22 +46,7 @@ class TwgController extends Controller
     ];
 
     /**
-     * -----------------------------------------------------------------
-     * Shared helpers
-     * -----------------------------------------------------------------
-     * The four workflow actions below (assignRoles, submitCopyediting-
-     * Review, submitTypesettingReview, generateFinalProof) all repeat
-     * the same handful of moves: check the caller is the Coordinator,
-     * store an uploaded file as the next version, write a feedback/
-     * history row, and — for file forwarding — reset-then-select which
-     * files count as "current". Pulling those out here so the workflow
-     * methods read as their actual state machines instead of repeating
-     * this plumbing four times.
-     */
-
-    /**
-     * Abort unless the current user is the TWG Coordinator for this
-     * manuscript's journal.
+     * Abort unless the current user is the TWG Coordinator for this manuscript's journal.
      */
     private function authorizeCoordinator(
         Manuscript $manuscript,
@@ -106,10 +61,7 @@ class TwgController extends Controller
     }
 
     /**
-     * Store an uploaded file as the next version of $type for this
-     * manuscript — same versioning shape used for copyedited, typeset,
-     * and final_proof uploads: look up the current max version for
-     * that type, store the file, and record it one higher.
+     * Store an uploaded file as the next version.
      */
     private function storeVersionedFile(
         Manuscript $manuscript,
@@ -131,9 +83,7 @@ class TwgController extends Controller
     }
 
     /**
-     * Log a TWG-side feedback/history entry. Every workflow action in
-     * this controller writes one of these to drive the sub-stage
-     * history panels shown to the Coordinator/Copyeditor/Typesetter.
+     * Log a TWG-side feedback/history entry.
      */
     private function logFeedback(
         Manuscript $manuscript,
@@ -158,20 +108,10 @@ class TwgController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
-        // A TWG member reaching this route (e.g. via the "Back to
-        // Dashboard" link on a manuscript workflow page) should still
-        // see their own task queue, not the coordinator dashboard.
         if (!$user->hasRole('twg_coordinator') && $user->hasRole('twg_member')) {
             return $this->taskQueue($request);
         }
 
-        // Manuscripts whose journal is assigned to this TWG Coordinator
-        // and have reached production — including 'publication', so a
-        // manuscript doesn't disappear from these counts the moment the PD
-        // actually publishes it. It used to filter to stage='production'
-        // only; PublicationIssueController::publish() flips stage to
-        // 'publication' on every manuscript in the issue, which silently
-        // dropped them from here with no way to click back in.
         $baseQuery = Manuscript::whereHas('journal', function ($q) use ($user) {
                 $q->where('twg_coordinator_id', $user->id);
             })
@@ -180,10 +120,7 @@ class TwgController extends Controller
         $totalCount = (clone $baseQuery)->count();
 
         $completedCount = (clone $baseQuery)
-            ->where(
-                'production_stage',
-                'ready_for_publication'
-            )
+            ->where('production_stage', 'ready_for_publication')
             ->count();
 
         $inProgressCount = $totalCount - $completedCount;
@@ -195,9 +132,6 @@ class TwgController extends Controller
             ->where('status', '!=', 'resolved')
             ->count();
 
-        // Group the coordinator's in-production manuscripts by journal so
-        // different journals' manuscripts never show up mixed together in
-        // one list (mirrors author/eic/editor dashboards).
         $journalFilter = $request->input('journal_search');
 
         $journalsQuery = \App\Models\Journal::where('twg_coordinator_id', $user->id)
@@ -217,9 +151,6 @@ class TwgController extends Controller
 
         $twgJournals = $journalsQuery->orderBy('title')->get();
 
-        // in_progress isn't a stored count — it's whatever isn't completed —
-        // so derive it per journal after the query the same way the top
-        // metric cards above derive $inProgressCount.
         $twgJournals->each(function ($journal) {
             $journal->in_progress_count = $journal->total_manuscripts_count - $journal->completed_count;
         });
@@ -234,11 +165,7 @@ class TwgController extends Controller
     }
 
     /**
-     * List the TWG Coordinator's in-production manuscripts, scoped to a
-     * single journal, so manuscripts from different journals never mix
-     * (mirrors Author\JournalController::manuscripts(),
-     * Eic\JournalController::manuscripts(), and
-     * EditorController::journalManuscripts()).
+     * List the TWG Coordinator's in-production manuscripts, scoped to a single journal.
      */
     public function journalManuscripts(Request $request, \App\Models\Journal $journal)
     {
@@ -251,15 +178,13 @@ class TwgController extends Controller
             ->whereIn('stage', ['production', 'publication']);
 
         $query = (clone $baseQuery)
-            // Same working-queue behavior as the main TWG dashboard — once
-            // published, a manuscript drops off this list (it's still
-            // counted in the totals below, just not in the table).
             ->where('stage', '!=', 'publication')
             ->with([
                 'journal',
                 'user',
                 'assignedCopyeditor',
                 'assignedTypesetter',
+                'assignedProofreader',
             ])
             ->latest();
 
@@ -278,9 +203,6 @@ class TwgController extends Controller
 
         $list = $query->get();
 
-        // Stage counters for this journal, unaffected by the search/stage
-        // filters above so the cards always reflect the journal's full
-        // totals.
         $totalCount = (clone $baseQuery)->count();
 
         $completedCount = (clone $baseQuery)
@@ -307,23 +229,18 @@ class TwgController extends Controller
     }
 
     /**
-     * TWG Member Task Queue — journals containing manuscripts assigned to
-     * the logged-in copyeditor or typesetter, grouped by journal (mirrors
-     * index()'s "Manuscripts by Journal" section) so a member working
-     * across multiple journals doesn't see everything mixed in one list.
+     * TWG Member Task Queue — including Copyeditor, Typesetter, and Proofreader assignments.
      */
     public function taskQueue(Request $request)
     {
         /** @var User $user */
         $user = Auth::user();
 
-        // Same fix as index() above — include 'publication' so a
-        // member's own completed work doesn't vanish from their counts
-        // once the PD actually publishes it.
         $baseQuery = Manuscript::whereIn('stage', ['production', 'publication'])
             ->where(function ($q) use ($user) {
                 $q->where('assigned_copyeditor_id', $user->id)
-                    ->orWhere('assigned_typesetter_id', $user->id);
+                    ->orWhere('assigned_typesetter_id', $user->id)
+                    ->orWhere('assigned_proofreader_id', $user->id);
             });
 
         $totalCount = (clone $baseQuery)->count();
@@ -334,7 +251,6 @@ class TwgController extends Controller
 
         $inProgressCount = $totalCount - $completedCount;
 
-        // Group this member's assigned manuscripts by journal.
         $journalFilter = $request->input('journal_search');
 
         $journalsQuery = \App\Models\Journal::whereIn(
@@ -346,7 +262,8 @@ class TwgController extends Controller
                     $q->whereIn('stage', ['production', 'publication'])
                       ->where(function ($q) use ($user) {
                           $q->where('assigned_copyeditor_id', $user->id)
-                              ->orWhere('assigned_typesetter_id', $user->id);
+                              ->orWhere('assigned_typesetter_id', $user->id)
+                              ->orWhere('assigned_proofreader_id', $user->id);
                       });
                 },
                 'manuscripts as completed_count' => function ($q) use ($user) {
@@ -354,7 +271,8 @@ class TwgController extends Controller
                       ->where('production_stage', 'ready_for_publication')
                       ->where(function ($q) use ($user) {
                           $q->where('assigned_copyeditor_id', $user->id)
-                              ->orWhere('assigned_typesetter_id', $user->id);
+                              ->orWhere('assigned_typesetter_id', $user->id)
+                              ->orWhere('assigned_proofreader_id', $user->id);
                       });
                 },
             ]);
@@ -365,8 +283,6 @@ class TwgController extends Controller
 
         $memberJournals = $journalsQuery->orderBy('title')->get();
 
-        // in_progress isn't a stored count — derive it per journal the
-        // same way $inProgressCount is derived above.
         $memberJournals->each(function ($journal) {
             $journal->in_progress_count = $journal->total_manuscripts_count - $journal->completed_count;
         });
@@ -380,10 +296,7 @@ class TwgController extends Controller
     }
 
     /**
-     * This member's assigned manuscripts, scoped to a single journal —
-     * where the "View Manuscripts" card on twg.taskqueue routes to
-     * (mirrors journalManuscripts() above, but scoped to the member's own
-     * assignments rather than the Coordinator's whole journal).
+     * This member's assigned manuscripts, scoped to a single journal.
      */
     public function taskQueueJournal(Request $request, \App\Models\Journal $journal)
     {
@@ -394,19 +307,18 @@ class TwgController extends Controller
             ->whereIn('stage', ['production', 'publication'])
             ->where(function ($q) use ($user) {
                 $q->where('assigned_copyeditor_id', $user->id)
-                    ->orWhere('assigned_typesetter_id', $user->id);
+                    ->orWhere('assigned_typesetter_id', $user->id)
+                    ->orWhere('assigned_proofreader_id', $user->id);
             });
 
         $query = (clone $baseQuery)
-            // Same working-queue behavior as the coordinator's per-journal
-            // list — once published, a manuscript drops off this table
-            // (it's still counted in the totals below).
             ->where('stage', '!=', 'publication')
             ->with([
                 'journal',
                 'user',
                 'assignedCopyeditor',
                 'assignedTypesetter',
+                'assignedProofreader',
             ])
             ->latest();
 
@@ -442,7 +354,6 @@ class TwgController extends Controller
         ));
     }
 
-
     /**
      * Show a manuscript workflow stage.
      */
@@ -459,6 +370,7 @@ class TwgController extends Controller
             in_array($user->id, [
                 $manuscript->assigned_copyeditor_id,
                 $manuscript->assigned_typesetter_id,
+                $manuscript->assigned_proofreader_id,
             ], true);
 
         if (!$isCoordinatorForJournal && !$isAssignedProductionMember && !$user->hasRole('eic')) {
@@ -475,8 +387,10 @@ class TwgController extends Controller
             'feedbacks.user',
             'assignedCopyeditor',
             'assignedTypesetter',
+            'assignedProofreader',
             'issues',
             'publicationIssue',
+            'mlPredictions',
         ]);
 
         $eicNote = $manuscript->feedbacks
@@ -486,7 +400,17 @@ class TwgController extends Controller
             ->sortByDesc('created_at')
             ->first();
 
+        // Safe fallback para laging may makitang production file
         $productionFiles = $manuscript->files->where('is_selected', true);
+        if ($productionFiles->isEmpty()) {
+            $productionFiles = $manuscript->files
+                ->whereIn('file_type', ['manuscript', 'revision', 'copyedited'])
+                ->sortByDesc('version');
+
+            if ($productionFiles->isEmpty()) {
+                $productionFiles = $manuscript->files;
+            }
+        }
 
         $copyeditingNote = $manuscript->feedbacks
             ->where('role_type', 'twg')
@@ -502,18 +426,24 @@ class TwgController extends Controller
             ->sortByDesc('created_at')
             ->first();
 
-        $isCoordinator = $isCoordinatorForJournal;
+        $proofreadingNote = $manuscript->feedbacks
+            ->where('role_type', 'twg')
+            ->where('stage', 'twg_role_assignment')
+            ->where('recommendation', 'proofreading_instruction')
+            ->sortByDesc('created_at')
+            ->first();
 
+        $isCoordinator = $isCoordinatorForJournal;
         $rolesAssigned = !is_null($manuscript->assigned_copyeditor_id);
 
-        // Copyediting sub-stage tracking
         $copyeditingSubstage = $manuscript->copyediting_substage ?? 'awaiting_copyeditor';
-
-        $copyeditingSubstageLabel = self::COPYEDITING_SUBSTAGES[$copyeditingSubstage]
-            ?? 'Awaiting Copyeditor';
+        $copyeditingSubstageLabel = self::COPYEDITING_SUBSTAGES[$copyeditingSubstage] ?? 'Awaiting Copyeditor';
 
         $isAssignedCopyeditor = $isAssignedProductionMember &&
             $user->id === $manuscript->assigned_copyeditor_id;
+
+        $isAssignedProofreader = $isAssignedProductionMember &&
+            $user->id === $manuscript->assigned_proofreader_id;
 
         $copyeditingHistory = $manuscript->feedbacks
             ->where('role_type', 'twg')
@@ -521,12 +451,8 @@ class TwgController extends Controller
             ->sortByDesc('created_at')
             ->values();
 
-        // Latest file the Copyeditor uploaded and passed along for
-        // the TWG Coordinator's copyediting review.
         $copyeditedFile = $manuscript->getLatestFile('copyedited');
 
-        // Most recent note the Copyeditor left when marking the
-        // manuscript "ready" (start_review) — shown to the Coordinator.
         $copyeditorNote = $manuscript->feedbacks
             ->where('role_type', 'twg')
             ->where('stage', 'copyediting_review')
@@ -534,13 +460,6 @@ class TwgController extends Controller
             ->sortByDesc('created_at')
             ->first();
 
-        // Full history of "start_review" notes the Copyeditor has left
-        // across every round (start_review fires again each time the
-        // manuscript loops back through awaiting_copyeditor after a
-        // Return to TWG). Notes on earlier rounds would otherwise vanish
-        // from view the moment a later round's note is empty — same gap
-        // $authorFeedbackHistory and $copyeditingApprovalNote close for
-        // the Author/Coordinator side.
         $copyeditorNoteHistory = $manuscript->feedbacks
             ->where('role_type', 'twg')
             ->where('stage', 'copyediting_review')
@@ -548,30 +467,18 @@ class TwgController extends Controller
             ->sortByDesc('created_at')
             ->values();
 
-        // The Author's most recent response (approve / needs revision)
-        // to the copyedited file forwarded to them — shown to the
-        // Coordinator once the manuscript comes back as author_responded.
         $authorFeedback = $manuscript->feedbacks
             ->where('role_type', 'author')
             ->where('stage', 'copyediting_review')
             ->sortByDesc('created_at')
             ->first();
 
-        // Full history of the Author's past responses on the copyedited
-        // file, oldest last — shown to the Coordinator so earlier revision
-        // requests aren't lost from view once a later round comes back
-        // (same pattern as $finalProofAuthorHistory below).
         $authorFeedbackHistory = $manuscript->feedbacks
             ->where('role_type', 'author')
             ->where('stage', 'copyediting_review')
             ->sortByDesc('created_at')
             ->values();
 
-        // The Coordinator's own note when approving copyediting — kept
-        // visible here even after the manuscript moves on to Typesetting,
-        // since it's the one durable record of why an override happened
-        // (see $isOverridingAuthorRevisionRequest in
-        // submitCopyeditingReview()).
         $copyeditingApprovalNote = $manuscript->feedbacks
             ->where('role_type', 'twg')
             ->where('stage', 'copyediting_review')
@@ -579,12 +486,8 @@ class TwgController extends Controller
             ->sortByDesc('created_at')
             ->first();
 
-        // Typesetting sub-stage tracking — same pattern as copyediting,
-        // minus the Author leg.
         $typesettingSubstage = $manuscript->typesetting_substage ?? 'awaiting_typesetter';
-
-        $typesettingSubstageLabel = self::TYPESETTING_SUBSTAGES[$typesettingSubstage]
-            ?? 'Awaiting Typesetter';
+        $typesettingSubstageLabel = self::TYPESETTING_SUBSTAGES[$typesettingSubstage] ?? 'Awaiting Typesetter';
 
         $isAssignedTypesetter = $isAssignedProductionMember &&
             $user->id === $manuscript->assigned_typesetter_id;
@@ -595,14 +498,6 @@ class TwgController extends Controller
             ->sortByDesc('created_at')
             ->values();
 
-        // The final copyedited file — what the Typesetter downloads to
-        // start their work. Only exposed once copyediting has actually
-        // been approved and production has genuinely advanced past it
-        // (mirrors the same guard on AuthorWorkflowController::stage()).
-        // Without this, the assigned Typesetter — who passes the access
-        // check on this controller as soon as they're assigned, not
-        // once copyediting finishes — could jump straight to this
-        // stage's URL and see a draft the Coordinator hasn't cleared.
         $copyeditedFileForTypesetting = in_array($manuscript->production_stage, [
             'typesetting_layout_review',
             'final_proof_generation',
@@ -611,12 +506,8 @@ class TwgController extends Controller
             ? $manuscript->getLatestFile('copyedited')
             : null;
 
-        // Latest file the Typesetter uploaded and passed along for the
-        // TWG Coordinator's typesetting review.
         $typesetFile = $manuscript->getLatestFile('typeset');
 
-        // Most recent note the Typesetter left when marking the
-        // manuscript "ready" (start_review) — shown to the Coordinator.
         $typesetterNote = $manuscript->feedbacks
             ->where('role_type', 'twg')
             ->where('stage', 'typesetting_review')
@@ -624,12 +515,6 @@ class TwgController extends Controller
             ->sortByDesc('created_at')
             ->first();
 
-        // Full history of "start_review" notes the Typesetter has left
-        // across every round — mirrors $copyeditorNoteHistory above, same
-        // rationale: start_review fires again each time the manuscript
-        // loops back through awaiting_typesetter after a Return to
-        // Typesetter, and a note from an earlier round would otherwise be
-        // lost the moment a later round's note is left blank.
         $typesetterNoteHistory = $manuscript->feedbacks
             ->where('role_type', 'twg')
             ->where('stage', 'typesetting_review')
@@ -637,9 +522,6 @@ class TwgController extends Controller
             ->sortByDesc('created_at')
             ->values();
 
-        // The Coordinator's own note when approving typesetting — mirrors
-        // $copyeditingApprovalNote above, kept visible even after the
-        // manuscript moves on to Final Proof Generation.
         $typesettingApprovalNote = $manuscript->feedbacks
             ->where('role_type', 'twg')
             ->where('stage', 'typesetting_review')
@@ -647,16 +529,10 @@ class TwgController extends Controller
             ->sortByDesc('created_at')
             ->first();
 
-        // Final Proof Generation — the finished proof, once the
-        // Coordinator has uploaded it, plus any note left at that time.
         $finalProofFile = $manuscript->getLatestFile('final_proof');
-
         $finalProofSubstage = $manuscript->final_proof_substage;
+        $finalProofSubstageLabel = self::FINAL_PROOF_SUBSTAGES[$finalProofSubstage] ?? 'Not Yet Generated';
 
-        $finalProofSubstageLabel = self::FINAL_PROOF_SUBSTAGES[$finalProofSubstage]
-            ?? 'Not Yet Generated';
-
-        // Note the Coordinator left when generating/re-generating the proof.
         $finalProofNote = $manuscript->feedbacks
             ->where('role_type', 'twg')
             ->where('stage', 'final_proof_generation')
@@ -664,46 +540,27 @@ class TwgController extends Controller
             ->sortByDesc('created_at')
             ->first();
 
-        // The Author's most recent decision (approve / needs_correction)
-        // on the generated proof.
         $authorProofFeedback = $manuscript->feedbacks
             ->where('role_type', 'author')
             ->where('stage', 'final_proof_generation')
             ->sortByDesc('created_at')
             ->first();
 
-        // Full history of Author decisions on the proof, oldest last —
-        // shown to the Coordinator so corrections aren't lost from view.
         $finalProofAuthorHistory = $manuscript->feedbacks
             ->where('role_type', 'author')
             ->where('stage', 'final_proof_generation')
             ->sortByDesc('created_at')
             ->values();
 
-        // Default to wherever this manuscript's production actually is
-        // (mirrors twg-tracker.blade.php's own production_stage ?? 'twg_role_assignment'
-        // fallback) instead of always landing on Role Assignment. Without this,
-        // every link that doesn't specify a stage explicitly — e.g. the
-        // dashboard and task queue rows, which link via
-        // route('twg.manuscripts.stage', $manuscript) with no stage segment —
-        // sent the Coordinator/member back to Role Assignment even for a
-        // manuscript already in Typesetting, Final Proof, or further along.
         $stage = $stage ?? ($manuscript->production_stage ?? 'twg_role_assignment');
 
-        $viewName = 'twg.workflow.' .
-            str_replace('_', '-', $stage);
+        $viewName = 'twg.workflow.' . str_replace('_', '-', $stage);
 
         if (!view()->exists($viewName)) {
             $viewName = 'twg.workflow.twg-role-assignment';
             $stage = 'twg_role_assignment';
         }
 
-        // Scoped to this journal's roster (journal_staff, role =
-        // twg_member) instead of every twg_member in the app — mirrors
-        // how the reviewer/editor pickers are scoped. The journal's own
-        // TWG Coordinator is included too, since that's a 1:1 field on
-        // Journal rather than a roster entry, and they should be able to
-        // assign themselves as Copyeditor/Typesetter on their own journal.
         $twgMembers = $manuscript->journal
             ? $manuscript->journal->twgMemberRoster()
             : collect();
@@ -721,7 +578,8 @@ class TwgController extends Controller
                 })
                 ->where(function ($q) use ($member) {
                     $q->where('assigned_copyeditor_id', $member->id)
-                        ->orWhere('assigned_typesetter_id', $member->id);
+                        ->orWhere('assigned_typesetter_id', $member->id)
+                        ->orWhere('assigned_proofreader_id', $member->id);
                 })
                 ->count();
 
@@ -738,11 +596,13 @@ class TwgController extends Controller
                 'productionFiles',
                 'copyeditingNote',
                 'typesettingNote',
+                'proofreadingNote',
                 'isCoordinator',
                 'rolesAssigned',
                 'copyeditingSubstage',
                 'copyeditingSubstageLabel',
                 'isAssignedCopyeditor',
+                'isAssignedProofreader',
                 'copyeditingHistory',
                 'copyeditedFile',
                 'copyeditorNote',
@@ -770,11 +630,12 @@ class TwgController extends Controller
     }
 
     /**
-     * Assign Copyeditor and Typesetter.
+     * Assign Copyeditor, Typesetter, and Proofreader.
      */
     public function assignRoles(
         Request $request,
-        Manuscript $manuscript
+        Manuscript $manuscript,
+        \App\Services\MlPredictionService $mlService
     ) {
         if (
             !$manuscript->journal ||
@@ -783,11 +644,6 @@ class TwgController extends Controller
             abort(403, 'Only the assigned TWG Coordinator can assign roles.');
         }
 
-        // Eligible pool mirrors the one shown in show(): this journal's
-        // twg_member roster plus its own TWG Coordinator (who's allowed
-        // to self-assign as Copyeditor/Typesetter). Rejects a tampered
-        // request that picks someone outside that pool even though the
-        // UI only offers roster members.
         $eligibleIds = $manuscript->journal->twgMemberRoster()
             ->push($manuscript->journal->twgCoordinator)
             ->filter()
@@ -796,13 +652,16 @@ class TwgController extends Controller
             ->all();
 
         $request->validate([
-            'assigned_copyeditor_id' => ['required', 'exists:users,id', Rule::in($eligibleIds)],
-            'assigned_typesetter_id' => ['required', 'exists:users,id', Rule::in($eligibleIds)],
-            'copyediting_note'      => 'nullable|string|max:2000',
-            'typesetting_note'      => 'nullable|string|max:2000',
+            'assigned_copyeditor_id'  => ['required', 'exists:users,id', Rule::in($eligibleIds)],
+            'assigned_typesetter_id'  => ['required', 'exists:users,id', Rule::in($eligibleIds)],
+            'assigned_proofreader_id' => ['nullable', 'exists:users,id', Rule::in($eligibleIds)],
+            'copyediting_note'        => 'nullable|string|max:2000',
+            'typesetting_note'        => 'nullable|string|max:2000',
+            'proofreading_note'       => 'nullable|string|max:2000',
         ], [
-            'assigned_copyeditor_id.in' => 'Selected copyeditor is not on this journal\'s TWG roster.',
-            'assigned_typesetter_id.in' => 'Selected typesetter is not on this journal\'s TWG roster.',
+            'assigned_copyeditor_id.in'  => 'Selected copyeditor is not on this journal\'s TWG roster.',
+            'assigned_typesetter_id.in'  => 'Selected typesetter is not on this journal\'s TWG roster.',
+            'assigned_proofreader_id.in' => 'Selected proofreader is not on this journal\'s TWG roster.',
         ]);
 
         if (!is_null($manuscript->assigned_copyeditor_id)) {
@@ -812,10 +671,57 @@ class TwgController extends Controller
         }
 
         $manuscript->update([
-            'assigned_copyeditor_id' => $request->assigned_copyeditor_id,
-            'assigned_typesetter_id' => $request->assigned_typesetter_id,
-            'production_stage'       => 'copyediting_review',
-            'copyediting_substage'   => 'awaiting_copyeditor',
+            'assigned_copyeditor_id'  => $request->assigned_copyeditor_id,
+            'assigned_typesetter_id'  => $request->assigned_typesetter_id,
+            'assigned_proofreader_id' => $request->assigned_proofreader_id,
+            'production_stage'        => 'copyediting_review',
+            'copyediting_substage'    => 'awaiting_copyeditor',
+        ]);
+
+        $ceWorkload = Manuscript::where('assigned_copyeditor_id', $request->assigned_copyeditor_id)
+            ->where(function ($q) {
+                $q->whereNull('production_stage')
+                    ->orWhere('production_stage', '!=', 'ready_for_publication');
+            })
+            ->count();
+
+        $tsWorkload = Manuscript::where('assigned_typesetter_id', $request->assigned_typesetter_id)
+            ->where(function ($q) {
+                $q->whereNull('production_stage')
+                    ->orWhere('production_stage', '!=', 'ready_for_publication');
+            })
+            ->count();
+        
+        $avgCopyeditingDuration = Manuscript::where('assigned_copyeditor_id', $request->assigned_copyeditor_id)
+            ->whereNotNull('actual_production_days')
+            ->avg('actual_production_days') ?? 0.0;
+
+        $avgTypesetterDuration = Manuscript::where('assigned_typesetter_id', $request->assigned_typesetter_id)
+            ->whereNotNull('actual_production_days')
+            ->avg('actual_production_days') ?? 0.0;
+
+        // Hanapin o likhain ang production prediction row para ma-update ito gamit ang recalculation model
+        $productionPrediction = MlPrediction::firstOrCreate(
+            [
+                'manuscript_id' => $manuscript->id,
+                'stage' => 'production',
+            ],
+            [
+                'model_version' => 'rf4_early_v1',
+                'input_features' => [
+                    'subject_area' => $manuscript->subjectArea->name ?? null,
+                    'page_count' => $manuscript->page_count,
+                ],
+            ]
+        );
+
+        $mlService->predictProductionRecalc($productionPrediction, [
+            'subject_area' => $manuscript->subjectArea->name ?? $manuscript->subject_area,
+            'page_count' => $manuscript->page_count,
+            'twg_copyeditor_workload' => $ceWorkload,
+            'twg_typesetter_workload' => $tsWorkload,
+            'avg_copyediting_duration' => round((float)$avgCopyeditingDuration, 2),
+            'avg_typesetter_duration' => round((float)$avgTypesetterDuration, 2),
         ]);
 
         if ($request->filled('copyediting_note')) {
@@ -838,81 +744,70 @@ class TwgController extends Controller
             ]);
         }
 
-        /*
-         * Notify Copyeditor
-         */
-        $copyeditor = User::find(
-            $request->assigned_copyeditor_id
-        );
+        if ($request->filled('proofreading_note')) {
+            $manuscript->feedbacks()->create([
+                'user_id'        => Auth::id(),
+                'role_type'      => 'twg',
+                'stage'          => 'twg_role_assignment',
+                'remarks'        => $request->proofreading_note,
+                'recommendation' => 'proofreading_instruction',
+            ]);
+        }
 
+        // Notify Copyeditor
+        $copyeditor = User::find($request->assigned_copyeditor_id);
         if ($copyeditor) {
             $message = "You've been assigned as Copyeditor to manuscript {$manuscript->reference_no} ({$manuscript->title}).";
-
             if ($request->filled('copyediting_note')) {
                 $message .= " TWG Coordinator instruction: {$request->copyediting_note}";
             }
-
             $copyeditor->notify(
                 new ManuscriptNotification(
                     $message,
-                    route(
-                        'twg.manuscripts.stage',
-                        [$manuscript, 'copyediting_review']
-                    )
+                    route('twg.manuscripts.stage', [$manuscript, 'copyediting_review'])
                 )
             );
         }
 
-        /*
-         * Notify Typesetter
-         */
-        $typesetter = User::find(
-            $request->assigned_typesetter_id
-        );
-
+        // Notify Typesetter
+        $typesetter = User::find($request->assigned_typesetter_id);
         if ($typesetter) {
             $message = "You've been assigned as Typesetter to manuscript {$manuscript->reference_no} ({$manuscript->title}).";
-
             if ($request->filled('typesetting_note')) {
                 $message .= " TWG Coordinator instruction: {$request->typesetting_note}";
             }
-
             $typesetter->notify(
                 new ManuscriptNotification(
                     $message,
-                    route(
-                        'twg.manuscripts.stage',
-                        [$manuscript, 'typesetting_layout_review']
-                    )
+                    route('twg.manuscripts.stage', [$manuscript, 'typesetting_layout_review'])
                 )
             );
         }
 
+        // Notify Proofreader
+        if ($request->filled('assigned_proofreader_id')) {
+            $proofreader = User::find($request->assigned_proofreader_id);
+            if ($proofreader) {
+                $message = "You've been assigned as Proofreader to manuscript {$manuscript->reference_no} ({$manuscript->title}).";
+                if ($request->filled('proofreading_note')) {
+                    $message .= " TWG Coordinator instruction: {$request->proofreading_note}";
+                }
+                $proofreader->notify(
+                    new ManuscriptNotification(
+                        $message,
+                        route('twg.manuscripts.stage', [$manuscript, 'final_proof_generation'])
+                    )
+                );
+            }
+        }
+
         return redirect()
-            ->route(
-                'twg.manuscripts.stage',
-                [$manuscript, 'copyediting_review']
-            )
-            ->with(
-                'success',
-                'TWG roles assigned. Moved to Copyediting Review.'
-            );
+            ->route('twg.manuscripts.stage', [$manuscript, 'copyediting_review'])
+            ->with('success', 'TWG roles assigned. Moved to Copyediting Review.');
     }
 
-
     /**
-     * Advance the manuscript through the Copyediting Review
-     * sub-stage state machine.
-     *
-     * awaiting_copyeditor -> in_review -> pending_author ->
-     * author_responded -> approved -> completed (production stage
-     * advances to typesetting_layout_review)
-     *
-     * Once the Copyeditor marks the manuscript "ready" (in_review),
-     * the TWG Coordinator reviews the passed-along file and decides
-     * whether to forward it to the Author (pending_author) or return
-     * it to the Copyeditor with notes (returned_to_twg — a transient
-     * status that resolves straight back to awaiting_copyeditor).
+     * Advance the manuscript through the Copyediting Review sub-stage.
      */
     public function submitCopyeditingReview(
         Request $request,
@@ -925,29 +820,14 @@ class TwgController extends Controller
             $manuscript->journal->twg_coordinator_id === $user->id;
 
         $isAssignedCopyeditor = $user->id === $manuscript->assigned_copyeditor_id;
-
         $currentSubstage = $manuscript->copyediting_substage ?? 'awaiting_copyeditor';
 
-        // The Author's most recent response, if any — used below to detect
-        // whether an "approve" would be overriding an explicit "needs
-        // revision" from the Author rather than just closing out a routine
-        // review. Same lookup TwgController::show() uses to render it.
         $authorFeedback = $manuscript->feedbacks
             ->where('role_type', 'author')
             ->where('stage', 'copyediting_review')
             ->sortByDesc('created_at')
             ->first();
 
-        // Mirrors the required_if pattern already used for the EIC's TWG
-        // Endorsement decision (see EicDashboardController::submitEndorsement):
-        // the routine path stays optional, but overriding an explicit
-        // contested signal requires a justification on record. Two cases
-        // count as an override: approving from 'author_responded' when the
-        // Author's reply was "needs revision", and approving straight from
-        // 'in_review' — which by definition skips showing the Author the
-        // current copyedited file at all (either they asked for changes
-        // last round and this is the fixed version going out unseen, or
-        // the manuscript never went to them in the first place).
         $isOverridingAuthorRevisionRequest =
             $request->action === 'approve' &&
             (
@@ -960,10 +840,6 @@ class TwgController extends Controller
             'remarks'         => $isOverridingAuthorRevisionRequest
                 ? 'required|string|max:2000'
                 : 'nullable|string|max:2000',
-            // Required on start_review: this is the Copyeditor's only chance
-            // to attach the copyedited file — "Forward to Author" has no
-            // upload field of its own, so skipping this leaves the Author
-            // with nothing to review, silently.
             'copyedited_file' => $request->action === 'start_review'
                 ? 'required|file|mimes:pdf,doc,docx|max:20480'
                 : 'nullable|file|mimes:pdf,doc,docx|max:20480',
@@ -972,24 +848,11 @@ class TwgController extends Controller
             'copyedited_file.required' => 'Please attach the copyedited file before marking this manuscript as ready — the Author won\'t be able to review it otherwise.',
         ]);
 
-        // action => [required current substage(s), next substage, who can act]
-        // Note: "who can act" is enforced below via the Spatie roles already
-        // gating the /twg route group (twg_coordinator|twg_member), narrowed
-        // per-action to the specific assigned Copyeditor or the journal's
-        // TWG Coordinator.
         $transitions = [
-            'start_review'           => ['awaiting_copyeditor', 'in_review', 'copyeditor'],
-            'forward_to_author'      => ['in_review,author_responded', 'pending_author', 'coordinator'],
-            'return_to_twg'          => ['in_review,author_responded', 'returned_to_twg', 'coordinator'],
-            // Reachable from both 'author_responded' (normal path — after
-            // the Author has seen and responded to the file) and 'in_review'
-            // (Coordinator sign-off without sending back to the Author
-            // again, e.g. for a minor fix after a revision round). The
-            // 'in_review' path is always treated as an override — see
-            // $isOverridingAuthorRevisionRequest above — since it means
-            // the Author never confirmed the current file, so remarks are
-            // mandatory there too.
-            'approve'                => ['author_responded,in_review', 'approved', 'coordinator'],
+            'start_review'      => ['awaiting_copyeditor', 'in_review', 'copyeditor'],
+            'forward_to_author' => ['in_review,author_responded', 'pending_author', 'coordinator'],
+            'return_to_twg'     => ['in_review,author_responded', 'returned_to_twg', 'coordinator'],
+            'approve'           => ['author_responded,in_review', 'approved', 'coordinator'],
         ];
 
         $action = $request->action;
@@ -1010,13 +873,6 @@ class TwgController extends Controller
             abort(403, 'Only the TWG Coordinator can perform this action.');
         }
 
-        // Guard against forwarding a manuscript to the Author with no
-        // file to send at all — e.g. manuscripts that reached
-        // 'in_review' before the upload became required on start_review.
-        // The Author's view reads whatever is latest via
-        // getLatestFile('copyedited'), so this is satisfied by either an
-        // existing copyedited file or a new one attached on this request
-        // — no picker, no is_selected bookkeeping needed.
         if ($action === 'forward_to_author'
             && !$request->hasFile('copyedited_file')
             && !$manuscript->getLatestFile('copyedited')) {
@@ -1025,12 +881,6 @@ class TwgController extends Controller
                 ->with('error', 'No copyedited file has been attached to this manuscript yet. Ask the assigned Copyeditor to upload one before forwarding it to the Author.');
         }
 
-        // Optional file upload — e.g. the Copyeditor's working file
-        // attached when marking the manuscript as ready, or a
-        // last-minute replacement attached on the Forward to Author
-        // modal. Either way it becomes the new latest 'copyedited'
-        // version, which is all getLatestFile('copyedited') needs to
-        // pick it up on the Author side automatically.
         if ($request->hasFile('copyedited_file')) {
             $this->storeVersionedFile(
                 $manuscript,
@@ -1046,10 +896,7 @@ class TwgController extends Controller
             'copyediting_substage' => $nextSubstage,
         ]);
 
-        // "approved" is a transient status — immediately finalize
-        // the sub-stage and advance the manuscript to Typesetting.
         if ($nextSubstage === 'approved') {
-
             $manuscript->update([
                 'copyediting_substage' => 'completed',
                 'production_stage'     => 'typesetting_layout_review',
@@ -1060,22 +907,11 @@ class TwgController extends Controller
                 $manuscript->assignedTypesetter->notify(
                     new ManuscriptNotification(
                         "Manuscript {$manuscript->reference_no} has passed copyediting review and is ready for typesetting and layout review.",
-                        route(
-                            'twg.manuscripts.stage',
-                            [$manuscript, 'typesetting_layout_review']
-                        )
+                        route('twg.manuscripts.stage', [$manuscript, 'typesetting_layout_review'])
                     )
                 );
             }
 
-            // Keep the Author informed regardless of which path led here —
-            // previously they were only notified when *they* were the one
-            // who approved (see AuthorWorkflowController). If the
-            // Coordinator approves directly, or overrides an explicit
-            // "needs revision" from the Author, the Author still deserves
-            // to know their manuscript moved forward — and, in the
-            // override case specifically, why the Coordinator proceeded
-            // despite their request.
             if ($manuscript->user) {
                 $authorMessage = $isOverridingAuthorRevisionRequest
                     ? "The TWG Coordinator has completed copyediting review for your manuscript {$manuscript->reference_no}, which has moved to Typesetting & Layout Review. Regarding your revision request: {$request->remarks}"
@@ -1094,10 +930,7 @@ class TwgController extends Controller
                 ->with('success', 'Copyediting approved. Manuscript moved to Typesetting & Layout Review.');
         }
 
-        // "returned_to_twg" is also transient — the Coordinator's notes
-        // go straight back to the assigned Copyeditor for another pass.
         if ($nextSubstage === 'returned_to_twg') {
-
             $manuscript->update([
                 'copyediting_substage' => 'awaiting_copyeditor',
             ]);
@@ -1116,8 +949,6 @@ class TwgController extends Controller
                 ->with('success', 'Manuscript returned to the Copyeditor with your notes.');
         }
 
-        // Notify the Author once the Coordinator forwards the
-        // copyedited manuscript to them for review.
         if ($nextSubstage === 'pending_author' && $manuscript->user) {
             $manuscript->user->notify(
                 new ManuscriptNotification(
@@ -1139,15 +970,8 @@ class TwgController extends Controller
             ->with('success', $successMessage);
     }
 
-
     /**
-     * Pull a manuscript back from Typesetting & Layout Review into
-     * Copyediting Review.
-     *
-     * Safety valve in case something is missed before the manuscript
-     * reaches Final Proof Generation. Only available while the
-     * manuscript is still sitting in Typesetting & Layout Review —
-     * once the Typesetter has approved it forward, this door closes.
+     * Pull a manuscript back from Typesetting into Copyediting.
      */
     public function revertToCopyediting(
         Request $request,
@@ -1168,9 +992,9 @@ class TwgController extends Controller
         $this->logFeedback($manuscript, 'copyediting_review', $request->remarks, 'reverted_to_copyediting');
 
         $manuscript->update([
-            'production_stage'      => 'copyediting_review',
-            'copyediting_substage'  => 'awaiting_copyeditor',
-            'typesetting_substage'  => null,
+            'production_stage'     => 'copyediting_review',
+            'copyediting_substage' => 'awaiting_copyeditor',
+            'typesetting_substage' => null,
         ]);
 
         if ($manuscript->assignedCopyeditor) {
@@ -1196,19 +1020,8 @@ class TwgController extends Controller
             ->with('success', 'Manuscript pulled back to Copyediting Review and sent to the Copyeditor for revision.');
     }
 
-
     /**
-     * Pull a manuscript back from Final Proof Generation into
-     * Typesetting & Layout Review.
-     *
-     * Mirrors revertToCopyediting() above — same safety-valve rationale,
-     * one stage later: once the proof is generated the Author reviews
-     * it directly, so if a layout issue is spotted at that point the
-     * Coordinator needs a way to send it back to the Typesetter without
-     * it having ever gone through Typesetting review a second time.
-     * Only available while the manuscript is still sitting in Final
-     * Proof Generation — once the Author has approved the proof, this
-     * door closes the same way revertToCopyediting's does at Typesetting.
+     * Pull a manuscript back from Final Proof into Typesetting.
      */
     public function revertToTypesetting(
         Request $request,
@@ -1229,9 +1042,9 @@ class TwgController extends Controller
         $this->logFeedback($manuscript, 'typesetting_review', $request->remarks, 'reverted_to_typesetting');
 
         $manuscript->update([
-            'production_stage'      => 'typesetting_layout_review',
-            'typesetting_substage'  => 'awaiting_typesetter',
-            'final_proof_substage'  => null,
+            'production_stage'     => 'typesetting_layout_review',
+            'typesetting_substage' => 'awaiting_typesetter',
+            'final_proof_substage' => null,
         ]);
 
         if ($manuscript->assignedTypesetter) {
@@ -1248,7 +1061,6 @@ class TwgController extends Controller
             ->with('success', 'Manuscript pulled back to Typesetting & Layout Review and sent to the Typesetter for revision.');
     }
 
-
     /**
      * Submit Typesetting & Layout Review.
      */
@@ -1263,15 +1075,8 @@ class TwgController extends Controller
             $manuscript->journal->twg_coordinator_id === $user->id;
 
         $isAssignedTypesetter = $user->id === $manuscript->assigned_typesetter_id;
-
         $currentSubstage = $manuscript->typesetting_substage ?? 'awaiting_typesetter';
 
-        // Typesetting & Layout Review — same shape as Copyediting Review,
-        // minus the Author leg (layout isn't the Author's call):
-        // awaiting_typesetter -> in_review -> approved -> completed
-        // (returned_to_twg loops back to awaiting_typesetter)
-        //
-        // action => [required current substage(s), next substage, who can act]
         $transitions = [
             'start_review'  => ['awaiting_typesetter', 'in_review', 'typesetter'],
             'return_to_twg' => ['in_review', 'returned_to_twg', 'coordinator'],
@@ -1279,12 +1084,9 @@ class TwgController extends Controller
         ];
 
         $request->validate([
-            'action'          => 'required|in:start_review,return_to_twg,approve',
-            'remarks'         => 'nullable|string|max:2000',
-            // Required on start_review: mirrors copyedited_file above — this
-            // is the Typesetter's only chance to attach the typeset file,
-            // and skipping it leaves the Coordinator with nothing to review.
-            'typeset_file'    => $request->action === 'start_review'
+            'action'        => 'required|in:start_review,return_to_twg,approve',
+            'remarks'       => 'nullable|string|max:2000',
+            'typeset_file'  => $request->action === 'start_review'
                 ? 'required|file|mimes:pdf,doc,docx|max:20480'
                 : 'nullable|file|mimes:pdf,doc,docx|max:20480',
         ], [
@@ -1309,8 +1111,6 @@ class TwgController extends Controller
             abort(403, 'Only the TWG Coordinator can perform this action.');
         }
 
-        // "return_to_twg" requires a reason — the Typesetter needs to know
-        // what to fix, same rule as Copyediting Review.
         if ($action === 'return_to_twg' && !$request->filled('remarks')) {
             return back()
                 ->withErrors(['remarks' => 'Please explain what needs to be revised before sending this back to the Typesetter.'])
@@ -1329,10 +1129,7 @@ class TwgController extends Controller
 
         $this->logFeedback($manuscript, 'typesetting_review', $request->remarks, $action);
 
-        // "approved" is a transient status — immediately finalize the
-        // sub-stage and advance the manuscript to Final Proof Generation.
         if ($nextSubstage === 'approved') {
-
             $manuscript->update([
                 'typesetting_substage' => 'completed',
                 'production_stage'     => 'final_proof_generation',
@@ -1352,8 +1149,6 @@ class TwgController extends Controller
                 ->with('success', 'Typesetting approved. Manuscript moved to Final Proof Generation.');
         }
 
-        // "returned_to_twg" is transient — loop straight back to
-        // awaiting_typesetter for another pass.
         if ($nextSubstage === 'returned_to_twg') {
             $nextSubstage = 'awaiting_typesetter';
         }
@@ -1381,7 +1176,7 @@ class TwgController extends Controller
         }
 
         $flashMessages = [
-            'start_review'  => 'Manuscript marked ready and forwarded to the TWG Coordinator for review.',
+            'start_review' => 'Manuscript marked ready and forwarded to the TWG Coordinator for review.',
         ];
 
         $redirect = redirect()
@@ -1394,16 +1189,8 @@ class TwgController extends Controller
         return $redirect;
     }
 
-
     /**
      * Coordinator: Upload / Re-upload the Final Proof.
-     *
-     * Allowed when the stage hasn't started yet (no substage) or when
-     * the Author flagged the last proof as needing correction — either
-     * way this (re)generates the proof and sends it to the Author for
-     * their review pass. It does NOT advance production_stage on its
-     * own; that only happens once the Author approves (see
-     * AuthorWorkflowController::submitFinalProofReview).
      */
     public function generateFinalProof(
         Request $request,
@@ -1426,8 +1213,8 @@ class TwgController extends Controller
         }
 
         $request->validate([
-            'proof_file'    => 'required|file|mimes:pdf|max:20480',
-            'remarks'       => 'nullable|string|max:2000',
+            'proof_file' => 'required|file|mimes:pdf|max:20480',
+            'remarks'    => 'nullable|string|max:2000',
         ]);
 
         $this->storeVersionedFile(
@@ -1440,13 +1227,6 @@ class TwgController extends Controller
 
         $this->logFeedback($manuscript, 'final_proof_generation', $request->remarks, 'generated');
 
-        // DOI / volume / issue number / starting page / publication date are
-        // no longer set here. Those are issue-batch decisions — they depend
-        // on which other manuscripts share the same issue and what order
-        // they're released in, which the Coordinator can't see from a
-        // single manuscript's final-proof screen. The Publication Director
-        // assigns them for every manuscript in an issue at once, at actual
-        // publish time (see PublicationIssueController::publish()).
         $manuscript->update([
             'final_proof_substage' => 'pending_author_review',
         ]);

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Manuscript;
+use App\Models\MlPrediction;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -56,7 +57,7 @@ class EicDashboardController extends Controller
             return redirect()->route('eic.manuscripts.stage', ['manuscript' => $manuscript->id, 'stage' => $targetStage]);
         }
         
-        $manuscript->load(['journal', 'files', 'feedbacks', 'assignedEditor', 'reviews.reviewer', 'publicationIssue']);
+        $manuscript->load(['journal', 'files', 'feedbacks', 'assignedEditor', 'reviews.reviewer', 'publicationIssue', 'mlPredictions']);
 
         $currentRound = $manuscript->current_round ?? 1;
         $round = $round ? (int)$round : $currentRound;
@@ -177,6 +178,21 @@ class EicDashboardController extends Controller
             'stage' => $nextStage,
         ]);
 
+        if (in_array($request->decision, ['approve', 'reject'])) {
+            $actualDays = round($manuscript->created_at->diffInDays(now(), true), 2);
+
+            $manuscript->update([
+                'actual_initial_assessment_days'  => $actualDays,
+                'initial_assessment_completed_at' => $request->decision === 'approve' ? now() : null,
+            ]);
+
+            MlPrediction::where('manuscript_id', $manuscript->id)
+                ->where('stage', 'initial_assessment')
+                ->latest()
+                ->first()
+                ?->update(['actual_days' => $actualDays]);
+        }
+
         // 4. Magpadala ng notification sa author
        if ($manuscript->user_id) {
             $author = User::find($manuscript->user_id);
@@ -225,6 +241,16 @@ class EicDashboardController extends Controller
             'assigned_editor_id' => $request->editor_id,
             'stage' => 'peer_review',
         ]);
+
+        // RF-2: this is the actual start of peer-review handling — not the
+        // Author Agreement step that first flips stage to 'peer_review'
+        // (no editor or reviewer exists yet at that point), and not
+        // reviewer_assigned_at (that's "time to first reviewer," a
+        // narrower metric). Guarded so re-assigning the editor mid-flow
+        // never resets an already-started clock.
+        if (is_null($manuscript->peer_review_started_at)) {
+            $manuscript->update(['peer_review_started_at' => now()]);
+        }
 
         // 3. Kunin ang impormasyon ng napiling Editor
         $editor = User::findOrFail($request->editor_id);
@@ -337,6 +363,85 @@ class EicDashboardController extends Controller
 
         $manuscript->update(['stage' => $nextStage]);
 
+        // RF-2: this decision — whichever of the four it is — is what
+        // closes out Peer Review. Do NOT gate this on reviewer completion;
+        // confirmed the workflow already allows approval with reviewers
+        // still outstanding, and duration must reflect that same rule.
+        // 'reject' still counts as a completion: stage still moves off
+        // 'peer_review' (to 'final_editorial_decision'), so the clock
+        // still stops here.
+        if ($manuscript->peer_review_started_at) {
+            $actualPeerReviewDays = round(
+                $manuscript->peer_review_started_at->diffInDays(now(), true),
+                2
+            );
+
+            $manuscript->update([
+                'peer_review_completed_at' => now(),
+                'actual_peer_review_days' => $actualPeerReviewDays,
+            ]);
+
+            // Single row per manuscript+stage (locked decision: option b —
+            // recalculation overwrites predicted_days/model_version/
+            // predicted_at in place rather than adding a second row; the
+            // early estimate is preserved inside input_features, not as a
+            // separate ml_predictions row). Backfilling actual_days here
+            // works whether this row is still the early estimate or has
+            // since been recalculated.
+            MlPrediction::where('manuscript_id', $manuscript->id)
+                ->where('stage', 'peer_review')
+                ->first()
+                ?->update(['actual_days' => $actualPeerReviewDays]);
+        }
+
+        // RF-3: this is the start of a Revision episode. Fires only for
+        // minor_revision/major_revision — the two decisions that actually
+        // send the manuscript to 'revision' (see $nextStage above).
+        //
+        // Guard explained: revision_started_at must be set once per
+        // episode, not once ever. A manuscript that already completed a
+        // prior Revision episode (revision_completed_at is set) and is
+        // now being sent to revision again after a subsequent
+        // peer-review round needs a FRESH start timestamp for the new
+        // episode. Checking revision_completed_at (rather than only
+        // revision_started_at) is what distinguishes "still inside the
+        // same not-yet-finished episode" (skip — should not happen given
+        // this function only runs once per final decision, but guards
+        // against a duplicate submission of the same decision) from "a
+        // previous episode already closed out, this is a new one" (reset).
+        if (in_array($request->decision, ['minor_revision', 'major_revision'])) {
+            if (is_null($manuscript->revision_started_at) || $manuscript->revision_completed_at) {
+                $manuscript->update([
+                    'revision_started_at' => now(),
+                    'revision_completed_at' => null,
+                ]);
+            }
+
+            // Reviewer count for the round that was just reviewed —
+            // current_round hasn't been touched by this function yet
+            // (only $nextStage/stage are updated above; current_round is
+            // only ever incremented in EditorController's post-revision
+            // actions), so $manuscript->current_round here still refers
+            // to the round whose outcome is this decision.
+            $reviewerCount = $manuscript->reviewers()
+                ->wherePivot('round', $manuscript->current_round ?? 1)
+                ->count();
+
+            $revisionPrediction = MlPrediction::firstOrCreate(
+                ['manuscript_id' => $manuscript->id, 'stage' => 'revision']
+            );
+
+            app(\App\Services\MlPredictionService::class)->predictRevision($revisionPrediction, [
+                'subject_area' => $manuscript->subjectArea->name ?? $manuscript->subject_area,
+                'page_count' => $manuscript->page_count,
+                'revision_type' => $request->decision,
+                'peer_review_duration_days' => $manuscript->actual_peer_review_days !== null
+                    ? (float) $manuscript->actual_peer_review_days
+                    : null,
+                'reviewer_count' => $reviewerCount,
+            ]);
+        }
+
         // 5. Notify the assigned editor and the manuscript's author about this decision.
         //    Standard editorial practice (as in OJS-style systems): an "editorial
         //    decision" notification always reaches both the handling editor and the
@@ -428,6 +533,13 @@ class EicDashboardController extends Controller
         }
 
         $manuscript->update(['stage' => 'production']);
+
+        // Paunang hula para sa production gamit ang zero workload bago pa mag-assign ng staff
+        try {
+            app(\App\Services\MlPredictionService::class)->getProductionPrediction($manuscript, 0, 0);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Failed to generate initial production prediction: ' . $e->getMessage());
+        }
 
         $twgCoordinator = $manuscript->journal?->twgCoordinator;
 

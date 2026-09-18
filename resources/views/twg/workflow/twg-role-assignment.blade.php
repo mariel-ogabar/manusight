@@ -52,7 +52,7 @@
                             </p>
                         </div>
 
-                        <!-- EIC NOTE TO TWG (shown alongside the forwarded files) -->
+                        <!-- EIC NOTE TO TWG -->
                         @if($isCoordinator && $eicNote && $eicNote->remarks)
                             <div>
                                 <span class="text-xs font-bold text-gray-500 uppercase">EIC's Notes:</span>
@@ -101,15 +101,12 @@
 
                         @if($isCoordinator)
                         <div class="border-b pb-3">
-
                             <h3 class="text-lg font-bold text-gray-900">
                                 Assign TWG Roles
                             </h3>
-
                             <p class="text-xs text-gray-500">
                                 Assign the production team members responsible for processing this manuscript.
                             </p>
-
                         </div>
                         @endif
 
@@ -121,14 +118,11 @@
                             @csrf
 
                             <p class="text-xs text-gray-500 -mt-1">
-                                Pick one Copyeditor and one Typesetter below. A member can be
-                                selected for both roles.
+                                Select one Copyeditor, one Typesetter, and an optional Proofreader below. A member can be selected for multiple roles.
                             </p>
 
                             <div class="overflow-x-auto border border-gray-200 rounded-xl">
-
                                 <table class="min-w-full text-sm">
-
                                     <thead class="bg-gray-50">
                                         <tr>
                                             <th class="text-left px-4 py-3 text-xs font-bold text-gray-700 uppercase tracking-wide">
@@ -143,15 +137,15 @@
                                             <th class="text-center px-4 py-3 text-xs font-bold text-indigo-900 uppercase tracking-wide">
                                                 Typesetter
                                             </th>
+                                            <th class="text-center px-4 py-3 text-xs font-bold text-indigo-900 uppercase tracking-wide">
+                                                Proofreader
+                                            </th>
                                         </tr>
                                     </thead>
 
                                     <tbody class="divide-y divide-gray-100">
-
                                         @forelse($twgMembers as $member)
-
                                             <tr class="hover:bg-gray-50">
-
                                                 <td class="px-4 py-3">
                                                     <p class="font-semibold text-gray-900">
                                                         {{ $member->first_name }} {{ $member->last_name }}
@@ -172,42 +166,47 @@
                                                     </span>
                                                 </td>
 
+                                                <!-- COPYEDITOR RADIO -->
                                                 <td class="px-4 py-3 text-center">
                                                     <input
                                                         type="radio"
                                                         name="assigned_copyeditor_id"
                                                         value="{{ $member->id }}"
                                                         required
-                                                        class="h-4 w-4 text-indigo-900 border-gray-300 focus:ring-indigo-500"
+                                                        class="h-4 w-4 text-indigo-900 border-gray-300 focus:ring-indigo-500 cursor-pointer"
                                                     >
                                                 </td>
 
+                                                <!-- TYPESETTER RADIO -->
                                                 <td class="px-4 py-3 text-center">
                                                     <input
                                                         type="radio"
                                                         name="assigned_typesetter_id"
                                                         value="{{ $member->id }}"
                                                         required
-                                                        class="h-4 w-4 text-indigo-900 border-gray-300 focus:ring-indigo-500"
+                                                        class="h-4 w-4 text-indigo-900 border-gray-300 focus:ring-indigo-500 cursor-pointer"
                                                     >
                                                 </td>
 
+                                                <!-- PROOFREADER RADIO -->
+                                                <td class="px-4 py-3 text-center">
+                                                    <input
+                                                        type="radio"
+                                                        name="assigned_proofreader_id"
+                                                        value="{{ $member->id }}"
+                                                        class="h-4 w-4 text-indigo-900 border-gray-300 focus:ring-indigo-500 cursor-pointer"
+                                                    >
+                                                </td>
                                             </tr>
-
                                         @empty
-
                                             <tr>
-                                                <td colspan="4" class="px-4 py-6 text-center text-sm text-gray-500">
+                                                <td colspan="5" class="px-4 py-6 text-center text-sm text-gray-500">
                                                     No TWG members found.
                                                 </td>
                                             </tr>
-
                                         @endforelse
-
                                     </tbody>
-
                                 </table>
-
                             </div>
 
                             <!-- COPYEDITING INSTRUCTIONS -->
@@ -218,7 +217,7 @@
                                 <textarea
                                     id="copyediting_note"
                                     name="copyediting_note"
-                                    rows="4"
+                                    rows="3"
                                     maxlength="2000"
                                     class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500"
                                     placeholder="Instructions, priorities, or reminders for copyediting..."
@@ -233,25 +232,34 @@
                                 <textarea
                                     id="typesetting_note"
                                     name="typesetting_note"
-                                    rows="4"
+                                    rows="3"
                                     maxlength="2000"
                                     class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500"
                                     placeholder="Instructions, priorities, or reminders for typesetting and layout..."
                                 ></textarea>
                             </div>
 
-                            <div class="flex justify-end pt-3 border-t">
+                            <!-- PROOFREADING INSTRUCTIONS -->
+                            <div class="space-y-2">
+                                <label for="proofreading_note" class="block text-xs font-bold text-gray-700 uppercase">
+                                    Notes / Instructions for Proofreader (optional)
+                                </label>
+                                <textarea
+                                    id="proofreading_note"
+                                    name="proofreading_note"
+                                    rows="3"
+                                    maxlength="2000"
+                                    class="w-full border-gray-300 rounded-xl shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500"
+                                    placeholder="Instructions or specific focus areas for final proofreading..."
+                                ></textarea>
+                            </div>
 
+                            <div class="flex justify-end pt-3 border-t">
                                 <button
                                     type="submit"
-                                    class="py-3 px-5 bg-indigo-900 hover:bg-indigo-950
-                                           text-white rounded-xl font-bold text-sm
-                                           shadow-sm transition">
-
+                                    class="py-3 px-5 bg-indigo-900 hover:bg-indigo-950 text-white rounded-xl font-bold text-sm shadow-sm transition">
                                     Confirm Assignment &amp; Proceed
-
                                 </button>
-
                             </div>
 
                         </form>
@@ -283,6 +291,17 @@
                                                 <p class="text-xs text-gray-500">{{ $manuscript->assignedTypesetter?->email }}</p>
                                             </td>
                                         </tr>
+                                        <tr>
+                                            <td class="px-4 py-3 font-semibold text-gray-700">Proofreader</td>
+                                            <td class="px-4 py-3">
+                                                @if($manuscript->assignedProofreader)
+                                                    {{ $manuscript->assignedProofreader->first_name }} {{ $manuscript->assignedProofreader->last_name }}
+                                                    <p class="text-xs text-gray-500">{{ $manuscript->assignedProofreader->email }}</p>
+                                                @else
+                                                    <span class="text-gray-400 italic">No proofreader assigned</span>
+                                                @endif
+                                            </td>
+                                        </tr>
                                     </tbody>
                                 </table>
                             </div>
@@ -303,13 +322,17 @@
                         @else
                             @php
                                 $isCopyeditor = Auth::id() === $manuscript->assignedCopyeditor?->id;
-                                $myNote = $isCopyeditor ? $copyeditingNote : $typesettingNote;
+                                $isTypesetter = Auth::id() === $manuscript->assignedTypesetter?->id;
+                                $isProofreader = Auth::id() === $manuscript->assignedProofreader?->id;
+
+                                $myRoleTitle = $isCopyeditor ? 'Copyeditor' : ($isTypesetter ? 'Typesetter' : ($isProofreader ? 'Proofreader' : 'TWG Member'));
+                                $myNote = $isCopyeditor ? $copyeditingNote : ($isTypesetter ? $typesettingNote : null);
                             @endphp
 
                             <div class="p-4 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-600">
                                 You are assigned to this manuscript as
                                 <strong>
-                                    {{ $isCopyeditor ? 'Copyeditor' : 'Typesetter' }}
+                                    {{ $myRoleTitle }}
                                 </strong>.
                             </div>
 
@@ -333,32 +356,25 @@
                     <div class="bg-white p-6 shadow sm:rounded-lg space-y-4 sticky top-6">
 
                         <div class="border-b pb-3">
-
                             <h3 class="text-lg font-bold text-gray-900">
                                 Assignment Summary
                             </h3>
-
                             <p class="text-xs text-gray-500">
                                 Production roles for this manuscript.
                             </p>
-
                         </div>
 
                         <!-- MANUSCRIPT SUMMARY -->
                         <div class="p-3 bg-gray-50 rounded-xl border border-gray-200 text-xs text-gray-700 space-y-1">
-
                             <p class="font-bold text-gray-900 uppercase tracking-wide">
                                 Manuscript
                             </p>
-
                             <p class="font-semibold text-indigo-900">
                                 {{ $manuscript->reference_no }}
                             </p>
-
                             <p class="text-gray-500">
                                 {{ $manuscript->title ?? 'Untitled Manuscript' }}
                             </p>
-
                         </div>
 
                         <!-- EIC NOTE TO TWG -->
@@ -374,72 +390,48 @@
                         <!-- TWG COORDINATOR -->
                         @if(!$isCoordinator)
                         <div class="p-3 bg-gray-50 rounded-xl border border-gray-200 text-xs text-gray-700 space-y-1">
-
                             <p class="font-bold text-gray-900 uppercase tracking-wide">
                                 TWG Coordinator
                             </p>
-
                             @php
                                 $twgCoordinator = $manuscript->journal?->twgCoordinator;
                             @endphp
-
                             @if($twgCoordinator)
-
                                 <p>
-                                    👤
-                                    {{ $twgCoordinator->first_name ?? $twgCoordinator->name }}
-                                    {{ $twgCoordinator->last_name ?? '' }}
+                                    👤 {{ $twgCoordinator->first_name ?? $twgCoordinator->name }} {{ $twgCoordinator->last_name ?? '' }}
                                 </p>
-
                                 <p class="text-gray-500">
-                                    TWG Coordinator,
-                                    {{ $manuscript->journal->title ?? 'this journal' }}
+                                    TWG Coordinator, {{ $manuscript->journal->title ?? 'this journal' }}
                                 </p>
-
                             @else
-
                                 <p class="text-red-600 font-semibold">
                                     ⚠ No TWG Coordinator assigned to this journal.
                                 </p>
-
                             @endif
-
                         </div>
                         @endif
 
                         <!-- EIC -->
                         @if($isCoordinator)
                         <div class="p-3 bg-gray-50 rounded-xl border border-gray-200 text-xs text-gray-700 space-y-1">
-
                             <p class="font-bold text-gray-900 uppercase tracking-wide">
                                 EIC
                             </p>
-
                             @php
                                 $eic = $manuscript->journal?->eic;
                             @endphp
-
                             @if($eic)
-
                                 <p>
-                                    👤
-                                    {{ $eic->first_name ?? $eic->name }}
-                                    {{ $eic->last_name ?? '' }}
+                                    👤 {{ $eic->first_name ?? $eic->name }} {{ $eic->last_name ?? '' }}
                                 </p>
-
                                 <p class="text-gray-500">
-                                    Editor-in-Chief,
-                                    {{ $manuscript->journal->title ?? 'this journal' }}
+                                    Editor-in-Chief, {{ $manuscript->journal->title ?? 'this journal' }}
                                 </p>
-
                             @else
-
                                 <p class="text-red-600 font-semibold">
                                     ⚠ No EIC assigned to this journal.
                                 </p>
-
                             @endif
-
                         </div>
                         @endif
 

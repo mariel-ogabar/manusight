@@ -26,15 +26,34 @@ class StaffInvitationService
      */
     public function inviteNewUser(array $data, string $role): User
     {
-        $user = User::create([
-            'first_name' => $data['first_name'],
-            'middle_initial' => $data['middle_initial'] ?? null,
-            'last_name' => $data['last_name'],
-            'email' => $data['email'],
-            'password' => null,
-        ]);
+        $user = User::withTrashed()->where('email', $data['email'])->first();
 
-        $user->assignRole($role);
+        if ($user) {
+            $user->restore();
+
+            $user->update([
+                'first_name' => $data['first_name'],
+                'middle_initial' => $data['middle_initial'] ?? null,
+                'last_name' => $data['last_name'],
+                'password' => null, // I-reset ang password para mag-set sila bago mag-log in
+            ]);
+
+            $user->syncRoles([$role]);
+
+            if ($user->hasPermissionTo('deactivated')) {
+                $user->revokePermissionTo('deactivated');
+            }
+        } else {
+            $user = User::create([
+                'first_name' => $data['first_name'],
+                'middle_initial' => $data['middle_initial'] ?? null,
+                'last_name' => $data['last_name'],
+                'email' => $data['email'],
+                'password' => null,
+            ]);
+
+            $user->assignRole($role);
+        }
 
         $token = Password::getRepository()->create($user);
 
