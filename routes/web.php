@@ -398,6 +398,10 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
     Route::post('/manuscripts/{manuscript}/files/{file}/annotations',[ManuscriptAnnotationController::class, 'store'])->name('annotations.store');
     Route::delete('/annotations/{annotation}', [ManuscriptAnnotationController::class, 'destroy']);
 
+    // MULA SA STASH: Update route para sa files
+    Route::post('/files/{file}/update', [ManuscriptAnnotationController::class, 'update'])
+        ->name('files.update');
+
 });
 
 // Routes for the invited staff member to set their password
