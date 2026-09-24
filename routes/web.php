@@ -141,6 +141,7 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
         Route::put('/staff/{user}/activate', [StaffInvitationController::class, 'activate'])->name('staff.activate');
         Route::put('/staff/{user}/deactivate', [StaffInvitationController::class, 'deactivate'])->name('staff.deactivate');
         Route::delete('/staff/{user}', [StaffInvitationController::class, 'destroy'])->name('staff.destroy');
+        Route::post('/staff/{user}/resend-invite', [StaffInvitationController::class, 'resendInvite'])->name('staff.resend-invite');
 
         Route::resource('subject-areas', SubjectAreaController::class)->except(['create', 'show', 'edit']);
         // Journal Staff Roster (editors + reviewers eligible for assignment)

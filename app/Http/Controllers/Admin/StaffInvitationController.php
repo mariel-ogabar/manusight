@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Admin;
 
 use App\Models\User;
 use App\Services\StaffInvitationService;
+use App\Mail\StaffInvitationMail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -103,28 +105,37 @@ class StaffInvitationController extends Controller
             ->with('success', 'User account activated successfully.');
     }
 
-    public function destroy(User $user)
+    /**
+     * Re-invites an existing user / resends the invitation email with a fresh token.
+     */
+    public function resendInvite(User $user)
     {
-        // 1. Safeguard: Bawal burahin ang sariling account
         if (auth()->id() === $user->id) {
-            return back()->with('error', 'You cannot delete your own account.');
+            return back()->with('error', 'You cannot resend an invitation to yourself.');
         }
 
-        // 2. Safeguard: Bawal burahin kung active EIC o TWG Coordinator ng Journal
-        if ($user->journalsAsEic()->exists()) {
-            return back()->with('error', 'Cannot delete this user because they are actively assigned as EIC to a journal.');
+        // Kung naka-deactivate, tanggalin ang deactivation para ma-activate ulit
+        if ($user->hasPermissionTo('deactivated')) {
+            $user->revokePermissionTo('deactivated');
         }
 
-        if ($user->journalsAsTwgCoordinator()->exists()) {
-            return back()->with('error', 'Cannot delete this user because they are actively assigned as TWG Coordinator to a journal.');
-        }
+        // Gumawa ng bagong password setup/reset token
+        $token = Password::getRepository()->create($user);
 
-        // 3. I-delete ang account (Soft Delete)
-        $user->delete();
+        // I-padala ang panibagong invitation email
+        Mail::to($user->email)->send(new StaffInvitationMail($user, $token));
 
         return redirect()
             ->route('publication-director.staff.index')
-            ->with('success', 'User account deleted successfully.');
+            ->with('success', "A fresh invitation email has been resent to {$user->email}!");
+    }
+
+    /**
+     * Permanent delete is disabled to prevent breaking manuscript and review history.
+     */
+    public function destroy(User $user)
+    {
+        return back()->with('error', 'User deletion is disabled to preserve historical manuscript and review audit trails. Please use "Deactivate" instead.');
     }
 
     public function showSetupForm(Request $request)
