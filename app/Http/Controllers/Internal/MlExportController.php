@@ -1,0 +1,120 @@
+<?php
+
+namespace App\Http\Controllers\Internal;
+
+use App\Http\Controllers\Controller;
+use App\Models\MlPrediction;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+class MlExportController extends Controller
+{
+    private const MANIFESTS = [
+        'rf1-initial-assessment' => [
+            'stage' => 'initial_assessment',
+            'type' => 'flat',
+            'top_level' => ['subject_area', 'eic_workload', 'avg_eic_duration'],
+        ],
+        'rf2-early' => [
+            'stage' => 'peer_review',
+            'type' => 'flat',
+            'top_level' => ['subject_area', 'page_count'],
+        ],
+        'rf2-recalc' => [
+            'stage' => 'peer_review',
+            'type' => 'recalc',
+            'top_level' => ['subject_area', 'page_count'],
+            'nested' => [
+                'reviewer_count', 'reviewer_workload', 'reviewer_avg_duration',
+                'reviewer_response_rate', 'reviewer_subject_match_ratio',
+            ],
+        ],
+        'rf3-early' => [
+            'stage' => 'revision',
+            'type' => 'flat',
+            'top_level' => ['subject_area', 'page_count'],
+        ],
+        'rf3-recalc' => [
+            'stage' => 'revision',
+            'type' => 'recalc',
+            'top_level' => ['subject_area', 'page_count'],
+            'nested' => ['revision_type', 'peer_review_duration_days', 'reviewer_count'],
+        ],
+        'rf4-early' => [
+            'stage' => 'production',
+            'type' => 'flat',
+            'top_level' => ['subject_area', 'page_count'],
+        ],
+        'rf4-recalc' => [
+            'stage' => 'production',
+            'type' => 'recalc',
+            'top_level' => ['subject_area', 'page_count'],
+            'nested' => [
+                'twg_copyeditor_workload', 'twg_typesetter_workload',
+                'avg_copyediting_duration', 'avg_typesetter_duration',
+            ],
+        ],
+        'rf5-early' => [
+            'stage' => 'publication',
+            'type' => 'flat',
+            'top_level' => ['subject_area', 'page_count'],
+        ],
+        'rf5-recalc' => [
+            'stage' => 'publication',
+            'type' => 'recalc',
+            'top_level' => ['subject_area', 'page_count'],
+            'nested' => ['issue_volume_backlog', 'editorial_indexing_staff_workload'],
+        ],
+    ];
+
+    public function export(Request $request, string $model): JsonResponse
+    {
+        $manifest = self::MANIFESTS[$model] ?? null;
+
+        if (! $manifest) {
+            throw new NotFoundHttpException("Unknown export model slug: {$model}");
+        }
+
+        $query = MlPrediction::query()
+            ->where('stage', $manifest['stage'])
+            ->whereNotNull('actual_days');
+
+        $rows = $query->cursor()->map(function (MlPrediction $prediction) use ($manifest) {
+            $features = $prediction->input_features ?? [];
+
+            $row = [];
+            foreach ($manifest['top_level'] as $key) {
+                $row[$key] = $features[$key] ?? null;
+            }
+
+            if ($manifest['type'] === 'recalc') {
+                $nested = $features['current_prediction_inputs'] ?? null;
+
+                if ($nested === null) {
+                    return null;
+                }
+
+                foreach ($manifest['nested'] as $key) {
+                    $row[$key] = $nested[$key] ?? null;
+                }
+            }
+
+            if (in_array(null, $row, true)) {
+                return null;
+            }
+
+            $row['target'] = (float) $prediction->actual_days;
+            $row['manuscript_id'] = $prediction->manuscript_id;
+            $row['predicted_at'] = optional($prediction->predicted_at)->toIso8601String();
+
+            return $row;
+        })->filter()->values();
+
+        return response()->json([
+            'model' => $model,
+            'count' => $rows->count(),
+            'data' => $rows,
+        ]);
+    }
+}
