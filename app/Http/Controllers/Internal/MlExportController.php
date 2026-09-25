@@ -80,6 +80,16 @@ class MlExportController extends Controller
             ->where('stage', $manifest['stage'])
             ->whereNotNull('actual_days');
 
+        // Leakage guard: 'flat'-type manifests are early-stage models and must
+        // only ever see early-prediction rows; 'recalc'-type manifests must only
+        // see recalculation rows. Both can share the same `stage` value, so
+        // model_version is what actually distinguishes them.
+        if ($manifest['type'] === 'flat') {
+            $query->where('model_version', 'like', '%early%');
+        } else {
+            $query->where('model_version', 'like', '%recalc%');
+        }
+
         $rows = $query->cursor()->map(function (MlPrediction $prediction) use ($manifest) {
             $features = $prediction->input_features ?? [];
 
