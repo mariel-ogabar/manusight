@@ -280,19 +280,22 @@
                         <h2 class="text-base font-bold text-gray-900 mb-4">File Uploads</h2>
                         
                         <div class="space-y-4">
+                            <!-- Manuscript File (DOC/DOCX only, 10 MB) -->
                             <div>
                                 <label class="block text-xs font-medium text-gray-700 mb-1.5">Manuscript File <span class="text-red-500">*</span></label>
                                 <div class="file-dropzone border-2 border-dashed border-gray-300 hover:border-black rounded-xl p-5 text-center transition relative overflow-hidden group cursor-pointer" id="dropzone-manuscript">
-                                    <input type="file" name="manuscript_file" id="file-manuscript" accept=".doc,.docx,.pdf" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10 file-input" required>
+                                    <input type="file" name="manuscript_file" id="file-manuscript" accept=".doc,.docx" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10 file-input" required>
                                     <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-gray-400 group-hover:text-black mx-auto mb-2 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
                                     </svg>
                                     <p class="text-xs font-medium text-gray-900 mb-0.5 file-name-display">Upload Manuscript File</p>
-                                    <p class="text-[11px] text-gray-500 mb-3">DOC, DOCX or PDF — max 25 MB</p>
+                                    <p class="text-[11px] text-gray-500 mb-2">DOC or DOCX only (required for in-browser editor) — Maximum file size: 10 MB</p>
                                     <span class="bg-[#11244E] text-white px-3 py-1.5 rounded-lg text-xs font-semibold pointer-events-none">Choose File</span>
                                 </div>
+                                <p id="error-manuscript" class="text-xs text-red-600 font-semibold mt-1.5 hidden"></p>
                             </div>
 
+                            <!-- Cover Letter (DOC, DOCX, PDF — 10 MB) -->
                             <div>
                                 <label class="block text-xs font-medium text-gray-700 mb-1.5">Cover Letter <span class="text-gray-400 font-normal">(optional)</span></label>
                                 <div class="file-dropzone border-2 border-dashed border-gray-300 hover:border-black rounded-xl p-5 text-center transition relative overflow-hidden group cursor-pointer" id="dropzone-cover">
@@ -301,11 +304,13 @@
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
                                     </svg>
                                     <p class="text-xs font-medium text-gray-900 mb-0.5 file-name-display">Upload Cover Letter</p>
-                                    <p class="text-[11px] text-gray-500 mb-3">DOC, DOCX, PDF — max 5 MB</p>
+                                    <p class="text-[11px] text-gray-500 mb-2">DOC, DOCX, PDF — Maximum file size: 10 MB</p>
                                     <span class="bg-[#11244E] text-white px-3 py-1.5 rounded-lg text-xs font-semibold pointer-events-none">Choose File</span>
                                 </div>
+                                <p id="error-cover" class="text-xs text-red-600 font-semibold mt-1.5 hidden"></p>
                             </div>
 
+                            <!-- Supplementary Files (DOC, DOCX, PDF, ZIP — 10 MB) -->
                             <div>
                                 <label class="block text-xs font-medium text-gray-700 mb-1.5">Supplementary Files <span class="text-gray-400 font-normal">(optional)</span></label>
                                 <div class="file-dropzone border-2 border-dashed border-gray-300 hover:border-black rounded-xl p-5 text-center transition relative overflow-hidden group cursor-pointer" id="dropzone-supp">
@@ -314,9 +319,10 @@
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
                                     </svg>
                                     <p class="text-xs font-medium text-gray-900 mb-0.5 file-name-display">Upload Supplementary Files</p>
-                                    <p class="text-[11px] text-gray-500 mb-3">DOC, DOCX, PDF or ZIP — max 50 MB</p>
+                                    <p class="text-[11px] text-gray-500 mb-2">DOC, DOCX, PDF or ZIP — Maximum file size: 10 MB</p>
                                     <span class="bg-[#11244E] text-white px-3 py-1.5 rounded-lg text-xs font-semibold pointer-events-none">Choose File</span>
                                 </div>
+                                <p id="error-supp" class="text-xs text-red-600 font-semibold mt-1.5 hidden"></p>
                             </div>
 
                             <div class="pt-1">
@@ -470,9 +476,9 @@
                     <div>
                         <h4 class="font-bold text-gray-900 mb-0.5 text-xs">Required Files</h4>
                         <ul class="list-disc pl-4 space-y-0.5 text-[11px]">
-                            <li><strong class="text-gray-900">Manuscript File</strong> — IMRAD-formatted, .DOC or .DOCX, max 25 MB</li>
+                            <li><strong class="text-gray-900">Manuscript File</strong> — IMRAD-formatted, .DOC or .DOCX, max 10 MB</li>
                             <li><strong class="text-gray-900">Cover Letter</strong> (optional) — brief summary and intent, .DOC/.DOCX/.PDF</li>
-                            <li><strong class="text-gray-900">Supplementary Files</strong> (optional) — raw data, figures, or appendices, max 50 MB</li>
+                            <li><strong class="text-gray-900">Supplementary Files</strong> (optional) — raw data, figures, or appendices, max 10 MB</li>
                         </ul>
                     </div>
                 </div>
@@ -718,20 +724,70 @@
                 }
             });
 
-            // File Upload Permanent Solid Black Line vs Dashed Hover Logic
+            // File Upload Validation: 10 MB Max Size + DOC/DOCX Format Check
+            const MAX_SIZE_MB = 10;
+            const MAX_SIZE_BYTES = MAX_SIZE_MB * 1024 * 1024; // 10 MB
+
             ['manuscript', 'cover', 'supp'].forEach(type => {
                 const input = document.getElementById(`file-${type}`);
                 const dropzone = document.getElementById(`dropzone-${type}`);
                 const display = dropzone.querySelector('.file-name-display');
+                const errorBox = document.getElementById(`error-${type}`);
+
+                const defaultLabels = {
+                    manuscript: 'Upload Manuscript File',
+                    cover: 'Upload Cover Letter',
+                    supp: 'Upload Supplementary Files'
+                };
 
                 if (input && display) {
                     input.addEventListener('change', (e) => {
                         if (e.target.files.length > 0) {
-                            display.textContent = e.target.files[0].name;
+                            const file = e.target.files[0];
+                            const fileExt = file.name.split('.').pop().toLowerCase();
+
+                            // 1. Format check para sa Manuscript: DOC o DOCX lamang
+                            if (type === 'manuscript' && !['doc', 'docx'].includes(fileExt)) {
+                                if (errorBox) {
+                                    errorBox.textContent = 'Invalid format. Only Word documents (.doc, .docx) are allowed for in-browser editing.';
+                                    errorBox.classList.remove('hidden');
+                                }
+                                input.value = '';
+                                display.textContent = defaultLabels[type];
+                                display.classList.remove('text-[#11244E]', 'font-bold');
+                                dropzone.classList.remove('border-solid', 'border-black');
+                                dropzone.classList.add('border-dashed', 'border-gray-300');
+                                return;
+                            }
+
+                            // 2. File size check: Maximum 10 MB (Issue #9)
+                            if (file.size > MAX_SIZE_BYTES) {
+                                if (errorBox) {
+                                    errorBox.textContent = `Maximum file size: ${MAX_SIZE_MB} MB. Please select a smaller file.`;
+                                    errorBox.classList.remove('hidden');
+                                }
+                                input.value = '';
+                                display.textContent = defaultLabels[type];
+                                display.classList.remove('text-[#11244E]', 'font-bold');
+                                dropzone.classList.remove('border-solid', 'border-black');
+                                dropzone.classList.add('border-dashed', 'border-gray-300');
+                                return;
+                            }
+
+                            // 3. Kapag Valid ang File
+                            if (errorBox) {
+                                errorBox.textContent = '';
+                                errorBox.classList.add('hidden');
+                            }
+                            display.textContent = file.name;
                             display.classList.add('text-[#11244E]', 'font-bold');
                             dropzone.classList.remove('border-dashed', 'border-gray-300', 'hover:border-black');
                             dropzone.classList.add('border-solid', 'border-black');
                         } else {
+                            if (errorBox) {
+                                errorBox.textContent = '';
+                                errorBox.classList.add('hidden');
+                            }
                             dropzone.classList.remove('border-solid', 'border-black');
                             dropzone.classList.add('border-dashed', 'border-gray-300', 'hover:border-black');
                         }
