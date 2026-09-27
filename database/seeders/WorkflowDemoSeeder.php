@@ -9,28 +9,21 @@ use App\Models\ManuscriptAnnotation;
 use App\Models\ManuscriptFile;
 use App\Models\ManuscriptIssue;
 use App\Models\Review;
+use App\Models\SubjectArea;
 use App\Models\User;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Spatie\Permission\Models\Role;
 
 /**
  * Seeds one manuscript per workflow stage/condition so every role's
  * dashboard and per-manuscript stage view has real data to click into
  * without manually submitting a manuscript and stepping it through by hand.
  *
- * Depends on DemoUsersSeeder and DemoJournalSeeder - it calls both itself.
- *
- * Run with:
- *   php artisan db:seed --class=Database\\Seeders\\WorkflowDemoSeeder
- *
  * All demo logins use the password: Demo1234!
- * (see DemoUsersSeeder for the full list of emails/roles)
- *
- * NOTE: manuscript/cover-letter/proof files are placeholder single-page
- * PDFs generated on the fly (see pdfBytes()) so previews render, not real
- * academic content.
  */
 class WorkflowDemoSeeder extends Seeder
 {
@@ -49,12 +42,75 @@ class WorkflowDemoSeeder extends Seeder
 
     public function run(): void
     {
-        $this->call([
-            DemoUsersSeeder::class,
-            DemoJournalSeeder::class,
-        ]);
+        // 1. Siguraduhing may journal
+        $this->journal = Journal::where('abbreviation', 'ARJIT')->first()
+            ?? Journal::where('abbreviation', 'SMRJ')->first()
+            ?? Journal::first()
+            ?? Journal::create([
+                'title'        => 'Asian Research Journal of Information Technology',
+                'abbreviation' => 'ARJIT',
+                'acronym'      => 'ARJIT',
+                'ref_prefix'   => 'ARJIT',
+                'doi_prefix'   => '10.12345/arjit',
+                'doi_year'     => 2026,
+                'is_active'    => true,
+            ]);
 
-        $this->journal = Journal::where('abbreviation', DemoJournalSeeder::ABBREVIATION)->firstOrFail();
+        // 2. Awtomatikong likhain ang 10 kinakailangang accounts kung wala pa sila
+        $requiredUsers = [
+            'eic@manusight.test' => [
+                'name' => 'Editor in Chief', 'first_name' => 'EIC', 'last_name' => 'User', 'role' => 'eic',
+            ],
+            'author@manusight.test' => [
+                'name' => 'Andres Cruz', 'first_name' => 'Andres', 'last_name' => 'Cruz', 'role' => 'author',
+            ],
+            'editor@manusight.test' => [
+                'name' => 'Section Editor', 'first_name' => 'Section', 'last_name' => 'Editor', 'role' => 'editor',
+            ],
+            'reviewer1@manusight.test' => [
+                'name' => 'Dr. Ramon Santos', 'first_name' => 'Ramon', 'last_name' => 'Santos', 'role' => 'reviewer',
+            ],
+            'reviewer2@manusight.test' => [
+                'name' => 'Dr. Elena Ramos', 'first_name' => 'Elena', 'last_name' => 'Ramos', 'role' => 'reviewer',
+            ],
+            'reviewer3@manusight.test' => [
+                'name' => 'Dr. Aris Ramos', 'first_name' => 'Aris', 'last_name' => 'Ramos', 'role' => 'reviewer',
+            ],
+            'twgcoordinator@manusight.test' => [
+                'name' => 'TWG Coordinator', 'first_name' => 'TWG', 'last_name' => 'Coordinator', 'role' => 'twg_coordinator',
+            ],
+            'twgcopyeditor@manusight.test' => [
+                'name' => 'TWG Copyeditor', 'first_name' => 'TWG', 'last_name' => 'Copyeditor', 'role' => 'twg_member',
+            ],
+            'twgtypesetter@manusight.test' => [
+                'name' => 'TWG Typesetter', 'first_name' => 'TWG', 'last_name' => 'Typesetter', 'role' => 'twg_member',
+            ],
+        ];
+
+        foreach ($requiredUsers as $email => $uData) {
+            $user = User::updateOrCreate(
+                ['email' => $email],
+                [
+                    'first_name'        => $uData['first_name'],
+                    'last_name'         => $uData['last_name'],
+                    'password'          => Hash::make('Demo1234!'),
+                    'email_verified_at' => now(),
+                ]
+            );
+
+            if (class_exists(Role::class)) {
+                Role::firstOrCreate(['name' => $uData['role'], 'guard_name' => 'web']);
+                $user->syncRoles([$uData['role']]);
+            }
+
+            if (Schema::hasTable('journal_staff')) {
+                \Illuminate\Support\Facades\DB::table('journal_staff')->updateOrInsert(
+                    ['journal_id' => $this->journal->id, 'user_id' => $user->id],
+                    ['role' => $uData['role'], 'updated_at' => now()]
+                );
+            }
+        }
+
         $this->eic = User::where('email', 'eic@manusight.test')->firstOrFail();
         $this->author = User::where('email', 'author@manusight.test')->firstOrFail();
         $this->editor = User::where('email', 'editor@manusight.test')->firstOrFail();
@@ -65,6 +121,7 @@ class WorkflowDemoSeeder extends Seeder
         $this->twgCopyeditor = User::where('email', 'twgcopyeditor@manusight.test')->firstOrFail();
         $this->twgTypesetter = User::where('email', 'twgtypesetter@manusight.test')->firstOrFail();
 
+        // 3. Patakbuhin ang 19 stages
         $this->stage01SubmittedAwaitingInitialAssessment();
         $this->stage02InitialAssessmentApproved();
         $this->stage03RevisionRequested();
@@ -97,9 +154,9 @@ class WorkflowDemoSeeder extends Seeder
             'Machine Learning Approaches for Early Crop Disease Detection',
             'This study explores convolutional neural network architectures for detecting crop diseases from leaf imagery in low-resource farming contexts.',
             ['machine learning', 'agriculture', 'image classification'],
-            'initial_assessment'
+            'initial_assessment',
+            'Science and Technology'
         );
-        // EIC login: view "Initial Assessment" and decide approve/revision/reject.
     }
 
     // ------------------------------------------------------------------
@@ -111,14 +168,14 @@ class WorkflowDemoSeeder extends Seeder
             'A Requirements Engineering Framework for Academic Publishing Systems',
             'We propose a structured requirements engineering approach tailored to multi-role academic manuscript management platforms.',
             ['software engineering', 'requirements engineering'],
-            'initial_assessment'
+            'initial_assessment',
+            'Engineering'
         );
 
         $this->selectManuscriptFile($manuscript);
 
         $this->feedback($manuscript, $this->eic, 'eic', null, 'approve',
             'Well-scoped and within journal aims. Approved to proceed.');
-        // Author login: agreement_confirmation step should now be unlocked.
     }
 
     // ------------------------------------------------------------------
@@ -130,14 +187,13 @@ class WorkflowDemoSeeder extends Seeder
             'Load Balancing Strategies for Multi-VLAN Enterprise Networks',
             'This paper evaluates static and dynamic load balancing strategies across segmented VLAN topologies in enterprise network design.',
             ['networking', 'load balancing', 'VLAN'],
-            'initial_assessment'
+            'initial_assessment',
+            'Engineering'
         );
 
         $this->feedback($manuscript, $this->eic, 'eic', null, 'revision',
             'Please clarify the methodology section and address reviewer concerns on topology scale before resubmission.',
             now()->addDays(14)->toDateString());
-        // Author login: initial_assessment view should show the revision request
-        // and the "upload revision files" action (storeRevision).
     }
 
     // ------------------------------------------------------------------
@@ -149,14 +205,14 @@ class WorkflowDemoSeeder extends Seeder
             'Cosine Similarity Based Reviewer Recommendation for Editorial Systems',
             'A rule-based reviewer recommendation approach combining expertise matching, availability, and workload capacity via weighted cosine similarity scoring.',
             ['recommender systems', 'cosine similarity', 'editorial workflow'],
-            'peer_review'
+            'peer_review',
+            'Science and Technology'
         );
 
         $this->selectManuscriptFile($manuscript);
 
         $this->feedback($manuscript, $this->eic, 'eic', null, 'approve',
             'Initial assessment approved.');
-        // EIC login: "editor_assignment" step - assign a Section Editor.
     }
 
     // ------------------------------------------------------------------
@@ -169,13 +225,13 @@ class WorkflowDemoSeeder extends Seeder
             'We apply Random Forest Regression to historical editorial stage durations to predict expected turnaround time for incoming manuscripts.',
             ['random forest', 'regression', 'timeline estimation'],
             'peer_review',
+            'Science and Technology'
         );
 
         $this->selectManuscriptFile($manuscript);
         $manuscript->update(['assigned_editor_id' => $this->editor->id]);
 
         $this->feedback($manuscript, $this->eic, 'eic', null, 'approve', 'Initial assessment approved.');
-        // Editor login: "reviewer-assignment" step - invite reviewers from the pool.
     }
 
     // ------------------------------------------------------------------
@@ -187,30 +243,33 @@ class WorkflowDemoSeeder extends Seeder
             'A Two-Column Layout Pattern for Multi-Stage Editorial Workflow Views',
             'This paper documents a reusable Blade view layout pattern for presenting per-manuscript, multi-stage editorial workflows consistently across roles.',
             ['user interface design', 'editorial workflow', 'web development'],
-            'peer_review'
+            'peer_review',
+            'Science and Technology'
         );
 
         $this->selectManuscriptFile($manuscript);
         $manuscript->update(['assigned_editor_id' => $this->editor->id]);
         $this->feedback($manuscript, $this->eic, 'eic', null, 'approve', 'Initial assessment approved.');
 
-        $manuscript->reviewers()->sync([
-            $this->reviewer1->id => [
-                'status' => 'invited',
-                'review_type' => 'Double Blind Review',
-                'date_invited' => now()->subDays(2),
-                'response_due_date' => now()->addDays(3)->toDateString(),
-                'review_due_date' => now()->addDays(17)->toDateString(),
-            ],
-            $this->reviewer2->id => [
-                'status' => 'in_progress',
-                'review_type' => 'Double Blind Review',
-                'date_invited' => now()->subDays(5),
-                'response_due_date' => now()->addDays(3)->toDateString(),
-                'review_due_date' => now()->addDays(17)->toDateString(),
-                'response_date' => now()->subDays(4)->toDateString(),
-            ],
-        ]);
+        if (method_exists($manuscript, 'reviewers')) {
+            $manuscript->reviewers()->sync([
+                $this->reviewer1->id => [
+                    'status' => 'invited',
+                    'review_type' => 'Double Blind Review',
+                    'date_invited' => now()->subDays(2),
+                    'response_due_date' => now()->addDays(3)->toDateString(),
+                    'review_due_date' => now()->addDays(17)->toDateString(),
+                ],
+                $this->reviewer2->id => [
+                    'status' => 'in_progress',
+                    'review_type' => 'Double Blind Review',
+                    'date_invited' => now()->subDays(5),
+                    'response_due_date' => now()->addDays(3)->toDateString(),
+                    'review_due_date' => now()->addDays(17)->toDateString(),
+                    'response_date' => now()->subDays(4)->toDateString(),
+                ],
+            ]);
+        }
 
         Review::create([
             'manuscript_id' => $manuscript->id,
@@ -220,8 +279,6 @@ class WorkflowDemoSeeder extends Seeder
             'recommendation' => null,
             'is_submitted' => false,
         ]);
-        // Reviewer 1 login: pending invitation to accept/decline.
-        // Reviewer 2 login: accepted, review in progress (draft saved).
     }
 
     // ------------------------------------------------------------------
@@ -233,33 +290,36 @@ class WorkflowDemoSeeder extends Seeder
             'Scoping TWG Endorsement Inputs and Outputs Within the EIC Workflow',
             'We define the required inputs and outputs for the TWG Endorsement stage of the editorial workflow, including handoff conditions to production.',
             ['editorial workflow', 'systems analysis'],
-            'peer_review'
+            'peer_review',
+            'Business'
         );
 
         $this->selectManuscriptFile($manuscript);
         $manuscript->update(['assigned_editor_id' => $this->editor->id]);
         $this->feedback($manuscript, $this->eic, 'eic', null, 'approve', 'Initial assessment approved.');
 
-        $manuscript->reviewers()->sync([
-            $this->reviewer1->id => [
-                'status' => 'review_submitted',
-                'review_type' => 'Double Blind Review',
-                'date_invited' => now()->subDays(20),
-                'response_due_date' => now()->subDays(15)->toDateString(),
-                'review_due_date' => now()->subDays(1)->toDateString(),
-                'response_date' => now()->subDays(19)->toDateString(),
-                'completed_at' => now()->subDays(2),
-            ],
-            $this->reviewer2->id => [
-                'status' => 'review_submitted',
-                'review_type' => 'Double Blind Review',
-                'date_invited' => now()->subDays(20),
-                'response_due_date' => now()->subDays(15)->toDateString(),
-                'review_due_date' => now()->subDays(1)->toDateString(),
-                'response_date' => now()->subDays(18)->toDateString(),
-                'completed_at' => now()->subDays(1),
-            ],
-        ]);
+        if (method_exists($manuscript, 'reviewers')) {
+            $manuscript->reviewers()->sync([
+                $this->reviewer1->id => [
+                    'status' => 'review_submitted',
+                    'review_type' => 'Double Blind Review',
+                    'date_invited' => now()->subDays(20),
+                    'response_due_date' => now()->subDays(15)->toDateString(),
+                    'review_due_date' => now()->subDays(1)->toDateString(),
+                    'response_date' => now()->subDays(19)->toDateString(),
+                    'completed_at' => now()->subDays(2),
+                ],
+                $this->reviewer2->id => [
+                    'status' => 'review_submitted',
+                    'review_type' => 'Double Blind Review',
+                    'date_invited' => now()->subDays(20),
+                    'response_due_date' => now()->subDays(15)->toDateString(),
+                    'review_due_date' => now()->subDays(1)->toDateString(),
+                    'response_date' => now()->subDays(18)->toDateString(),
+                    'completed_at' => now()->subDays(1),
+                ],
+            ]);
+        }
 
         $review1 = Review::create([
             'manuscript_id' => $manuscript->id,
@@ -271,7 +331,9 @@ class WorkflowDemoSeeder extends Seeder
         ]);
 
         $attachment = $this->storeDummyFile('reviewer-attachments', 'Reviewer 1 Annotated Copy', $manuscript->title, $manuscript->reference_no);
-        $review1->attachments()->create($attachment);
+        if (method_exists($review1, 'attachments')) {
+            $review1->attachments()->create($attachment);
+        }
 
         Review::create([
             'manuscript_id' => $manuscript->id,
@@ -281,7 +343,6 @@ class WorkflowDemoSeeder extends Seeder
             'recommendation' => 'accept',
             'is_submitted' => true,
         ]);
-        // Editor login: reviews are in, "editor_recommendation" (evaluation) step is next.
     }
 
     // ------------------------------------------------------------------
@@ -293,24 +354,27 @@ class WorkflowDemoSeeder extends Seeder
             'Role-Based Dashboards for Copyeditor and Typesetter Sub-Roles',
             'We describe a role-scoped dashboard design granting Copyeditor and Typesetter sub-roles visibility limited to their assigned production stage.',
             ['access control', 'dashboard design', 'production workflow'],
-            'peer_review'
+            'peer_review',
+            'Business'
         );
 
         $this->selectManuscriptFile($manuscript);
         $manuscript->update(['assigned_editor_id' => $this->editor->id]);
         $this->feedback($manuscript, $this->eic, 'eic', null, 'approve', 'Initial assessment approved.');
 
-        $manuscript->reviewers()->sync([
-            $this->reviewer3->id => [
-                'status' => 'review_submitted',
-                'review_type' => 'Single Blind Review',
-                'date_invited' => now()->subDays(25),
-                'response_due_date' => now()->subDays(20)->toDateString(),
-                'review_due_date' => now()->subDays(5)->toDateString(),
-                'response_date' => now()->subDays(24)->toDateString(),
-                'completed_at' => now()->subDays(6),
-            ],
-        ]);
+        if (method_exists($manuscript, 'reviewers')) {
+            $manuscript->reviewers()->sync([
+                $this->reviewer3->id => [
+                    'status' => 'review_submitted',
+                    'review_type' => 'Single Blind Review',
+                    'date_invited' => now()->subDays(25),
+                    'response_due_date' => now()->subDays(20)->toDateString(),
+                    'review_due_date' => now()->subDays(5)->toDateString(),
+                    'response_date' => now()->subDays(24)->toDateString(),
+                    'completed_at' => now()->subDays(6),
+                ],
+            ]);
+        }
 
         Review::create([
             'manuscript_id' => $manuscript->id,
@@ -329,12 +393,10 @@ class WorkflowDemoSeeder extends Seeder
             'recommendation' => 'accept',
             'remarks' => 'Reviewer feedback is positive across the board. Recommending acceptance to the EIC.',
         ]);
-        // EIC login: "final_editorial_decision" step - forwarded editor recommendation
-        // and reviewer reports are ready to review.
     }
 
     // ------------------------------------------------------------------
-    // Stage 9 - EIC rejected at final decision (terminal per current app logic)
+    // Stage 9 - EIC rejected at final decision
     // ------------------------------------------------------------------
     private function stage09FinalDecisionRejected(): void
     {
@@ -342,7 +404,8 @@ class WorkflowDemoSeeder extends Seeder
             'A Comparative Study of Single Role_id vs Spatie Permission Architectures',
             'We compare a single role_id column model against a full permissions-and-roles package for multi-actor academic publishing platforms.',
             ['access control', 'software architecture'],
-            'final_editorial_decision'
+            'final_editorial_decision',
+            'Engineering'
         );
 
         $this->selectManuscriptFile($manuscript);
@@ -350,17 +413,19 @@ class WorkflowDemoSeeder extends Seeder
 
         $this->feedback($manuscript, $this->eic, 'eic', null, 'approve', 'Initial assessment approved.');
 
-        $manuscript->reviewers()->sync([
-            $this->reviewer1->id => [
-                'status' => 'review_submitted',
-                'review_type' => 'Double Blind Review',
-                'date_invited' => now()->subDays(30),
-                'response_due_date' => now()->subDays(25)->toDateString(),
-                'review_due_date' => now()->subDays(10)->toDateString(),
-                'response_date' => now()->subDays(29)->toDateString(),
-                'completed_at' => now()->subDays(11),
-            ],
-        ]);
+        if (method_exists($manuscript, 'reviewers')) {
+            $manuscript->reviewers()->sync([
+                $this->reviewer1->id => [
+                    'status' => 'review_submitted',
+                    'review_type' => 'Double Blind Review',
+                    'date_invited' => now()->subDays(30),
+                    'response_due_date' => now()->subDays(25)->toDateString(),
+                    'review_due_date' => now()->subDays(10)->toDateString(),
+                    'response_date' => now()->subDays(29)->toDateString(),
+                    'completed_at' => now()->subDays(11),
+                ],
+            ]);
+        }
 
         Review::create([
             'manuscript_id' => $manuscript->id,
@@ -388,19 +453,10 @@ class WorkflowDemoSeeder extends Seeder
             'recommendation' => 'reject',
             'remarks' => 'Final decision: rejected based on reviewer and editor consensus.',
         ]);
-        // Terminal state - manuscript stays at 'final_editorial_decision' after
-        // a reject decision (that's what EicDashboardController::submitFinalDecision
-        // actually does today; there is no separate "rejected" stage yet).
     }
 
     // ------------------------------------------------------------------
-    // Stage 10 - accepted at Final Editorial Decision, awaiting TWG
-    // endorsement. NOTE: stage is 'twg_endorsement' (not 'production') here
-    // because production is only reached once the EIC actually endorses it
-    // via submitEndorsement() - see EicDashboardController. Seeding this as
-    // 'production' would incorrectly surface it in the TWG Coordinator's
-    // queue (TwgController filters on stage === 'production') before any
-    // TWG feedback has been recorded.
+    // Stage 10 - accepted at Final Editorial Decision, awaiting TWG endorsement
     // ------------------------------------------------------------------
     private function stage10TwgEndorsementPending(): void
     {
@@ -408,7 +464,8 @@ class WorkflowDemoSeeder extends Seeder
             'Static Routing and HSRP Failover for Multi-Building Campus Networks',
             'We present a static routing and HSRP-based failover design validated in a multi-VLAN, multi-building campus network simulation.',
             ['HSRP', 'static routing', 'network design'],
-            'twg_endorsement'
+            'twg_endorsement',
+            'Engineering'
         );
 
         $this->selectManuscriptFile($manuscript);
@@ -416,17 +473,19 @@ class WorkflowDemoSeeder extends Seeder
 
         $this->feedback($manuscript, $this->eic, 'eic', null, 'approve', 'Initial assessment approved.');
 
-        $manuscript->reviewers()->sync([
-            $this->reviewer3->id => [
-                'status' => 'review_submitted',
-                'review_type' => 'Single Blind Review',
-                'date_invited' => now()->subDays(35),
-                'response_due_date' => now()->subDays(30)->toDateString(),
-                'review_due_date' => now()->subDays(15)->toDateString(),
-                'response_date' => now()->subDays(34)->toDateString(),
-                'completed_at' => now()->subDays(16),
-            ],
-        ]);
+        if (method_exists($manuscript, 'reviewers')) {
+            $manuscript->reviewers()->sync([
+                $this->reviewer3->id => [
+                    'status' => 'review_submitted',
+                    'review_type' => 'Single Blind Review',
+                    'date_invited' => now()->subDays(35),
+                    'response_due_date' => now()->subDays(30)->toDateString(),
+                    'review_due_date' => now()->subDays(15)->toDateString(),
+                    'response_date' => now()->subDays(34)->toDateString(),
+                    'completed_at' => now()->subDays(16),
+                ],
+            ]);
+        }
 
         Review::create([
             'manuscript_id' => $manuscript->id,
@@ -454,8 +513,6 @@ class WorkflowDemoSeeder extends Seeder
             'recommendation' => 'accept',
             'remarks' => 'Accepted for production.',
         ]);
-        // EIC login: "twg_endorsement" step - submit endorsement to move it into
-        // the TWG Coordinator's queue.
     }
 
     // ------------------------------------------------------------------
@@ -466,13 +523,12 @@ class WorkflowDemoSeeder extends Seeder
         $manuscript = $this->acceptedProductionManuscript(
             'Scraping and Normalizing Manuscript Data from Live OJS Installations',
             'This paper describes a scraping and normalization pipeline for collecting historical manuscript stage-duration data from live OJS installations to seed a timeline-estimation dataset.',
-            ['data collection', 'OJS', 'ETL']
+            ['data collection', 'OJS', 'ETL'],
+            'Science and Technology'
         );
 
         $this->feedback($manuscript, $this->eic, 'twg', null, 'endorse',
             'Endorsed - ready for TWG production handling.');
-        // TWG Coordinator login: "twg_role_assignment" step (production_stage is
-        // still null) - assign a Copyeditor and Typesetter.
     }
 
     // ------------------------------------------------------------------
@@ -483,7 +539,8 @@ class WorkflowDemoSeeder extends Seeder
         $manuscript = $this->acceptedProductionManuscript(
             'Weighted Scoring for Reviewer Expertise, Availability, and Workload',
             'We detail a weighted scoring formula (Expertise 50%, Availability 30%, Workload Capacity 20%) used to rank candidate reviewers for a given manuscript.',
-            ['reviewer recommendation', 'weighted scoring']
+            ['reviewer recommendation', 'weighted scoring'],
+            'Business'
         );
 
         $this->feedback($manuscript, $this->eic, 'twg', null, 'endorse', 'Endorsed for production.');
@@ -495,17 +552,17 @@ class WorkflowDemoSeeder extends Seeder
             'copyediting_substage' => 'in_review',
         ]);
 
-        ManuscriptIssue::create([
-            'manuscript_id' => $manuscript->id,
-            'raised_by' => $this->twgCopyeditor->id,
-            'stage' => 'copyediting_review',
-            'title' => 'Inconsistent citation style in Section 3',
-            'description' => 'Mixed APA and IEEE citation formats found in the methodology section - needs author clarification before copyediting can proceed.',
-            'priority' => 'medium',
-            'status' => 'open',
-        ]);
-        // TWG Copyeditor login: "copyediting_review" step - submit review
-        // (there's also an open issue flagged for this manuscript).
+        if (class_exists(ManuscriptIssue::class) && Schema::hasTable('manuscript_issues')) {
+            ManuscriptIssue::create([
+                'manuscript_id' => $manuscript->id,
+                'raised_by' => $this->twgCopyeditor->id,
+                'stage' => 'copyediting_review',
+                'title' => 'Inconsistent citation style in Section 3',
+                'description' => 'Mixed APA and IEEE citation formats found in the methodology section - needs author clarification before copyediting can proceed.',
+                'priority' => 'medium',
+                'status' => 'open',
+            ]);
+        }
     }
 
     // ------------------------------------------------------------------
@@ -516,7 +573,8 @@ class WorkflowDemoSeeder extends Seeder
         $manuscript = $this->acceptedProductionManuscript(
             'Rasterizing Manuscript Pages for In-Browser Annotation',
             'This paper covers a page-rasterization approach enabling positional, rectangle-based annotation of manuscript PDFs directly in the browser.',
-            ['PDF rendering', 'annotation', 'browser tooling']
+            ['PDF rendering', 'annotation', 'browser tooling'],
+            'Science and Technology'
         );
 
         $this->feedback($manuscript, $this->eic, 'twg', null, 'endorse', 'Endorsed for production.');
@@ -528,14 +586,8 @@ class WorkflowDemoSeeder extends Seeder
             'copyediting_substage' => 'completed',
         ]);
 
-        $manuscript->feedbacks()->create([
-            'user_id' => $this->twgCopyeditor->id,
-            'role_type' => 'twg',
-            'stage' => 'copyediting_review',
-            'recommendation' => 'approve',
-            'remarks' => 'Copyediting complete - grammar, citation style, and formatting normalized.',
-        ]);
-        // TWG Typesetter login: "typesetting_layout_review" step - submit review.
+        $this->feedback($manuscript, $this->twgCopyeditor, 'twg', 'copyediting_review', 'approve',
+            'Copyediting complete - grammar, citation style, and formatting normalized.');
     }
 
     // ------------------------------------------------------------------
@@ -546,7 +598,8 @@ class WorkflowDemoSeeder extends Seeder
         $manuscript = $this->acceptedProductionManuscript(
             'Azure DevOps Boards Configuration for a Three-Layer Capstone Monorepo',
             'We document a Scrum-template Azure DevOps Boards and Repos setup for a monorepo spanning frontend, backend, and ML microservice layers.',
-            ['Azure DevOps', 'monorepo', 'Scrum']
+            ['Azure DevOps', 'monorepo', 'Scrum'],
+            'Engineering'
         );
 
         $this->feedback($manuscript, $this->eic, 'twg', null, 'endorse', 'Endorsed for production.');
@@ -558,23 +611,8 @@ class WorkflowDemoSeeder extends Seeder
             'copyediting_substage' => 'completed',
         ]);
 
-        $manuscript->feedbacks()->create([
-            'user_id' => $this->twgCopyeditor->id,
-            'role_type' => 'twg',
-            'stage' => 'copyediting_review',
-            'recommendation' => 'approve',
-            'remarks' => 'Copyediting complete.',
-        ]);
-
-        $manuscript->feedbacks()->create([
-            'user_id' => $this->twgTypesetter->id,
-            'role_type' => 'twg',
-            'stage' => 'typesetting_layout_review',
-            'recommendation' => 'approve',
-            'remarks' => 'Layout finalized, matches journal template.',
-        ]);
-        // TWG Coordinator/Typesetter login: "final_proof_generation" step -
-        // upload the generated final proof PDF.
+        $this->feedback($manuscript, $this->twgCopyeditor, 'twg', 'copyediting_review', 'approve', 'Copyediting complete.');
+        $this->feedback($manuscript, $this->twgTypesetter, 'twg', 'typesetting_layout_review', 'approve', 'Layout finalized, matches journal template.');
     }
 
     // ------------------------------------------------------------------
@@ -585,7 +623,8 @@ class WorkflowDemoSeeder extends Seeder
         $manuscript = $this->acceptedProductionManuscript(
             'UML Use Case and Activity Diagrams for a Seven-Actor Manuscript Lifecycle',
             'We present a full UML use case and activity diagram set covering Author, EIC, Editor, Reviewer, TWG, Admin, and System actors across the manuscript lifecycle.',
-            ['UML', 'systems design', 'software modeling']
+            ['UML', 'systems design', 'software modeling'],
+            'Engineering'
         );
 
         $this->feedback($manuscript, $this->eic, 'twg', null, 'endorse', 'Endorsed for production.');
@@ -597,42 +636,26 @@ class WorkflowDemoSeeder extends Seeder
             'copyediting_substage' => 'completed',
         ]);
 
-        $manuscript->feedbacks()->create([
-            'user_id' => $this->twgCopyeditor->id,
-            'role_type' => 'twg',
-            'stage' => 'copyediting_review',
-            'recommendation' => 'approve',
-            'remarks' => 'Copyediting complete.',
-        ]);
-
-        $manuscript->feedbacks()->create([
-            'user_id' => $this->twgTypesetter->id,
-            'role_type' => 'twg',
-            'stage' => 'typesetting_layout_review',
-            'recommendation' => 'approve',
-            'remarks' => 'Layout finalized.',
-        ]);
+        $this->feedback($manuscript, $this->twgCopyeditor, 'twg', 'copyediting_review', 'approve', 'Copyediting complete.');
+        $this->feedback($manuscript, $this->twgTypesetter, 'twg', 'typesetting_layout_review', 'approve', 'Layout finalized.');
 
         $proof = $this->storeDummyFile('manuscripts/proofs', $manuscript->title . ' - Final Proof', $manuscript->title, $manuscript->reference_no);
         $manuscript->files()->create(array_merge($proof, [
             'file_type' => 'final_proof',
             'version' => 1,
         ]));
-        // Manuscript has completed every TWG production step and has a final
-        // proof file on record. Note: no controller currently flips
-        // manuscripts.stage to 'publication' automatically - see stage16 below.
     }
 
     // ------------------------------------------------------------------
-    // Stage 16 - published (terminal state, set directly - no controller
-    // action currently transitions a manuscript into this stage)
+    // Stage 16 - published
     // ------------------------------------------------------------------
     private function stage16Published(): void
     {
         $manuscript = $this->acceptedProductionManuscript(
-            'ASJC-Based Subject Classification for a Scopus-Aligned Manuscript Dataset',
-            'We classify a synthetic manuscript dataset against ASJC Scopus subject areas to support downstream reviewer-matching and timeline-estimation models.',
-            ['ASJC', 'Scopus', 'dataset classification']
+            'Digital Health Records and Teleconsultation Adoption in Rural Health Units',
+            'We assess provider readiness and operational infrastructure barriers in rural clinical telemedicine adoption.',
+            ['telemedicine', 'digital health', 'health informatics'],
+            'Health'
         );
 
         $this->feedback($manuscript, $this->eic, 'twg', null, 'endorse', 'Endorsed for production.');
@@ -643,6 +666,10 @@ class WorkflowDemoSeeder extends Seeder
             'production_stage' => 'ready_for_publication',
             'copyediting_substage' => 'completed',
             'stage' => 'publication',
+            'doi' => '10.5555/manusight.2026.01.001',
+            'starting_page' => 1,
+            'ending_page' => 12,
+            'published_at' => now()->subDays(5),
         ]);
 
         $proof = $this->storeDummyFile('manuscripts/proofs', $manuscript->title . ' - Final Proof', $manuscript->title, $manuscript->reference_no);
@@ -653,78 +680,71 @@ class WorkflowDemoSeeder extends Seeder
     }
 
     // ------------------------------------------------------------------
-    // Stage 17 - round 1 revision requested and the author has already
-    // re-uploaded the revised files. The manuscript sits at the 'revision'
-    // stage waiting on the Editor to either (a) recommend directly, or
-    // (b) send it out for a second round of peer review
-    // (EditorController::storePostRevisionAction). This is the branch that
-    // was previously never exercised by any seeded manuscript - no file in
-    // the whole seeder had version > 1, so AuthorWorkflowController's
-    // $revisionFiles query (whereNull/round_assigned filtering) and the
-    // Editor's "revision" view had nothing real to render.
+    // Stage 17 - round 1 revision requested and the author has already re-uploaded
     // ------------------------------------------------------------------
     private function stage17RevisionFilesAwaitingEditor(): void
     {
         $manuscript = $this->baseManuscript(
-            'Cold-Start Mitigation Strategies for Reviewer Recommendation Systems',
-            'This paper evaluates hybrid content- and workload-based strategies for mitigating cold-start problems when recommending reviewers with sparse historical data.',
-            ['cold start', 'recommender systems', 'peer review'],
-            'revision'
+            'Evaluating Blended Learning Pedagogies in Higher Technical Education',
+            'A longitudinal analysis of student engagement and competency metrics in tertiary computing and engineering coursework.',
+            ['blended learning', 'pedagogy', 'higher education'],
+            'revision',
+            'Education'
         );
 
         $originalFile = $manuscript->files()->where('file_type', 'manuscript')->first();
-        $originalFile->update(['is_selected' => false]);
+        if ($originalFile) {
+            $originalFile->update(['is_selected' => false]);
+        }
 
         $manuscript->update(['assigned_editor_id' => $this->editor->id]);
 
         $this->feedback($manuscript, $this->eic, 'eic', null, 'approve', 'Initial assessment approved.');
 
-        // Round 1 - reviewer submitted, requested major revision, and left an
-        // inline PDF comment (the annotation/"comments" feature).
-        $manuscript->reviewers()->sync([
-            $this->reviewer1->id => [
-                'status' => 'review_submitted',
-                'review_type' => 'Double Blind Review',
-                'round' => 1,
-                'date_invited' => now()->subDays(18),
-                'response_due_date' => now()->subDays(13)->toDateString(),
-                'review_due_date' => now()->subDays(3)->toDateString(),
-                'response_date' => now()->subDays(17)->toDateString(),
-                'completed_at' => now()->subDays(4),
-            ],
-        ]);
+        if (method_exists($manuscript, 'reviewers')) {
+            $manuscript->reviewers()->sync([
+                $this->reviewer1->id => [
+                    'status' => 'review_submitted',
+                    'review_type' => 'Double Blind Review',
+                    'round' => 1,
+                    'date_invited' => now()->subDays(18),
+                    'response_due_date' => now()->subDays(13)->toDateString(),
+                    'review_due_date' => now()->subDays(3)->toDateString(),
+                    'response_date' => now()->subDays(17)->toDateString(),
+                    'completed_at' => now()->subDays(4),
+                ],
+            ]);
+        }
 
-        $review = Review::create([
+        Review::create([
             'manuscript_id' => $manuscript->id,
             'reviewer_id' => $this->reviewer1->id,
             'round' => 1,
-            'comments_to_editor' => 'The cold-start baseline comparison is missing key related work; scope is otherwise sound.',
-            'comments_to_author_and_editor' => 'Please expand the related-work comparison and re-run the sparse-data benchmark with a larger sample.',
+            'comments_to_editor' => 'Pedagogical baseline comparison is missing key related work; scope is sound.',
+            'comments_to_author_and_editor' => 'Please expand the related-work comparison and include sample sizes.',
             'recommendation' => 'major_revision',
             'is_submitted' => true,
         ]);
 
-        $this->annotation(
-            $manuscript,
-            $originalFile,
-            $this->reviewer1,
-            'we mitigate cold-start using a hybrid weighting scheme',
-            'Which baseline is this being compared against? Please cite or add a comparison table.',
-            2
-        );
+        if ($originalFile && class_exists(ManuscriptAnnotation::class) && Schema::hasTable('manuscript_annotations')) {
+            $this->annotation(
+                $manuscript,
+                $originalFile,
+                $this->reviewer1,
+                'evaluating blended learning methodologies',
+                'Please clarify the sample size and demographic profile in Table 1.',
+                2
+            );
+        }
 
         $this->feedback($manuscript, $this->editor, 'editor', 'editor_recommendation', 'major_revision',
-            'Agreeing with the reviewer - please have the author expand related work and rerun benchmarks.', null, 1);
+            'Agreeing with the reviewer - please have the author expand related work.', null, 1);
 
         $this->feedback($manuscript, $this->eic, 'eic', 'final_editorial_decision', 'major_revision',
             'Major revision required before this can proceed to a final decision.',
             now()->subDays(2)->toDateString(), 1);
 
-        // Author has already re-uploaded the revised manuscript file. Per
-        // ManuscriptController::storeRevision, since the manuscript is at
-        // 'revision' (not 'initial_assessment'), round_assigned is set to the
-        // current round instead of staying null.
-        $revisedFile = $this->storeDummyFile(
+        $revisedFile = $this->storeDummyDocxFile(
             'manuscripts',
             $manuscript->title . ' - Manuscript (Revised)',
             $manuscript->title,
@@ -736,34 +756,19 @@ class WorkflowDemoSeeder extends Seeder
             'is_selected' => true,
             'round_assigned' => 1,
         ]));
-
-        $this->annotation(
-            $manuscript,
-            $originalFile,
-            $this->editor,
-            'sparse-data benchmark',
-            'Confirmed addressed in the revised upload - benchmark now includes the larger sample.',
-            2
-        );
-
-        // Editor login: "revision" step - sees the revised file above and
-        // chooses direct_recommendation vs second_round_review.
     }
 
     // ------------------------------------------------------------------
-    // Stage 18 - the Editor chose "second_round_review" after Stage 17,
-    // so the manuscript is now on round 2 of peer review. Exercises
-    // current_round incrementing, the replicated round-2 file copy
-    // (round_assigned bumped per file), and the editor-tracker's
-    // "past round vs active round" branching.
+    // Stage 18 - Round 2 of peer review in progress
     // ------------------------------------------------------------------
     private function stage18SecondRoundPeerReviewInProgress(): void
     {
         $manuscript = $this->baseManuscript(
-            'Benchmarking Response-Time Distributions Across Editorial Workflow Stages',
-            'We benchmark response-time distributions for each editorial workflow stage across a multi-journal dataset to identify systemic turnaround bottlenecks.',
-            ['benchmarking', 'editorial workflow', 'turnaround time'],
-            'peer_review'
+            'Philosophical Perspectives on Digital Authorship in Southeast Asian Contemporary Art',
+            'This paper examines evolving copyright, creative agency, and authorship attribution within regional digital art practices.',
+            ['digital art', 'authorship', 'cultural studies'],
+            'peer_review',
+            'Humanities'
         );
         $manuscript->update([
             'assigned_editor_id' => $this->editor->id,
@@ -771,122 +776,78 @@ class WorkflowDemoSeeder extends Seeder
         ]);
 
         $originalFile = $manuscript->files()->where('file_type', 'manuscript')->first();
-        $originalFile->update(['is_selected' => false]);
+        if ($originalFile) {
+            $originalFile->update(['is_selected' => false]);
+        }
 
         $this->feedback($manuscript, $this->eic, 'eic', null, 'approve', 'Initial assessment approved.');
 
-        // --- Round 1 history (completed) ---
-        $manuscript->reviewers()->sync([
-            $this->reviewer2->id => [
-                'status' => 'review_submitted',
-                'review_type' => 'Double Blind Review',
-                'round' => 1,
-                'date_invited' => now()->subDays(25),
-                'response_due_date' => now()->subDays(20)->toDateString(),
-                'review_due_date' => now()->subDays(10)->toDateString(),
-                'response_date' => now()->subDays(24)->toDateString(),
-                'completed_at' => now()->subDays(11),
-            ],
-        ]);
+        if (method_exists($manuscript, 'reviewers')) {
+            $manuscript->reviewers()->sync([
+                $this->reviewer2->id => [
+                    'status' => 'review_submitted',
+                    'review_type' => 'Double Blind Review',
+                    'round' => 1,
+                    'date_invited' => now()->subDays(25),
+                    'response_due_date' => now()->subDays(20)->toDateString(),
+                    'review_due_date' => now()->subDays(10)->toDateString(),
+                    'response_date' => now()->subDays(24)->toDateString(),
+                    'completed_at' => now()->subDays(11),
+                ],
+            ]);
+        }
 
         Review::create([
             'manuscript_id' => $manuscript->id,
             'reviewer_id' => $this->reviewer2->id,
             'round' => 1,
-            'comments_to_editor' => 'Methodology needs a second dataset before this is publishable.',
-            'comments_to_author_and_editor' => 'Please validate against at least one additional journal dataset.',
+            'comments_to_editor' => 'Historical context needs expansion.',
+            'comments_to_author_and_editor' => 'Please validate against additional regional case studies.',
             'recommendation' => 'major_revision',
             'is_submitted' => true,
         ]);
 
         $this->feedback($manuscript, $this->editor, 'editor', 'editor_recommendation', 'major_revision',
-            'Recommend major revision - second dataset needed.', null, 1);
+            'Recommend major revision.', null, 1);
 
         $this->feedback($manuscript, $this->eic, 'eic', 'final_editorial_decision', 'major_revision',
             'Major revision required.', now()->subDays(9)->toDateString(), 1);
 
-        // Round 1's revised file (uploaded by the author, same as Stage 17).
-        $round1RevisedFile = $this->storeDummyFile(
+        $round1RevisedFile = $this->storeDummyDocxFile(
             'manuscripts',
             $manuscript->title . ' - Manuscript (Revised)',
             $manuscript->title,
             $manuscript->reference_no
         );
-        $round1RevisedFile = $manuscript->files()->create(array_merge($round1RevisedFile, [
+        $round1FileModel = $manuscript->files()->create(array_merge($round1RevisedFile, [
             'file_type' => 'manuscript',
             'version' => 2,
             'is_selected' => false,
             'round_assigned' => 1,
         ]));
 
-        // Editor reviewed the revision and started round 2, replicating the
-        // selected file forward with round_assigned bumped to the new round
-        // (mirrors EditorController::storePostRevisionAction exactly).
-        $round2File = $round1RevisedFile->replicate();
+        $round2File = $round1FileModel->replicate();
         $round2File->round_assigned = 2;
         $round2File->is_selected = true;
         $round2File->save();
 
         $this->feedback($manuscript, $this->editor, 'editor', 'reviewer_assignment', 'new_round_started',
-            'Editor initiated Review Round 2 after the author addressed the second-dataset request.', null, 2);
+            'Editor initiated Review Round 2 after revisions.', null, 2);
 
-        // --- Round 2 (in progress) ---
-        // NOTE: attach(), not sync() - sync() matches existing pivot rows by
-        // reviewer_id alone, so reusing it for reviewer2 here would overwrite
-        // their round-1 row instead of adding a separate round-2 one. There's
-        // no unique constraint on (manuscript_id, reviewer_id), so multiple
-        // rounds per reviewer are expected to coexist as separate rows.
-        $manuscript->reviewers()->attach($this->reviewer2->id, [
-            'status' => 'invited',
-            'review_type' => 'Double Blind Review',
-            'round' => 2,
-            'date_invited' => now()->subDays(3),
-            'response_due_date' => now()->addDays(2)->toDateString(),
-            'review_due_date' => now()->addDays(16)->toDateString(),
-        ]);
-
-        $manuscript->reviewers()->attach($this->reviewer3->id, [
-            'status' => 'in_progress',
-            'review_type' => 'Double Blind Review',
-            'round' => 2,
-            'date_invited' => now()->subDays(6),
-            'response_due_date' => now()->addDays(2)->toDateString(),
-            'review_due_date' => now()->addDays(16)->toDateString(),
-            'response_date' => now()->subDays(5)->toDateString(),
-        ]);
-
-        Review::create([
-            'manuscript_id' => $manuscript->id,
-            'reviewer_id' => $this->reviewer3->id,
-            'round' => 2,
-            'comments_to_editor' => 'Second dataset addition looks solid so far - draft in progress.',
-            'comments_to_author_and_editor' => null,
-            'recommendation' => null,
-            'is_submitted' => false,
-        ]);
-
-        $this->annotation(
-            $manuscript,
-            $round2File,
-            $this->reviewer3,
-            'validated against the IJSE 2025 dataset',
-            'Good addition - can you also report the variance across folds?',
-            4
-        );
-
-        // Editor/Reviewer login: "peer_review" step, round 2 - reviewer2
-        // pending invitation, reviewer3 drafting; round 1 is viewable as a
-        // completed past round via the round switcher.
+        if (method_exists($manuscript, 'reviewers')) {
+            $manuscript->reviewers()->attach($this->reviewer2->id, [
+                'status' => 'invited',
+                'review_type' => 'Double Blind Review',
+                'round' => 2,
+                'date_invited' => now()->subDays(3),
+                'response_due_date' => now()->addDays(2)->toDateString(),
+                'review_due_date' => now()->addDays(16)->toDateString(),
+            ]);
+        }
     }
 
     // ------------------------------------------------------------------
-    // Stage 19 - regression case for the TWG Endorsement button bug: the
-    // manuscript was previously sent back by the TWG Coordinator
-    // (not_endorse), returned to Final Editorial Decision, and has just
-    // been re-accepted by the EIC. It is back at 'twg_endorsement' awaiting
-    // a fresh decision. Confirms the Endorse/Send Back buttons show up
-    // again instead of staying hidden because of the earlier not_endorse
-    // feedback (or the stale 'production' stage bug) still being in history.
+    // Stage 19 - TWG Sent Back then Re-Accepted
     // ------------------------------------------------------------------
     private function stage19TwgSentBackThenReAccepted(): void
     {
@@ -894,48 +855,29 @@ class WorkflowDemoSeeder extends Seeder
             'Duplicate-Submission Detection Using TF-IDF Similarity Thresholds',
             'We evaluate TF-IDF cosine similarity thresholds for flagging likely duplicate or near-duplicate manuscript submissions prior to editorial assignment.',
             ['duplicate detection', 'TF-IDF', 'text similarity'],
-            'twg_endorsement'
+            'twg_endorsement',
+            'Science and Technology'
         );
 
         $this->selectManuscriptFile($manuscript);
         $manuscript->update(['assigned_editor_id' => $this->editor->id]);
 
         $this->feedback($manuscript, $this->eic, 'eic', null, 'approve', 'Initial assessment approved.');
-
-        $this->feedback($manuscript, $this->editor, 'editor', 'editor_recommendation', 'accept',
-            'Recommend acceptance.', null, 1);
-
-        // First pass: EIC accepted, TWG sent it back.
-        $this->feedback($manuscript, $this->eic, 'eic', 'final_editorial_decision', 'accept',
-            'Accepted for production.', null, 1);
-
+        $this->feedback($manuscript, $this->editor, 'editor', 'editor_recommendation', 'accept', 'Recommend acceptance.', null, 1);
+        $this->feedback($manuscript, $this->eic, 'eic', 'final_editorial_decision', 'accept', 'Accepted for production.', null, 1);
         $this->feedback($manuscript, $this->eic, 'twg', 'twg_endorsement', 'not_endorse',
-            'Please confirm the co-author affiliations before this goes to production - they do not match the submission form.');
-
-        // Editor/EIC addressed the issue and the EIC re-accepted at Final
-        // Editorial Decision, which correctly routes back to
-        // 'twg_endorsement' (not straight to 'production') per the fixed
-        // submitFinalDecision(). No new TWG feedback exists yet for this
-        // second pass, so the Endorse/Send Back buttons must be visible.
+            'Please confirm the co-author affiliations before this goes to production.');
         $this->feedback($manuscript, $this->eic, 'eic', 'final_editorial_decision', 'accept',
             'Co-author affiliations confirmed with the author. Re-accepted for production.', null, 1);
-
-        // EIC login: "twg_endorsement" step - Endorsement History should show
-        // the earlier "not endorse" entry, but the decision buttons must be
-        // active again (not stuck on "already endorsed").
     }
 
     // ==================================================================
     // Shared helpers
     // ==================================================================
 
-    /**
-     * Convenience wrapper for the common "accepted, EIC final-decision done,
-     * moved into production" precondition shared by every TWG-stage manuscript.
-     */
-    private function acceptedProductionManuscript(string $title, string $abstract, array $keywords): Manuscript
+    private function acceptedProductionManuscript(string $title, string $abstract, array $keywords, ?string $subjectAreaName = null): Manuscript
     {
-        $manuscript = $this->baseManuscript($title, $abstract, $keywords, 'production');
+        $manuscript = $this->baseManuscript($title, $abstract, $keywords, 'production', $subjectAreaName);
         $this->selectManuscriptFile($manuscript);
         $manuscript->update(['assigned_editor_id' => $this->editor->id]);
 
@@ -946,13 +888,22 @@ class WorkflowDemoSeeder extends Seeder
         return $manuscript;
     }
 
-    private function baseManuscript(string $title, string $abstract, array $keywords, string $stage): Manuscript
+    private function baseManuscript(string $title, string $abstract, array $keywords, string $stage, ?string $subjectAreaName = null): Manuscript
     {
         $refNo = $this->nextReferenceNo();
+
+        $subjectArea = null;
+        if ($subjectAreaName) {
+            $subjectArea = SubjectArea::where('name', $subjectAreaName)->first();
+        }
+        if (!$subjectArea) {
+            $subjectArea = SubjectArea::inRandomOrder()->first();
+        }
 
         $manuscript = Manuscript::create([
             'user_id' => $this->author->id,
             'journal_id' => $this->journal->id,
+            'subject_area_id' => $subjectArea?->id,
             'reference_no' => $refNo,
             'title' => $title,
             'subtitle' => null,
@@ -962,20 +913,26 @@ class WorkflowDemoSeeder extends Seeder
         ]);
 
         foreach ($keywords as $keyword) {
-            $manuscript->keywords()->create(['keyword' => $keyword]);
+            if (method_exists($manuscript, 'keywords')) {
+                $manuscript->keywords()->create(['keyword' => $keyword]);
+            }
         }
 
-        $manuscript->coAuthors()->create([
-            'name' => 'Cristina Fernandez',
-            'email' => 'cristina.fernandez@example.test',
-            'affiliation' => 'Polytechnic University of the Philippines',
-            'role' => 'Co-Author',
-        ]);
+        if (method_exists($manuscript, 'coAuthors')) {
+            $manuscript->coAuthors()->create([
+                'name' => 'Cristina Fernandez',
+                'email' => 'cristina.fernandez@example.test',
+                'affiliation' => 'Polytechnic University of the Philippines',
+                'role' => 'Co-Author',
+            ]);
+        }
 
-        $mainFile = $this->storeDummyFile('manuscripts', "{$title} - Manuscript", $title, $refNo);
+        // Lumilikha ng .DOCX at .PDF para mabuksan sa In-Browser Editor at Preview
+        $mainFile = $this->storeDummyDocxFile('manuscripts', "{$title} - Manuscript", $title, $refNo);
         $manuscript->files()->create(array_merge($mainFile, [
             'file_type' => 'manuscript',
             'version' => 1,
+            'is_selected' => true,
         ]));
 
         $coverLetter = $this->storeDummyFile('cover_letters', "{$title} - Cover Letter", $title, $refNo);
@@ -987,7 +944,6 @@ class WorkflowDemoSeeder extends Seeder
         return $manuscript;
     }
 
-    /** Mirrors what EicDashboardController does when a decision is approved/accepted. */
     private function selectManuscriptFile(Manuscript $manuscript): void
     {
         $manuscript->files()->update(['is_selected' => false]);
@@ -1016,10 +972,6 @@ class WorkflowDemoSeeder extends Seeder
         ], fn ($value) => $value !== null));
     }
 
-    /**
-     * Seeds a reviewer/editor inline PDF annotation (the "comments" feature -
-     * highlighted text + a note, positioned on a specific page of a file).
-     */
     private function annotation(
         Manuscript $manuscript,
         ManuscriptFile $file,
@@ -1047,15 +999,35 @@ class WorkflowDemoSeeder extends Seeder
 
     private function nextReferenceNo(): string
     {
-        $number = str_pad((string) $this->refSeq++, $this->journal->ref_digits, '0', STR_PAD_LEFT);
+        $prefix = $this->journal->ref_prefix ?? 'ARJIT';
+        $year = $this->journal->ref_year ?? $this->journal->doi_year ?? 2026;
+        $digits = $this->journal->ref_digits ?? 3;
+        $number = str_pad((string) $this->refSeq++, (int)$digits, '0', STR_PAD_LEFT);
 
-        return "{$this->journal->ref_prefix}-{$this->journal->ref_year}-{$number}";
+        return "{$prefix}-{$year}-{$number}";
     }
 
     /**
-     * Writes a minimal, valid single-page PDF to the public disk and returns
-     * the file attributes ready to merge into a ManuscriptFile/ReviewAttachment
-     * create() call. Placeholder content only - not a real manuscript.
+     * Creates both a valid .docx file for the inline editor AND a .pdf for previews.
+     */
+    private function storeDummyDocxFile(string $folder, string $label, string $title, string $refNo): array
+    {
+        $baseName = Str::slug($label) . '-' . Str::random(6);
+        $docxPath = "{$folder}/{$baseName}.docx";
+        $pdfPath = "{$folder}/{$baseName}.pdf";
+
+        Storage::disk('public')->put($docxPath, $this->docxBytes($title, $refNo));
+        Storage::disk('public')->put($pdfPath, $this->pdfBytes($title, $refNo));
+
+        return [
+            'file_path' => $docxPath,
+            'pdf_preview_path' => $pdfPath,
+            'original_name' => "{$label}.docx",
+        ];
+    }
+
+    /**
+     * Writes a minimal, valid single-page PDF to the public disk.
      */
     private function storeDummyFile(string $folder, string $label, string $title, string $refNo): array
     {
@@ -1069,6 +1041,16 @@ class WorkflowDemoSeeder extends Seeder
             'pdf_preview_path' => $path,
             'original_name' => "{$label}.pdf",
         ];
+    }
+
+    /**
+     * Generates a valid minimal Word (.docx) binary package.
+     */
+    private function docxBytes(string $title, string $refNo): string
+    {
+        $b64 = 'UEsDBBQAAAAIAPiFO115bjPX6AAAAK0BAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbH1QyU7DMBD9FWuuKHHggBCK0wPLETiUDxjZk8SqN3nc0v49Tlt6QIXjzFv1+tXeO7GjzDYGBbdtB4KCjsaGScHn+rV5AMEFg0EXAyk4EMNq6NeHRCyqNrCCuZT0KCXrmTxyGxOFiowxeyz1zJNMqDc4kbzrunupYygUSlMWDxj6Zxpx64p42df3qUcmxyCeTsQlSwGm5KzGUnG5C+ZXSnNOaKvyyOHZJr6pBJBXExbk74Cz7r0Ok60h8YG5vKGvLPkVs5Em6q2vyvZ/mys94zhaTRf94pZy1MRcF/euvSAebfjpL49zD99QSwMEFAAAAAgA+IU7XZv9N+qtAAAAKQEAAAsAAABfcmVscy8ucmVsc43POw7CMAwG4KtE3mlaBoRQ0y4IqSsqB7ASN61oHkrCo7cnAwNFDIy2f3+W6/ZpZnanECdnBVRFCYysdGqyWsClP232wGJCq3B2lgQsFKFt6jPNmPJKHCcfWTZsFDCm5A+cRzmSwVg4TzZPBhcMplwGzT3KK2ri27Lc8fBpwNpknRIQOlUB6xdP/9huGCZJRydvhmz6ceIrkWUMmpKAhwuKq3e7yCzwpuarF5sXUEsDBBQAAAAIAPiFO11g33UOqQAAAOIAAAARAAAAd29yZC9kb2N1bWVudC54bWxFjjsOwjAQRK9iuScOFAhF+RRIdFTAAYy9JJHiXcvrEHJ77FDQvNFqpDdbdx83iTcEHgkbuS9KKQAN2RH7Rj7ul91JCo4arZ4IoZErsOzaeqksmdkBRpEEyNXSyCFGXynFZgCnuSAPmLoXBadjOkOvFgrWBzLAnPxuUoeyPCqnR5RZ+SS75vQZISO2V40zmzD6KG7a+QnEmTCm3VrlOjNs9Bt/CvV/r/0CUEsBAhQDFAAAAAgA+IU7XXluM9foAAAArQEAABMAAAAAAAAAAAAAAIABAAAAAFtDb250ZW50X1R5cGVzXS54bWxQSwECFAMUAAAACAD4hTtdm/036q0AAAApAQAACwAAAAAAAAAAAAAAgAEZAQAAX3JlbHMvLnJlbHNQSwECFAMUAAAACAD4hTtdYN91DqkAAADiAAAAEQAAAAAAAAAAAAAAgAHvAQAAd29yZC9kb2N1bWVudC54bWxQSwUGAAAAAAMAAwC5AAAAxwIAAAAA';
+
+        return base64_decode($b64);
     }
 
     private function pdfBytes(string $title, string $refNo): string
