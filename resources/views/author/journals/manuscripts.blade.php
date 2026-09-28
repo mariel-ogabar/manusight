@@ -254,10 +254,24 @@
                                     {{ $manuscript->updated_at ? $manuscript->updated_at->format('Y-m-d') : $manuscript->created_at->format('Y-m-d') }}
                                 </td>
                                 <td class="py-4 px-3 text-right">
-                                    <a href="{{ route('author.manuscripts.stage', ['manuscript' => $manuscript->id, 'stage' => $targetRouteStage]) }}"
-                                       class="inline-flex items-center gap-1 bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition">
-                                        View Workflow
-                                    </a>
+                                <td class="py-4 px-3 text-right">
+                                    <div class="flex items-center justify-end gap-2">
+                                        <a href="{{ route('author.manuscripts.stage', ['manuscript' => $manuscript->id, 'stage' => $targetRouteStage]) }}"
+                                           class="inline-flex items-center gap-1 bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+                                            View Workflow
+                                        </a>
+
+                                        @php
+                                            $currentStage = is_object($manuscript->stage) ? $manuscript->stage->value : $manuscript->stage;
+                                            $isFullyPublished = ($currentStage === 'publication' && !is_null($manuscript->published_at));
+                                        @endphp
+
+                                        @if($isFullyPublished)
+                                            <a href="{{ route('manuscripts.certificates.index', $manuscript->id) }}" class="inline-flex items-center justify-center px-4 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-lg transition-colors">
+                                                Certificates
+                                            </a>
+                                        @endif
+                                    </div>
                                 </td>
                             </tr>
                         @empty

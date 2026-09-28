@@ -9,6 +9,13 @@
         $productionCount = (clone $allUserManuscripts)->where('stage', 'production')->count();
         $publishedCount = (clone $allUserManuscripts)->where('stage', 'publication')->count();
 
+        $publishedManuscripts = (clone $allUserManuscripts)
+            ->where('stage', 'publication')
+            ->whereNotNull('published_at')
+            ->with('journal')
+            ->orderByDesc('updated_at')
+            ->get();
+
         // Group the author's manuscripts by journal so different journals'
         // manuscripts never show up mixed together in one list.
         $journalFilter = request('journal_search');
