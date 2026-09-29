@@ -11,6 +11,7 @@ use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -69,6 +70,17 @@ class ManuscriptSubmissionMlPredictionTest extends TestCase
     private function submit(User $author, Journal $journal, string $title): void
     {
         Storage::fake('public');
+
+        // Deterministically fail every ML-service call (RF1's /predict and
+        // the four Early endpoints, plus Step A10's /models/status that
+        // MlPredictionService now checks first) instead of relying on
+        // nothing being reachable at 127.0.0.1:8001 — that stopped being
+        // true once the real FastAPI service started running locally
+        // during A10/B5 development, which silently turned this into a
+        // live integration test.
+        Http::fake([
+            rtrim(config('services.ml_service.url'), '/') . '/*' => Http::response(['status' => 'error'], 503),
+        ]);
 
         $this->actingAs($author)->post(route('manuscripts.store'), [
             'journal_id' => $journal->id,
@@ -149,6 +161,13 @@ class ManuscriptSubmissionMlPredictionTest extends TestCase
 
         $manuscript = Manuscript::where('title', 'Unassigned Journal Submission')->firstOrFail();
 
-        $this->assertEquals(0, MlPrediction::where('manuscript_id', $manuscript->id)->count());
+        // RF1 (initial_assessment) is gated on $journal->eic_id and must be
+        // skipped here. RF2/3/4/5 Early are deliberately NOT eic-gated (see
+        // ManuscriptController::store()) and are still created regardless —
+        // this assertion only covers RF1's own gate, not "zero ML rows".
+        $this->assertEquals(
+            0,
+            MlPrediction::where('manuscript_id', $manuscript->id)->where('stage', 'initial_assessment')->count()
+        );
     }
 }

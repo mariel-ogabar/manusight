@@ -93,7 +93,7 @@ class MlPredictionServiceTest extends TestCase
     {
         Http::fake([
             '*/predict' => Http::response([
-                'predicted_days' => 4.99,
+                'predicted_duration_days' => 4.99,
                 'model_version' => 'rf1_v2',
                 'used_avg_eic_duration_fallback' => true,
             ], 200),
