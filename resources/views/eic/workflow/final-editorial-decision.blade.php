@@ -393,7 +393,7 @@
                                         </div>
                                         
                                         <span class="text-xs font-semibold text-gray-500">
-                                            {{ \Carbon\Carbon::parse($feedback->created_at)->format('M d, Y - h:i A') }}
+                                           {{ \Carbon\Carbon::parse($feedback->created_at)->format('M d, Y - h:i A') }}
                                         </span>
                                     </div>
 
@@ -754,7 +754,7 @@
 
                                 <div>
                                     <label class="block text-xs font-semibold text-gray-700 mb-1">Revision Deadline *</label>
-                                    <input type="date" name="deadline" value="{{ optional($latestRevisionFeedback)->deadline ? \Carbon\Carbon::parse($latestRevisionFeedback)->deadline->format('Y-m-d') : '' }}" required class="w-full border-gray-300 rounded-xl shadow-xs text-xs font-normal text-gray-700 focus:ring-[#11244E] focus:border-[#11244E]">
+                                    <input type="date" name="deadline" value="{{ optional($latestRevisionFeedback)->deadline ? \Carbon\Carbon::parse($latestRevisionFeedback->deadline)->format('Y-m-d') : '' }}" required class="w-full border-gray-300 rounded-xl shadow-xs text-xs font-normal text-gray-700 focus:ring-[#11244E] focus:border-[#11244E]">
                                 </div>
                             </div>
                         </div>

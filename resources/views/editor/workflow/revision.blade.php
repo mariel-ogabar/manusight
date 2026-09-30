@@ -15,14 +15,14 @@
             ->orderBy('created_at', 'desc')
             ->first();
 
-        // 🟢 I-filter ang revision files ayon sa round_assigned para hiwalay kada tab
+        // 🟢 I-filter ang revision files base64_decode sa round_assigned para hiwalay kada tab
         $revisionFiles = $manuscript->files
             ->where('version', '>', 1)
             ->where('round_assigned', $round)
             ->where('is_selected', false);
         
         
-        // 🟢 I-filter ang Editor Recommendations ayon sa tinitingnan na round ($round)
+        // 🟢 I-filter ang Editor Recommendations base sa tinitingnan na round ($round)
         $editorRecommendations = $manuscript->feedbacks
             ->where('role_type', 'editor')
             ->where('round', $round)
@@ -31,7 +31,7 @@
 
         $latestEditorFeedback = $editorRecommendations->first();
 
-        // 🟢 I-filter ang EIC Feedbacks ayon sa tinitingnan na round ($round)
+        // 🟢 I-filter ang EIC Feedbacks base sa tinitingnan na round ($round)
         $eicFeedbacks = $manuscript->feedbacks
             ->where('role_type', 'eic')
             ->where('round', $round)
@@ -40,7 +40,7 @@
 
         $latestEicFeedback = $eicFeedbacks->first();
 
-        // 🟢 Lock logic batay sa kasalukuyang round
+        // 🟢 Lock logic base sa current round
         $isAcceptedForProduction = in_array($manuscript->stage, ['production']);
         
         $isRevisionSubmitted = false;
@@ -91,9 +91,20 @@
                     
                     <!-- 1. FILES FOR REVIEW -->
                     <div class="bg-white p-6 shadow sm:rounded-2xl border border-gray-200 space-y-4 border-l-4 border-l-[#11244E]">
-                        <div class="border-b pb-3">
-                            <h3 class="text-lg font-bold text-gray-900">Files for Review</h3>
-                            <p class="text-xs text-gray-500">The specific files evaluated during this peer review round.</p>
+                        <div class="border-b pb-3 flex justify-between items-center">
+                            <div>
+                                <h3 class="text-lg font-bold text-gray-900">Files for Review</h3>
+                                <p class="text-xs text-gray-500">The specific files evaluated during this peer review round.</p>
+                            </div>
+                            <!-- 🟢 TEXT COMPARISON BUTTON -->
+                            <div>
+                                <a href="{{ route('editor.manuscripts.compare', $manuscript->id) }}" class="inline-flex items-center px-3.5 py-2 bg-[#11244E] hover:bg-[#1E386B] text-white rounded-xl text-xs font-bold shadow transition space-x-1.5 cursor-pointer">
+                                    <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                                    </svg>
+                                    <span>See Text Changes</span>
+                                </a>
+                            </div>
                         </div>
 
                         <div class="space-y-3 pt-2">
@@ -142,7 +153,7 @@
                         </div>
                     </div>
 
-                    <!-- 2. EIC'S DECISION HISTORY (Revision stage lamang) -->
+                    <!-- 2. EIC'S DECISION HISTORY -->
                     <div class="bg-white p-6 shadow sm:rounded-2xl border border-gray-200 space-y-4 border-l-4 border-l-[#11244E]">
                         <div class="border-b pb-3">
                             <h3 class="text-lg font-bold text-gray-900">EIC's Decision History</h3>
@@ -177,7 +188,6 @@
                                         </div>
                                     @endif
 
-                                    <!-- 🟢 ATTACHED FILES NI EIC NA MAY PREVIEW AT DOWNLOAD -->
                                     @if($eicFeedback->file_path)
                                         @php
                                             $decodedData = json_decode($eicFeedback->file_path, true);
@@ -233,7 +243,7 @@
                         </div>
                     </div>
 
-                    <!-- 3. SUBMITTED AUTHOR REVISIONS (Kasamang Author Message) -->
+                    <!-- 3. SUBMITTED AUTHOR REVISIONS -->
                     <div class="bg-white p-6 shadow sm:rounded-2xl border border-gray-200 space-y-4 border-l-4 border-l-[#11244E]">
                         <div class="border-b pb-3">
                             <h3 class="text-lg font-bold text-gray-900">Submitted Author Revisions</h3>
@@ -276,7 +286,6 @@
                                                         </div>
                                                     </div>
 
-                                                    <!-- 🟢 PREVIEW & DOWNLOAD PARA SA REVISION FILES -->
                                                     <div class="flex items-center space-x-3 flex-shrink-0">
                                                         <a href="{{ route('manuscripts.preview', [$manuscript->id, $revFile->id]) }}" class="text-gray-400 hover:text-indigo-600 transition" title="Preview File">
                                                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -292,7 +301,6 @@
                                             @endforeach
                                         </div>
 
-                                        <!-- 🟢 EXPANDABLE AUTHOR MESSAGE / REMARKS -->
                                         @php
                                             $batchFeedback = $authorFeedbacks->first(function($fb) use ($uploadBatchTime) {
                                                 return $fb->created_at->format('Y-m-d H:i') === $uploadBatchTime;
@@ -310,7 +318,6 @@
                                                     </svg>
                                                 </button>
 
-                                                <!-- Expandable Message Content -->
                                                 <div x-show="showAuthorMsg" x-transition class="mt-2 p-3 bg-white border border-gray-200/80 rounded-xl text-xs text-gray-700 whitespace-pre-line leading-relaxed shadow-xs font-medium">
                                                     {{ $batchFeedback->remarks }}
                                                 </div>
@@ -331,7 +338,6 @@
                 <div class="lg:col-span-1 space-y-6">
                     
                     @if(!$isRevisionSubmitted && $revisionFiles->count() > 0 && $round == $manuscript->current_round)
-                        <!-- CREATE NEW REVIEW ROUND BOX -->
                         <div class="bg-white p-6 shadow sm:rounded-2xl border border-gray-200 space-y-4 border-l-4 border-l-[#11244E]">
                             <div>
                                 <h3 class="text-base font-bold text-gray-900">Require Another Review?</h3>
