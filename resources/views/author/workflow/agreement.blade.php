@@ -115,6 +115,19 @@
                           class="space-y-4">
                         @csrf
 
+                        <!-- License Selection / Desisyon UI Field -->
+                        <div class="space-y-1.5 pt-1">
+                            <label for="license" class="block text-xs font-semibold text-gray-700">
+                                Choose Publication License <span class="text-red-500">*</span>
+                            </label>
+                            <select name="license" id="license" required class="w-full text-xs rounded-xl border-gray-300 shadow-xs focus:ring-[#11244E] focus:border-[#11244E]">
+                                <option value="" disabled selected>Select a license type...</option>
+                                <option value="CC BY (Creative Commons Attribution)">CC BY (Creative Commons Attribution)</option>
+                                <option value="CC BY-NC (Creative Commons Attribution-NonCommercial)">CC BY-NC (Creative Commons Attribution-NonCommercial)</option>
+                                <option value="All Rights Reserved">All Rights Reserved</option>
+                            </select>
+                        </div>
+
                         <div class="flex items-start space-x-3 pt-2">
 
                             <input type="checkbox"
@@ -132,6 +145,12 @@
                         </div>
 
                         @error('agree_terms')
+                            <p class="text-red-600 text-xs mt-1">
+                                {{ $message }}
+                            </p>
+                        @enderror
+
+                        @error('license')
                             <p class="text-red-600 text-xs mt-1">
                                 {{ $message }}
                             </p>

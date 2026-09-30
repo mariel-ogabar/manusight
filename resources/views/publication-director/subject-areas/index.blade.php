@@ -91,7 +91,7 @@
                 <h3 class="text-xl font-bold text-gray-900">Add Subject Area</h3>
                 <p class="text-xs text-gray-500 mt-0.5">Create a new classification category.</p>
             </div>
-            <form action="{{ route('publication-director.subject-areas.store') }}" method="POST" class="p-6 space-y-4">
+            <form action="{{ route('publication-director.subject-areas.store') }}" method="POST" class="p-6">
                 @csrf
                 <div>
                     <label class="block text-xs font-semibold text-gray-700 uppercase mb-1">Subject Area Name</label>

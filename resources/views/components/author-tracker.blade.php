@@ -17,8 +17,8 @@
 
     // ALAMIN KUNG APRUBADO NA BA NG EIC ANG INITIAL ASSESSMENT
     $latestEicFeedback = $manuscript->feedbacks->where('role_type', 'eic')->sortByDesc('created_at')->first();
-    $isApproved = $latestEicFeedback && 
-                  isset($latestEicFeedback->recommendation) && 
+    $isApproved = $latestEicFeedback &&
+                  isset($latestEicFeedback->recommendation) &&
                   $latestEicFeedback->recommendation === 'approve';
 
     // MAPPING NG DATABASE STAGE PATUNGO SA MAX ALLOWED INDEX (Berde / Unlocked)
@@ -30,7 +30,7 @@
     }
 
     $dbStageToMaxIndex = [
-        'initial_assessment'     => 0, 
+        'initial_assessment'     => 0,
         'agreement_confirmation' => 1,
         'peer_review'            => 2,
         'editor_assignment'      => 2,
@@ -40,7 +40,7 @@
     ];
 
     $maxAllowedIndex = $dbStageToMaxIndex[$effectiveStage] ?? 0;
-    
+   
     // Siguraduhing umabot sa index 2 (Review) ang unlocked kapag nasa revision, editor_assignment, o peer_review
     if (in_array($currentDbStage, ['peer_review', 'revision', 'editor_assignment'])) {
         $maxAllowedIndex = 2;
@@ -51,36 +51,45 @@
 @endphp
 
 <!-- Manuscript Header & Metadata na may Shadow at Walang Accent Border sa Kaliwa -->
-<div class="bg-white p-6 shadow sm:rounded-2xl border border-gray-200 space-y-3 mb-6 relative">
-    <div class="space-y-2">
-        <h1 class="text-xl font-bold tracking-tight text-gray-900">{{ $manuscript->title ?? 'Untitled Manuscript' }}</h1>
+<div class="bg-white p-6 shadow sm:rounded-2xl border border-gray-200 mb-6 relative flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
+    
+    <!-- Left Side: Title and Metadata -->
+    <div class="space-y-3">
+        <div class="space-y-2">
+            <h1 class="text-xl font-bold tracking-tight text-gray-900">{{ $manuscript->title ?? 'Untitled Manuscript' }}</h1>
 
-        <div class="flex flex-wrap items-center gap-y-1.5 gap-x-4 text-gray-500 text-xs pt-1">
-            <div class="inline-flex items-center gap-1">
-                <svg class="w-3.5 h-3.5 text-gray-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-                <span class="font-mono font-semibold text-gray-700">{{ $manuscript->reference_no }}</span>
+            <div class="flex flex-wrap items-center gap-y-1.5 gap-x-4 text-gray-500 text-xs pt-1">
+                <div class="inline-flex items-center gap-1">
+                    <svg class="w-3.5 h-3.5 text-gray-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    <span class="font-mono font-semibold text-gray-700">{{ $manuscript->reference_no }}</span>
+                </div>
+
+                <div class="inline-flex items-center gap-1">
+                    <span class="text-gray-400">Category:</span>
+                    <span class="font-medium text-gray-700">{{ $manuscript->journal->title ?? 'Unassigned' }}</span>
+                </div>
+
+                <div class="inline-flex items-center gap-1 text-blue-600 font-medium bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100 capitalize">
+                    <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    {{ ucfirst(str_replace('_', ' ', $currentDbStage)) }}
+                </div>
             </div>
 
-            <div class="inline-flex items-center gap-1">
-                <span class="text-gray-400">Category:</span>
-                <span class="font-medium text-gray-700">{{ $manuscript->journal->title ?? 'Unassigned' }}</span>
-            </div>
-
-            <div class="inline-flex items-center gap-1 text-blue-600 font-medium bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100 capitalize">
-                <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                {{ ucfirst(str_replace('_', ' ', $currentDbStage)) }}
+            <div class="flex items-center gap-4 text-gray-400 text-[11px] pt-0.5">
+                <span>Submitted: {{ $manuscript->created_at->format('n/j/Y') }}</span>
+                <span>•</span>
+                <span>Updated: {{ $manuscript->updated_at->format('n/j/Y') }}</span>
             </div>
         </div>
+    </div>
 
-        <div class="flex items-center gap-4 text-gray-400 text-[11px] pt-0.5">
-            <span>Submitted: {{ $manuscript->created_at->format('n/j/Y') }}</span>
-            <span>•</span>
-            <span>Updated: {{ $manuscript->updated_at->format('n/j/Y') }}</span>
-        </div>
+    <!-- Right Side: Timeline Estimation Modal Component (Pulled from Editor Tracker) -->
+    <div class="flex-shrink-0">
+        <x-timeline-estimation-modal :manuscript="$manuscript" />
     </div>
 </div>
 

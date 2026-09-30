@@ -12,19 +12,19 @@
             ->where('manuscript_id', $manuscript->id)
             ->where('user_id', Auth::id())
             ->where('stage', 'editor_recommendation')
-            ->where('round', $round) 
+            ->where('round', $round)
             ->first();
             
         $isEditorSubmitted = $isAcceptedForProduction || !is_null($existingEditorFeedback);
 
         $roundReviews = $manuscript->reviews->where('round', $round);
-        $targetFile = $manuscript->files->where('round_assigned', $round)->where('file_type', 'manuscript')->first() 
-            ?? $manuscript->files->where('file_type', 'manuscript')->first() 
+        $targetFile = $manuscript->files->where('round_assigned', $round)->where('file_type', 'manuscript')->first()
+            ?? $manuscript->files->where('file_type', 'manuscript')->first()
             ?? $manuscript->files->first();
     @endphp
 
     <div class="py-6 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full font-sans text-xs space-y-6">
-        
+       
         <div class="space-y-2 text-left">
             <a href="{{ route('editor.dashboard') }}" class="inline-flex items-center text-xs font-semibold text-gray-500 hover:text-[#11244E] transition-colors">
                 ← Back to Dashboard
@@ -38,7 +38,7 @@
             <!-- ================= END TRACKER ================= -->
 
             <x-round-tabs :manuscript="$manuscript" :stage="$stage" :round="$round" />
-            
+           
             @if(session('success'))
                 <div class="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center space-x-3 text-emerald-800 text-xs font-semibold shadow-xs">
                     <svg class="w-5 h-5 text-emerald-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -59,11 +59,11 @@
                 <input type="hidden" name="round" value="{{ $round }}">
 
                 <!-- EQUAL SPLIT COLUMNS LAYOUT (50/50 Width) -->
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
-                    
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+                   
                     <!-- LEFT COLUMN: Files for Review & Reference Panel -->
                     <div class="space-y-6 flex flex-col">
-                        
+                       
                         <!-- FILES FOR REVIEW -->
                         <div class="bg-white p-6 shadow sm:rounded-2xl border border-gray-200 space-y-4 border-l-4 border-l-[#11244E]">
                             <div class="border-b pb-3">
@@ -77,13 +77,13 @@
                                         <div class="flex items-center space-x-3">
                                             <div class="text-gray-400 flex-shrink-0">
                                                 <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                                         d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
                                             </div>
                                             <div class="min-w-0">
                                                 <div class="flex items-center space-x-2">
                                                     <span class="font-bold text-gray-900 text-xs break-all">
-                                                        {{ $file->original_name ?: basename($file->file_path) }}
+                                                        {{ $file->originalname ?: basename($file->file_path) }}
                                                     </span>
                                                     <span class="px-2.5 py-0.5 text-[10px] font-bold bg-gray-100 text-gray-600 rounded-full uppercase">
                                                         {{ str_replace('_', ' ', $file->file_type) }}
@@ -129,7 +129,6 @@
                             <div class="space-y-4 pt-2 overflow-y-auto flex-1 pr-1">
                                 @forelse($roundReviews as $review)
                                     @php
-                                        // 🟢 SURIIN KUNG MAYROONG KAHIT ISANG ANNOTATION ANG REVIEWER NA ITO
                                         $hasAnnotations = false;
                                         if ($targetFile) {
                                             $hasAnnotations = App\Models\ManuscriptAnnotation::where('manuscript_id', $manuscript->id)
@@ -158,7 +157,6 @@
                                             </span>
                                         </div>
 
-                                        <!-- 🟢 LALABAS LANG KUNG MAY TARGET FILE AT MAY KAHIT ISANG ANNOTATION ANG REVIEWER -->
                                         @if($targetFile && $hasAnnotations)
                                             <div>
                                                 <a href="{{ route('manuscripts.annotate', [$manuscript->id, $targetFile->id]) }}?reviewer_id={{ $review->reviewer_id }}" class="text-xs font-semibold text-[#11244E] hover:underline inline-flex items-center gap-1">
@@ -171,7 +169,7 @@
                                             <span class="text-[10px] font-bold text-amber-900 uppercase block mb-1">Comments to Editor:</span>
                                             <p class="text-xs text-amber-800 select-all font-medium">{{ $review->comments_to_editor ?: 'None' }}</p>
                                         </div>
-                                        
+                                       
                                         <div class="bg-amber-50 p-3 rounded-xl border border-amber-200/60">
                                             <span class="text-[10px] font-bold text-amber-900 uppercase block mb-1">Comments to Author:</span>
                                             <div class="text-xs text-amber-800 max-h-32 overflow-y-auto select-all font-medium">
@@ -179,7 +177,6 @@
                                             </div>
                                         </div>
 
-                                        <!-- Reviewer Attachments Section -->
                                         @if(method_exists($review, 'attachments') && $review->attachments->count() > 0)
                                             <div class="mt-3 pt-3 border-t border-gray-100 space-y-2">
                                                 <span class="text-[10px] font-bold text-gray-500 uppercase block">Reviewer Attachments:</span>
@@ -190,10 +187,9 @@
                                                                 <div class="text-gray-400 flex-shrink-0">
                                                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
                                                                 </div>
-                                                                <span class="font-bold text-gray-900 text-xs break-all">{{ $att->original_name ?: basename($att->file_path) }}</span>
+                                                                <span class="font-bold text-gray-900 text-xs break-all">{{ $att->originalname ?: basename($att->file_path) }}</span>
                                                             </div>
 
-                                                            <!-- Preview at Download Icons -->
                                                             <div class="flex items-center space-x-3 flex-shrink-0">
                                                                 <a href="{{ route('manuscripts.preview', [$manuscript->id, $att->id]) }}?type=reviewer_attachment" class="text-gray-400 hover:text-indigo-600 transition" title="Preview File">
                                                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -222,44 +218,42 @@
                     </div>
 
                     <!-- RIGHT COLUMN: Decision Field & Large Text Editor Box -->
-                    <div class="space-y-6 flex flex-col">
-                        <div class="bg-white p-6 shadow sm:rounded-2xl border border-gray-200 space-y-4 sticky top-6 border-l-4 border-l-[#11244E] flex-1 flex flex-col justify-between">
-                            <div class="space-y-4">
-                                <div class="border-b pb-3">
-                                    <h3 class="text-lg font-bold text-gray-900">Decision Recommendation</h3>
-                                    <p class="text-xs text-gray-500">Submit your decision recommendation. Consolidate reviewers' comments. Draft Decision Letter.</p>
-                                </div>
+                    <div class="space-y-6">
+                        <div class="bg-white p-6 shadow sm:rounded-2xl border border-gray-200 space-y-4 sticky top-6">
+                            <div class="border-b pb-3">
+                                <h3 class="text-lg font-bold text-gray-900">Decision Recommendation</h3>
+                                <p class="text-xs text-gray-500">Submit your decision recommendation. Consolidate reviewers' comments. Draft Decision Letter.</p>
+                            </div>
 
-                                @if($isAcceptedForProduction)
-                                    <div class="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center space-x-3 text-emerald-800 text-xs font-semibold shadow-xs">
-                                        <svg class="w-5 h-5 text-emerald-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                                        <span>This manuscript has already been accepted for production.</span>
-                                    </div>
+                            @if($isAcceptedForProduction)
+                                <div class="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center space-x-3 text-emerald-800 text-xs font-semibold shadow-xs">
+                                    <svg class="w-5 h-5 text-emerald-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                    <span>This manuscript has already been accepted for production.</span>
+                                </div>
+                            @endif
+
+                            <!-- Decision Field Dropdown -->
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 mb-1">Editorial Recommendation *</label>
+                                <select name="editor_recommendation" class="w-full rounded-xl border-gray-200 shadow-xs focus:border-[#11244E] focus:ring-[#11244E] text-xs outline-none bg-white py-2.5 {{ $isEditorSubmitted ? 'bg-gray-100 text-gray-500 cursor-not-allowed' : '' }}" {{ $isEditorSubmitted ? 'disabled' : 'required' }}>
+                                    <option value="">Select Recommendation</option>
+                                    <option value="accept" {{ ($isEditorSubmitted && $existingEditorFeedback->recommendation == 'accept') ? 'selected' : '' }}>Accept</option>
+                                    <option value="minor_revision" {{ ($isEditorSubmitted && $existingEditorFeedback->recommendation == 'minor_revision') ? 'selected' : '' }}>Minor Revision</option>
+                                    <option value="major_revision" {{ ($isEditorSubmitted && $existingEditorFeedback->recommendation == 'major_revision') ? 'selected' : '' }}>Major Revision</option>
+                                    <option value="decline" {{ ($isEditorSubmitted && $existingEditorFeedback->recommendation == 'decline') ? 'selected' : '' }}>Decline</option>
+                                </select>
+                                @if($isEditorSubmitted && $existingEditorFeedback)
+                                    <input type="hidden" name="editor_recommendation" value="{{ $existingEditorFeedback->recommendation }}">
                                 @endif
+                            </div>
 
-                                <!-- Decision Field Dropdown -->
-                                <div>
-                                    <label class="block text-xs font-bold text-gray-700 mb-1">Editorial Recommendation *</label>
-                                    <select name="editor_recommendation" class="w-full rounded-xl border-gray-200 shadow-xs focus:border-[#11244E] focus:ring-[#11244E] text-xs outline-none bg-white py-2.5 {{ $isEditorSubmitted ? 'bg-gray-100 text-gray-500 cursor-not-allowed' : '' }}" {{ $isEditorSubmitted ? 'disabled' : 'required' }}>
-                                        <option value="">Select Recommendation</option>
-                                        <option value="accept" {{ ($isEditorSubmitted && $existingEditorFeedback->recommendation == 'accept') ? 'selected' : '' }}>Accept</option>
-                                        <option value="minor_revision" {{ ($isEditorSubmitted && $existingEditorFeedback->recommendation == 'minor_revision') ? 'selected' : '' }}>Minor Revision</option>
-                                        <option value="major_revision" {{ ($isEditorSubmitted && $existingEditorFeedback->recommendation == 'major_revision') ? 'selected' : '' }}>Major Revision</option>
-                                        <option value="decline" {{ ($isEditorSubmitted && $existingEditorFeedback->recommendation == 'decline') ? 'selected' : '' }}>Decline</option>
-                                    </select>
-                                    @if($isEditorSubmitted && $existingEditorFeedback)
-                                        <input type="hidden" name="editor_recommendation" value="{{ $existingEditorFeedback->recommendation }}">
-                                    @endif
-                                </div>
-
-                                <!-- Central Text Editor Box -->
-                                <div>
-                                    <label class="block text-xs font-bold text-gray-700 mb-1">Decision Letter Recommendation *</label>
-                                    <textarea name="editor_comments" rows="14" class="w-full rounded-xl border-gray-200 shadow-xs focus:border-[#11244E] focus:ring-[#11244E] text-xs outline-none p-3 bg-white leading-relaxed font-mono resize-none" {{ $isEditorSubmitted ? 'disabled' : 'required' }}>{{ $isEditorSubmitted ? $existingEditorFeedback->remarks : '' }}</textarea>
-                                    @if($isEditorSubmitted && $existingEditorFeedback)
-                                        <input type="hidden" name="editor_comments" value="{{ $existingEditorFeedback->remarks }}">
-                                    @endif
-                                </div>
+                            <!-- Dynamic Height Textarea (Auto-resize without scrollbar) -->
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 mb-1">Decision Letter Recommendation *</label>
+                                <textarea name="editor_comments" rows="3" oninput="this.style.height = ''; this.style.height = this.scrollHeight + 'px'" class="w-full rounded-xl border-gray-200 shadow-xs focus:border-[#11244E] focus:ring-[#11244E] text-xs outline-none p-3 bg-white leading-relaxed font-mono resize-none overflow-hidden" {{ $isEditorSubmitted ? 'disabled' : 'required' }}>{{ $isEditorSubmitted ? $existingEditorFeedback->remarks : '' }}</textarea>
+                                @if($isEditorSubmitted && $existingEditorFeedback)
+                                    <input type="hidden" name="editor_comments" value="{{ $existingEditorFeedback->remarks }}">
+                                @endif
                             </div>
 
                             <!-- Action Button -->
@@ -289,3 +283,14 @@
         </div>
     </div>
 </x-app-layout>
+
+<script>
+    // Awtomatikong mag-a-adjust ang height ng textarea kapag nag-load o nag-type ang user
+    window.addEventListener('DOMContentLoaded', () => {
+        const textarea = document.querySelector('textarea[name="editor_comments"]');
+        if (textarea) {
+            textarea.style.height = 'auto';
+            textarea.style.height = textarea.scrollHeight + 'px';
+        }
+    });
+</script>

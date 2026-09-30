@@ -23,7 +23,7 @@
          which visitors here never see. -->
     <header class="bg-white border-b border-gray-100 sticky top-0 z-30">
         <div class="w-full px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-4">
-            <a href="{{ route('public.journals.index') }}" class="flex items-center gap-3 min-w-0">
+            <a href="{{ route('public.journals.index') }}" class="flex items-center gap-2 min-w-0">
                 <img src="{{ asset('images/logo.png') }}" class="w-8 h-8 object-contain flex-shrink-0" alt="Manusight logo">
                 <div class="min-w-0 leading-tight">
                     <span class="block font-serif font-bold text-[#1F2B4D] tracking-tight text-base sm:text-lg truncate">Manusight</span>

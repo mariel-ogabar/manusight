@@ -446,9 +446,9 @@
                     @csrf
                     <input type="hidden" name="decision" value="approve">
 
-                    <!-- SEKSIYON NG HIERARCHY NG FILES NA MAY CHECKBOXES -->
-                    <div class="p-6 overflow-y-auto flex-1 space-y-2">
-                        <div class="border border-gray-200 rounded-xl p-4 space-y-4 bg-gray-50/50 max-h-72 overflow-y-auto">
+                    <!-- SEKSIYON NG HIERARCHY NG FILES NA WALA NA YUNG DOBLE/PANLABAS NA BOX -->
+                    <div class="p-6 overflow-y-auto flex-1 space-y-4">
+                        <div class="space-y-4 max-h-72 overflow-y-auto pr-1">
                             @php 
                                 $groupedFiles = $manuscript->files->groupBy('file_type');
                             @endphp
@@ -474,7 +474,7 @@
                                         </a>
                                     </div>
 
-                                    <!-- OLDER VERSIONS (Hierarchy style sa ibaba, indented na may linya) -->
+                                    <!-- OLDER VERSIONS -->
                                     @foreach($olderFiles as $oldFile)
                                         <div class="ml-6 pl-4 border-l-2 border-gray-200 flex items-center justify-between py-1">
                                             <label class="flex items-center space-x-2 cursor-pointer flex-1">
