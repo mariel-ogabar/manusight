@@ -19,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => RoleMiddleware::class,
             'prevent-back-history' => PreventBackHistory::class,
+            'ml.export' => \App\Http\Middleware\VerifyMlExportToken::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

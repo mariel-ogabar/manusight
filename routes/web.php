@@ -28,6 +28,9 @@ use App\Http\Controllers\Editor\EditorController;
 
 use App\Http\Controllers\ReviewerController;
 use App\Http\Controllers\PublicController;
+
+use App\Http\Controllers\Internal\MlExportController;
+
 use Illuminate\Support\Facades\Storage;
 
 
@@ -409,5 +412,8 @@ Route::middleware('auth')->group(function () {
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
+
+Route::middleware('ml.export')
+    ->get('/internal/ml-export/{model}', [MlExportController::class, 'export']);
 
 require __DIR__.'/auth.php';
