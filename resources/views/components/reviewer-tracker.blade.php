@@ -55,32 +55,44 @@
     }
 @endphp
 
-<!-- Top Header & Metadata Info -->
-<div class="bg-white p-6 shadow-sm sm:rounded-2xl border border-gray-200 mb-6 flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
-    <div>
-        <h1 class="text-xl font-bold tracking-tight text-gray-900">{{ $manuscript->title }}</h1>
-        <div class="flex flex-wrap items-center gap-y-1.5 gap-x-4 text-gray-500 text-xs pt-2">
-            <div class="inline-flex items-center gap-1 font-mono font-semibold text-gray-700">
-                📄 {{ $manuscript->reference_no }}
-            </div>
-            <div class="inline-flex items-center gap-1">
-                <span class="text-gray-400">Category:</span>
-                <span class="font-medium text-gray-700">{{ $manuscript->journal->title ?? 'Environmental Science' }}</span>
-            </div>
-            <div class="inline-flex items-center gap-1">
-                <span>📅 Submitted: {{ $manuscript->created_at->format('n/j/Y') }}</span>
+<!-- Manuscript Header & Metadata matching your exact layout -->
+<div class="bg-white p-6 shadow sm:rounded-2xl border border-gray-200 mb-6 relative flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
+    
+    <!-- Left Side: Title and Metadata -->
+    <div class="space-y-3">
+        <div class="space-y-2">
+            <h1 class="text-xl font-bold tracking-tight text-gray-900">{{ $manuscript->title ?? 'Untitled Manuscript' }}</h1>
+
+            <div class="flex flex-wrap items-center gap-y-1.5 gap-x-4 text-gray-500 text-xs pt-1">
+                <div class="inline-flex items-center gap-1">
+                    <svg class="w-3.5 h-3.5 text-gray-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    <span class="font-mono font-semibold text-gray-700">{{ $manuscript->reference_no }}</span>
+                </div>
+
+                <div class="inline-flex items-center gap-1">
+                    <span class="text-gray-400">Category:</span>
+                    <span class="font-medium text-gray-700">{{ $manuscript->journal->title ?? 'Environmental Science' }}</span>
+                </div>
+
+                <div class="inline-flex items-center gap-1 text-blue-600 font-medium bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100 uppercase">
+                    <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    Reviewer Portal Stage: {{ ucfirst($activeCurrentStage) }}
+                </div>
             </div>
         </div>
     </div>
-    <div class="flex items-center gap-3">
+
+    <!-- Right Side: Timeline Estimation Modal Component -->
+    <div class="flex-shrink-0">
         <x-timeline-estimation-modal :manuscript="$manuscript" />
-        <span class="px-3 py-1 text-xs font-semibold rounded-full bg-blue-50 text-blue-700 border border-blue-100 uppercase">
-            Reviewer Portal Stage: {{ ucfirst($activeCurrentStage) }}
-        </span>
     </div>
 </div>
 
-<!-- Tracker Bar -->
+<!-- Stepper Navigation -->
 <div class="py-2">
     <div class="flex items-center justify-between max-w-3xl mx-auto">
         @foreach($stages as $key => $label)
