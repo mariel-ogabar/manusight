@@ -1,62 +1,91 @@
 <x-app-layout>
-    <div class="py-6 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full relative">
+    <!-- Main Container Wrapper -->
+    <div class="max-w-[1200px] mx-auto w-full py-6 px-4 sm:px-6 lg:px-8 font-sans text-xs space-y-6">
 
+        <!-- Success Flash Message Banner -->
         @if(session('success'))
-            <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded-xl relative shadow-sm mb-6">
+            <div class="p-4 bg-green-50 text-green-600 rounded-xl shadow-xs border border-green-200">
                 {{ session('success') }}
             </div>
         @endif
 
+        <!-- Error Flash Message Banner -->
         @if(session('error'))
-            <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-xl relative shadow-sm mb-6">
+            <div class="rounded-2xl bg-red-50 border border-red-200 text-red-800 px-5 py-4 shadow-xs">
                 {{ session('error') }}
             </div>
         @endif
 
+        <!-- Warning Flash Message Banner -->
         @if(session('warning'))
-            <div class="bg-amber-100 border border-amber-400 text-amber-800 px-4 py-3 rounded-xl relative shadow-sm mb-6">
+            <div class="rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 px-5 py-4 shadow-xs">
                 {{ session('warning') }}
             </div>
         @endif
 
-        <!-- Header -->
-        <div class="mb-6 text-left">
-            <a href="{{ route('publication-director.dashboard') }}" class="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#11244E] transition-colors mb-2">
+        <!-- Header & Navigation Section -->
+        <div>
+            <a href="{{ route('publication-director.dashboard') }}" class="inline-flex items-center text-xs text-gray-500 hover:text-gray-900 mb-2 transition">
                 ← Back to Dashboard
             </a>
-            <h1 class="text-3xl font-bold text-[#11244E]">Publication Issues</h1>
-            <p class="text-gray-500 mt-1 text-sm">
+            <h1 class="text-xl font-bold text-[#11244E]">Publication Issues</h1>
+            <p class="text-xs text-gray-600 mt-0.5">
                 Pick a journal to assemble ready-for-publication manuscripts into volume/issue batches and publish them.
             </p>
         </div>
 
-        <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-            <table class="min-w-full divide-y divide-gray-200">
-                <thead class="bg-gray-50">
-                    <tr>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Journal</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Issues</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Ready for Publication</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
-                    </tr>
-                </thead>
-                <tbody class="bg-white divide-y divide-gray-200">
-                    @forelse($journals as $journal)
-                        <tr class="hover:bg-gray-50 cursor-pointer" onclick="window.location='{{ route('publication-director.publication-issues.journal', $journal) }}'">
-                            <td class="px-6 py-4 whitespace-nowrap text-sm font-semibold text-gray-900">{{ $journal->title }}</td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ $journal->publication_issues_count }}</td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ $unassignedCounts->get($journal->id, 0) }}</td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                                <a href="{{ route('publication-director.publication-issues.journal', $journal) }}" class="text-blue-600 hover:text-blue-900" onclick="event.stopPropagation()">View Issues</a>
-                            </td>
+        <!-- Table Container Section -->
+        <div class="space-y-4">
+            <div class="border border-gray-200 rounded-2xl bg-white overflow-hidden shadow-xs">
+                <table class="w-full divide-y divide-gray-100 border-collapse table-auto">
+                    <thead>
+                        <tr class="border-b border-gray-100 text-[11px] font-bold text-gray-400 uppercase tracking-wider bg-white">
+                            <th class="px-6 py-3 text-center border-r border-gray-100">
+                                Journal
+                            </th>
+                            <th class="px-6 py-3 text-center border-r border-gray-100">
+                                Issues
+                            </th>
+                            <th class="px-6 py-3 text-center border-r border-gray-100">
+                                Ready for Publication
+                            </th>
+                            <th class="px-6 py-3 text-center">
+                                Actions
+                            </th>
                         </tr>
-                    @empty
-                        <tr>
-                            <td colspan="4" class="px-6 py-4 text-center text-gray-500">No journals found.</td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-100 text-xs">
+                        @forelse($journals as $journal)
+                            <tr class="hover:bg-gray-50 transition cursor-pointer" onclick="window.location='{{ route('publication-director.publication-issues.journal', $journal) }}'">
+                                <td class="px-6 py-4 font-semibold text-gray-900 text-center border-r border-gray-100">
+                                    {{ $journal->title }}
+                                </td>
+                                <td class="px-6 py-4 text-gray-500 font-mono text-center border-r border-gray-100">
+                                    {{ $journal->publication_issues_count }}
+                                </td>
+                                <td class="px-6 py-4 text-gray-500 font-mono text-center border-r border-gray-100">
+                                    {{ $unassignedCounts->get($journal->id, 0) }}
+                                </td>
+                                <td class="px-6 py-4 font-medium text-center">
+                                    <div class="inline-flex items-center justify-center gap-2">
+                                        <a href="{{ route('publication-director.publication-issues.journal', $journal) }}" 
+                                           class="border border-blue-200 text-blue-600 hover:bg-blue-50 px-3 py-1.5 rounded-xl font-semibold inline-flex items-center transition"
+                                           onclick="event.stopPropagation()">
+                                            View Issues
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="4" class="px-6 py-10 text-center text-gray-500">
+                                    No journals found.
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
         </div>
 
     </div>

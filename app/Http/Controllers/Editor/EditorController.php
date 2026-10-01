@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use App\Models\Manuscript;
 use App\Models\User;
 use App\Models\EditorialFeedback;
@@ -14,6 +15,7 @@ use Illuminate\Validation\Rule;
 use App\Traits\ConvertsDocumentsToPdf;
 use App\Models\Journal;
 use App\Models\MlPrediction;
+use App\Services\ManuscriptDiffService;
 
 class EditorController extends Controller
 {
@@ -100,12 +102,12 @@ class EditorController extends Controller
 
             if ($stage === 'editor_recommendation' && !$hasReviewers && !$hasSubmittedReviews) {
                 return redirect()->route('editor.manuscripts.stage', [$manuscript, 'reviewer_assignment', $round])
-                                 ->with('error', 'This stage is locked until reviewers are assigned or reviews are submitted.');
+                               ->with('error', 'This stage is locked until reviewers are assigned or reviews are submitted.');
             }
 
             if ($stage === 'revision' && !$isEicRequestedRevision && $manuscript->stage !== 'revision' && !$isAcceptedForProduction) {
                 return redirect()->route('editor.manuscripts.stage', [$manuscript, 'reviewer_assignment', $round])
-                                 ->with('error', 'Revision stage is currently locked.');
+                               ->with('error', 'Revision stage is currently locked.');
             }
         } elseif ($isPastRound && !$isAcceptedForProduction) {
             $roundHasReviewers = $manuscript->reviewers()->wherePivot('round', $round)->exists();
@@ -115,7 +117,7 @@ class EditorController extends Controller
             if ($stage === 'revision' && !$roundHasFeedback && !$roundHasReviews) {
                 $fallback = $roundHasReviewers ? 'editor_recommendation' : 'reviewer_assignment';
                 return redirect()->route('editor.manuscripts.stage', [$manuscript, $fallback, $round])
-                                 ->with('error', 'This stage was not reached in Round ' . $round);
+                               ->with('error', 'This stage was not reached in Round ' . $round);
             }
         }
 
@@ -679,7 +681,7 @@ class EditorController extends Controller
             ]);
 
             return redirect()->route('editor.manuscripts.stage', [$manuscript, 'reviewer_assignment', $nextRound])
-                             ->with('success', "Successfully initiated Round {$nextRound}. Selected files are queued. You may now assign reviewers for this round.");
+                           ->with('success', "Successfully initiated Round {$nextRound}. Selected files are queued. You may now assign reviewers for this round.");
         }
     }
 
@@ -706,5 +708,62 @@ class EditorController extends Controller
 
         return redirect()->route('editor.manuscripts.stage', [$manuscript, 'reviewer_assignment', $manuscript->current_round])
             ->with('success', 'Successfully initiated Round ' . $manuscript->current_round . '. You can now assign reviewers for this round.');
+    }
+
+    /**
+     * Compare revised manuscript text against the previous version using sebastian/diff.
+     */
+    public function compareRevision(Manuscript $manuscript, ManuscriptDiffService $diffService)
+    {
+        /** @var User $user */
+        $user = Auth::user();
+        if ($manuscript->assigned_editor_id !== $user->id && !$user->hasRole('eic')) {
+            abort(403, 'Unauthorized access to this manuscript workflow.');
+        }
+
+        $originalText = $manuscript->original_text ?? '';
+        $revisedText  = $manuscript->revised_text ?? '';
+
+        $originalFile = $manuscript->files->where('version', 1)->first();
+        $latestRevision = $manuscript->files->where('version', '>', 1)->sortByDesc('version')->first();
+
+        // Helper function para basahin ang plain text mula sa .docx file
+        $readDocxText = function($filePath) {
+            $fullPath = Storage::disk('public')->path($filePath);
+            if (!file_exists($fullPath)) return '';
+            
+            $zip = new \ZipArchive();
+            if ($zip->open($fullPath) === TRUE) {
+                $xmlContent = $zip->getFromName('word/document.xml');
+                $zip->close();
+                if ($xmlContent) {
+                    // Alisin ang XML tags at kunin ang plain text
+                    return strip_tags(str_replace('</w:p>', "\n", $xmlContent));
+                }
+            }
+            return '';
+        };
+
+        if (empty($originalText) && $originalFile && Storage::disk('public')->exists($originalFile->file_path)) {
+            $ext = strtolower(pathinfo($originalFile->file_path, PATHINFO_EXTENSION));
+            if ($ext === 'docx') {
+                $originalText = $readDocxText($originalFile->file_path);
+            } else {
+                $originalText = Storage::disk('public')->get($originalFile->file_path);
+            }
+        }
+
+        if (empty($revisedText) && $latestRevision && Storage::disk('public')->exists($latestRevision->file_path)) {
+            $ext = strtolower(pathinfo($latestRevision->file_path, PATHINFO_EXTENSION));
+            if ($ext === 'docx') {
+                $revisedText = $readDocxText($latestRevision->file_path);
+            } else {
+                $revisedText = Storage::disk('public')->get($latestRevision->file_path);
+            }
+        }
+
+        $diffHtml = $diffService->compareTexts($originalText, $revisedText);
+
+        return view('editor.workflow.comparison', compact('manuscript', 'diffHtml'));
     }
 }

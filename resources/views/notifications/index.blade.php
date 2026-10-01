@@ -2,7 +2,26 @@
 
     @php
         try {
-            $notifications = auth()->user()->notifications;
+            $query = auth()->user()->notifications();
+            
+            $sort = request('sort', 'newest');
+            if ($sort === 'oldest') {
+                $query->oldest();
+            } else {
+                $query->latest();
+            }
+
+            $search = request('search');
+            if ($search) {
+                $notifications = $query->get()->filter(function ($notification) use ($search) {
+                    $title = $notification->data['title'] ?? '';
+                    $message = $notification->data['message'] ?? '';
+                    return stripos($title, $search) !== false || stripos($message, $search) !== false;
+                });
+            } else {
+                $notifications = $query->get();
+            }
+
             $unreadCount = auth()->user()->unreadNotifications->count();
         } catch (\Exception $e) {
             $notifications = collect();
@@ -10,44 +29,69 @@
         }
     @endphp
 
-    <div class="py-10 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto w-full space-y-1">
+    <div class="max-w-[1200px] mx-auto w-full py-6 px-4 sm:px-6 lg:px-8 font-sans text-xs space-y-6">
 
-        <a href="{{ route('dashboard') }}" class="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#11244E] transition-colors mb-4">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-            </svg>
-            Back to Dashboard
-        </a>
-        
-        <!-- Header Section & Mark All As Read -->
-        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div>
-                <h1 class="text-3xl font-bold text-[#11244E]">Notifications</h1>
-                <p class="text-gray-500 mt-1 text-sm">{{ $unreadCount }} unread notifications</p>
+        <!-- Back Navigation Link -->
+        <div>
+            <a href="{{ route('dashboard') }}" class="inline-flex items-center text-xs text-gray-500 hover:text-gray-900 mb-2 transition">
+                ← Back to Dashboard
+            </a>
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                    <h1 class="text-xl font-bold text-[#11244E]">Notifications</h1>
+                    <p class="text-xs text-gray-600 mt-0.5">{{ $unreadCount }} unread notifications</p>
+                </div>
+                
+                @if($unreadCount > 0)
+                    <form action="{{ route('notifications.read-all') ?? route('notifications.markAllRead') ?? '#' }}" method="POST">
+                        @csrf
+                        <button type="submit" class="text-blue-600 hover:text-blue-800 font-semibold text-xs transition cursor-pointer">
+                            Mark all as read
+                        </button>
+                    </form>
+                @endif
             </div>
-            
-            @if($unreadCount > 0)
-                <form action="{{ route('notifications.read-all') ?? route('notifications.markAllRead') ?? '#' }}" method="POST">
-                    @csrf
-                    <button type="submit" class="text-blue-600 hover:text-blue-800 font-semibold text-sm transition cursor-pointer">
-                        Mark all as read
-                    </button>
-                </form>
-            @endif
         </div>
 
+        <!-- Search Bar and Filter Bar -->
+        <form method="GET" action="{{ route('notifications.index') }}" class="flex flex-col sm:flex-row gap-3 items-center justify-between">
+            <div class="relative w-full">
+                <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-gray-400">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                </span>
+                <input type="text" name="search" value="{{ request('search') }}" placeholder="Search notifications..." class="w-full pl-9 pr-4 py-2 bg-white border border-gray-300 rounded-xl text-xs focus:outline-none focus:border-[#11244E] focus:ring-1 focus:ring-[#11244E] transition shadow-xs">
+            </div>
+
+            <div class="flex items-center gap-2 w-full sm:w-auto justify-end flex-shrink-0">
+                <div class="relative flex items-center">
+                    <span class="absolute left-3 pointer-events-none text-gray-400">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
+                        </svg>
+                    </span>
+                    <select name="sort" id="sort" onchange="this.form.submit()" class="bg-white border border-gray-300 rounded-xl text-xs pl-9 pr-8 py-2 focus:outline-none focus:border-[#11244E] focus:ring-1 focus:ring-[#11244E] transition cursor-pointer shadow-xs min-w-[140px]">
+                        <option value="newest" {{ request('sort', 'newest') === 'newest' ? 'selected' : '' }}>Newest first</option>
+                        <option value="oldest" {{ request('sort') === 'oldest' ? 'selected' : '' }}>Oldest first</option>
+                    </select>
+                </div>
+                @if(request('search') || request('sort'))
+                    <a href="{{ route('notifications.index') }}" class="text-xs text-gray-500 hover:text-gray-700 underline px-1">Reset</a>
+                @endif
+            </div>
+        </form>
+
         <!-- Notifications Container (Single Card with Divide-y) -->
-        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm divide-y divide-gray-100 overflow-hidden">
+        <div class="bg-white rounded-2xl border border-gray-200 shadow-xs divide-y divide-gray-100 overflow-hidden">
             
             @forelse($notifications as $notification)
                 @php
                     $isUnread = $notification->unread();
                     
-                    // Default Icon & Color Styles
                     $iconBg = 'bg-blue-50';
                     $iconText = 'text-blue-600';
                     
-                    // Dynamic styling batay sa type o nilalaman ng notification data
                     $type = $notification->data['type'] ?? 'info';
                     $title = strtolower($notification->data['title'] ?? '');
                     $message = strtolower($notification->data['message'] ?? '');
@@ -84,15 +128,15 @@
                     <!-- Content (Title & Message) -->
                     <div class="flex-1 space-y-1">
                         @if(isset($notification->data['title']))
-                            <h3 class="text-sm font-bold text-gray-900">
+                            <h3 class="text-xs font-bold text-gray-900">
                                 {{ $notification->data['title'] }}
                             </h3>
                         @endif
-                        <p class="text-sm text-gray-700 leading-relaxed font-medium">
+                        <p class="text-xs text-gray-700 leading-relaxed font-medium">
                             {{ $notification->data['message'] ?? 'You have a new update regarding your manuscript.' }}
                         </p>
                         
-                        <div class="flex items-center gap-2 pt-1 text-xs text-gray-400">
+                        <div class="flex items-center gap-2 pt-1 text-[11px] text-gray-400">
                             <span>📅</span>
                             <span>{{ $notification->created_at->diffForHumans() }}</span>
                         </div>
@@ -105,7 +149,7 @@
                         @else
                             <span class="w-2.5 h-2.5 rounded-full bg-gray-300 flex-shrink-0"></span>
                         @endif
-                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-gray-300 group-hover:text-blue-600 transition" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-gray-300 group-hover:text-blue-600 transition" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
                         </svg>
                     </div>
@@ -119,8 +163,8 @@
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/>
                         </svg>
                     </div>
-                    <p class="text-gray-800 font-bold text-sm">No notifications found.</p>
-                    <p class="text-gray-400 text-xs">You're all caught up! New manuscript updates will appear here.</p>
+                    <p class="text-gray-800 font-bold text-xs">No notifications found.</p>
+                    <p class="text-gray-400 text-[11px]">You're all caught up! New manuscript updates will appear here.</p>
                 </div>
             @endforelse
 
