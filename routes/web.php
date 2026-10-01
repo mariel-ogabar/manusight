@@ -28,6 +28,9 @@ use App\Http\Controllers\Editor\EditorController;
 
 use App\Http\Controllers\ReviewerController;
 use App\Http\Controllers\PublicController;
+
+use App\Http\Controllers\Internal\MlExportController;
+
 use Illuminate\Support\Facades\Storage;
 
 
@@ -243,6 +246,9 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
         Route::post('/manuscripts/{manuscript}/recommendation', [EditorController::class, 'storeRecommendation'])->name('manuscripts.recommendation');
         Route::post('/manuscripts/{manuscript}/post-revision', [EditorController::class, 'storePostRevisionAction'])->name('manuscripts.post-revision');
         Route::post('/manuscripts/{manuscript}/workflow/new-review-round', [EditorController::class, 'startNextReviewRound'])->name('manuscripts.new-review-round');
+        
+        // Added: Text comparison route for manuscript revisions
+        Route::get('/manuscripts/{manuscript}/compare-revision', [EditorController::class, 'compareRevision'])->name('manuscripts.compare');
     });
 
    // TWG ROUTES
@@ -409,5 +415,8 @@ Route::middleware('auth')->group(function () {
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
+
+Route::middleware('ml.export')
+    ->get('/internal/ml-export/{model}', [MlExportController::class, 'export']);
 
 require __DIR__.'/auth.php';

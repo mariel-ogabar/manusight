@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
-        <title>{{ config('app.name', 'MANUSIGHT') }}</title>
+        <title>{{ config('app.name', 'Manusight') }}</title>
 
         <!-- Fonts -->
         <link rel="preconnect" href="https://fonts.bunny.net">
@@ -53,12 +53,12 @@
 
             <!-- Sidebar -->
             <aside id="sidebar" class="fixed top-0 left-0 z-50 w-[280px] bg-[#11244E] text-white min-h-screen transform -translate-x-full transition-transform duration-300 ease-in-out flex flex-col shadow-2xl">
-
-                <!-- Sidebar Header -->
-                <div class="flex items-center justify-between px-6 py-5 bg-white border-b border-gray-200">
-                    <div class="flex items-center gap-3">
+                
+                <!-- Sidebar Header with matched h-14 height -->
+                <div class="flex items-center justify-between px-6 h-14 bg-white border-b border-gray-200">
+                    <div class="flex items-center gap-1">
                         <img src="{{ asset('images/logo.png') }}" class="w-8 h-8 object-contain" alt="Logo">
-                        <h1 class="font-bold tracking-widest text-lg text-[#11244E]">MANUSIGHT</h1>
+                        <h1 class="font-serif font-bold tracking-tight text-lg text-[#11244E]">Manusight</h1>
                     </div>
 
                     <button id="closeSidebar" class="text-gray-500 hover:text-gray-800 p-1.5 rounded-lg hover:bg-gray-100 transition-colors duration-200 focus:outline-none cursor-pointer">
@@ -67,9 +67,9 @@
                         </svg>
                     </button>
                 </div>
-
-                <!-- Sidebar User Info -->
-                <div class="px-6 py-6 border-b border-white/10">
+        
+                <!-- Sidebar User Info (Thinner box padding, original font size) -->
+                <div class="px-6 py-3 border-b border-white/15">
                     <div class="flex items-center gap-3">
                         <div class="w-10 h-10 rounded-full bg-white/10 border border-white/20 flex items-center justify-center font-bold text-sm uppercase">
                             {{ $user ? substr($user->first_name, 0, 1) : 'U' }}
@@ -85,10 +85,8 @@
                                     Publication Director
                                 @elseif($user && $user->hasRole('eic'))
                                     Editor-in-Chief
-                                @elseif($user && $user->hasRole('twg_coordinator'))
+                                @elseif($user && $user->hasAnyRole(['twg_coordinator', 'twg_member']))
                                     TWG Coordinator
-                                @elseif($user && $user->hasRole('twg_member'))
-                                    TWG Member
                                 @elseif($user && $user->hasRole('editor'))
                                     Section Editor
                                 @elseif($user && $user->hasRole('reviewer'))
@@ -100,9 +98,9 @@
                         </div>
                     </div>
                 </div>
-
-                <!-- Navigation -->
-                <nav class="flex-1 px-4 py-6 space-y-1.5 overflow-y-auto flex flex-col">
+        
+                <!-- Navigation (Dynamic inclusion based on role) -->
+                <nav class="flex-1 px-4 py-4 space-y-1.5 overflow-y-auto flex flex-col">
                     @if(Auth::check())
                         @php $currentUser = Auth::user(); @endphp
 
@@ -121,13 +119,12 @@
                         @endif
                     @endif
                 </nav>
-
-                <!-- Logout -->
-                <div class="px-4 py-6 border-t border-white/10">
+        
+                <!-- Logout (Thinner box padding, original font size) -->
+                <div class="px-4 py-3 border-t border-white/15">
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
-
-                        <button type="submit" class="flex items-center gap-3 w-full px-4 py-3 text-gray-300 hover:bg-white/10 hover:text-white rounded-xl font-medium text-sm transition-all duration-200 cursor-pointer">
+                        <button type="submit" class="flex items-center gap-3 w-full px-4 py-2 text-gray-300 hover:bg-white/10 hover:text-white rounded-xl font-medium text-sm transition-all duration-200 cursor-pointer">
                             <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
                             </svg>
@@ -142,19 +139,19 @@
             <div class="flex-1 min-h-screen flex flex-col">
 
                 <!-- Top Navigation -->
-                <header class="bg-white border-b border-gray-200 sticky top-0 z-30 h-[72px] flex items-center justify-between px-4 sm:px-6">
-
-                    <!-- Left: Menu & Mobile Logo -->
-                    <div class="flex items-center gap-4 sm:gap-6">
-                        <button id="openSidebar" class="text-gray-500 hover:text-gray-800 bg-gray-50 hover:bg-gray-100 p-2 rounded-lg transition-colors duration-200 focus:outline-none cursor-pointer">
+                <header class="bg-white border-b border-gray-200 sticky top-0 z-30 h-14 flex items-center justify-between px-4 sm:px-6">
+                    
+                    <!-- Left: Menu & Mobile Logo with tighter gap -->
+                    <div class="flex items-center gap-3 sm:gap-4">
+                        <button id="openSidebar" class="text-gray-500 hover:text-gray-800 p-2 rounded-lg transition-colors duration-200 focus:outline-none cursor-pointer">
                             <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
                             </svg>
                         </button>
-
-                        <div class="flex items-center gap-3">
+                        
+                        <div class="flex items-center gap-1">
                             <img src="{{ asset('images/logo.png') }}" class="w-8 h-8 object-contain" alt="Logo">
-                            <h1 class="font-bold text-[#11244E] tracking-widest text-base sm:text-lg">MANUSIGHT</h1>
+                            <h1 class="font-serif font-bold text-[#11244E] tracking-tight text-base sm:text-lg">Manusight</h1>
                         </div>
                     </div>
 
@@ -295,7 +292,7 @@
 
                                         <button type="submit" class="w-full flex items-center gap-3 px-3 py-2.5 text-gray-600 hover:bg-red-50 hover:text-red-600 rounded-xl font-medium text-xs transition-colors cursor-pointer">
                                             <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
                                             </svg>
 
                                             <span>Log Out</span>

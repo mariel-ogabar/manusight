@@ -38,6 +38,7 @@ return [
     'ml_service' => [
         'url' => env('ML_SERVICE_URL', 'http://127.0.0.1:8001'),
         'timeout' => env('ML_SERVICE_TIMEOUT', 3),
+        'export_token' => env('ML_EXPORT_TOKEN'),
+        'admin_token' => env('ML_ADMIN_TOKEN'),
     ],
-
 ];

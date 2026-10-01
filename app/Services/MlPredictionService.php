@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Models\HistoricalBaseline;
 use App\Models\MlPrediction;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -10,6 +12,69 @@ use App\Models\Manuscript;
 
 class MlPredictionService
 {
+    /**
+     * Step B5 — readiness-check + baseline-fallback, Early models only
+     * (section 7 scope: RF1 and the four *Recalc methods are untouched).
+     *
+     * Polls the Python service's /models/status (added in Step A10),
+     * cached for a few minutes so a burst of submissions doesn't hit it
+     * once per manuscript. Any failure to reach or parse it — timeout,
+     * non-2xx, service down — is treated as NOT_READY rather than
+     * bubbling up, so a flaky ML service degrades to the historical
+     * baseline instead of breaking the caller.
+     */
+    private function isEarlyModelReady(string $registryModelName): bool
+    {
+        try {
+            $status = Cache::remember('ml_models_status', now()->addMinutes(5), function () {
+                $response = Http::timeout(config('services.ml_service.timeout', 3))
+                    ->get(rtrim(config('services.ml_service.url'), '/') . '/models/status');
+
+                return $response->successful() ? $response->json() : [];
+            });
+
+            return ($status[$registryModelName]['status'] ?? null) === 'READY';
+        } catch (Throwable $e) {
+            Log::warning('MlPredictionService: /models/status check failed — treating as NOT_READY.', [
+                'model' => $registryModelName,
+                'error' => $e->getMessage(),
+            ]);
+
+            return false;
+        }
+    }
+
+    /**
+     * Writes the ml:recalculate-baselines-computed mean_days for this stage
+     * into the prediction row, tagged with a synthetic model_version so it
+     * is never confused with a real trained model's output downstream.
+     *
+     * If no baseline row exists yet for this stage (e.g. very early in the
+     * system's life, before enough manuscripts have closed that stage),
+     * the row is left completely untouched — same fail-safe posture as
+     * every other branch in this service — rather than writing a 0 or a
+     * guessed value that would look like a real estimate to the author.
+     */
+    private function applyHistoricalBaseline(MlPrediction $prediction, string $stage): void
+    {
+        $baseline = HistoricalBaseline::where('stage', $stage)->first();
+
+        if (! $baseline || $baseline->mean_days === null || $baseline->sample_size < 1) {
+            Log::info('MlPredictionService: no historical baseline available yet for this stage — leaving prediction row untouched.', [
+                'ml_prediction_id' => $prediction->id,
+                'stage' => $stage,
+            ]);
+
+            return;
+        }
+
+        $prediction->update([
+            'predicted_days' => round((float) $baseline->mean_days, 2),
+            'model_version' => 'historical_baseline_v1',
+            'predicted_at' => now(),
+        ]);
+    }
+
     /**
      * Call the FastAPI /predict endpoint for the given RF-1 placeholder
      * row and fill in predicted_days/predicted_at/model_version on
@@ -69,6 +134,11 @@ class MlPredictionService
      */
     public function predictProductionEarly(MlPrediction $prediction): void
     {
+        if (! $this->isEarlyModelReady('rf4_early')) {
+            $this->applyHistoricalBaseline($prediction, 'production');
+            return;
+        }
+
         $features = $prediction->input_features ?? [];
 
         try {
@@ -176,6 +246,11 @@ class MlPredictionService
      */
     public function predictPeerReviewEarly(MlPrediction $prediction): void
     {
+        if (! $this->isEarlyModelReady('rf2_early')) {
+            $this->applyHistoricalBaseline($prediction, 'peer_review');
+            return;
+        }
+
         $features = $prediction->input_features ?? [];
 
         try {
@@ -236,6 +311,11 @@ class MlPredictionService
      */
     public function predictRevisionEarly(MlPrediction $prediction): void
     {
+        if (! $this->isEarlyModelReady('rf3_early')) {
+            $this->applyHistoricalBaseline($prediction, 'revision');
+            return;
+        }
+
         $features = $prediction->input_features ?? [];
 
         try {
@@ -438,6 +518,11 @@ class MlPredictionService
      */
     public function predictPublicationEarly(MlPrediction $prediction): void
     {
+        if (! $this->isEarlyModelReady('rf5_early')) {
+            $this->applyHistoricalBaseline($prediction, 'publication');
+            return;
+        }
+
         $features = $prediction->input_features ?? [];
 
         try {

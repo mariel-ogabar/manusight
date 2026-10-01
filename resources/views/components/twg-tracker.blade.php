@@ -13,12 +13,7 @@
     );
     $maxAllowedIndex = $maxAllowedIndex === false ? 0 : $maxAllowedIndex;
 
-    // Per-role access: Coordinator/EIC can click through to every unlocked
-    // stage. A plain TWG Member can only click into the production stage(s)
-    // they're actually assigned to on this manuscript — mirrors the guard
-    // in TwgController::show(). Non-production stages (Role Assignment,
-    // Final Proof, Ready for Publication) stay Coordinator/EIC-only, same
-    // as before.
+    // Per-role access: Coordinator/EIC can click through to every unlocked stage.
     $twgUser = auth()->user();
     $isCoordinatorForJournal = $manuscript->journal
         && $manuscript->journal->twg_coordinator_id === $twgUser->id;
@@ -28,70 +23,90 @@
     $isAssignedTypesetterUser = $twgUser->id === $manuscript->assigned_typesetter_id;
 @endphp
  
-<div class="bg-white p-6 shadow sm:rounded-lg flex justify-between items-center mb-6">
-    <div>
-        <h3 class="text-xl font-bold text-gray-900">{{ $manuscript->title }}</h3>
-        <p class="text-xs text-gray-500 mt-1 flex items-center space-x-3">
-            <span>Ref: {{ $manuscript->reference_no }}</span>
-            <span>{{ $manuscript->journal->title ?? '' }}</span>
-        </p>
+<!-- Manuscript Header & Metadata na may Shadow at Walang Accent Border sa Kaliwa -->
+<div class="bg-white p-6 shadow sm:rounded-2xl border border-gray-200 mb-6 relative flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
+    
+    <!-- Left Side: Title and Metadata -->
+    <div class="space-y-3">
+        <div class="space-y-2">
+            <h1 class="text-xl font-bold tracking-tight text-gray-900">{{ $manuscript->title ?? 'Untitled Manuscript' }}</h1>
+
+            <div class="flex flex-wrap items-center gap-y-1.5 gap-x-4 text-gray-500 text-xs pt-1">
+                <div class="inline-flex items-center gap-1">
+                    <svg class="w-3.5 h-3.5 text-gray-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    <span class="font-mono font-semibold text-gray-700">{{ $manuscript->reference_no }}</span>
+                </div>
+
+                <div class="inline-flex items-center gap-1">
+                    <span class="text-gray-400">Category:</span>
+                    <span class="font-medium text-gray-700">{{ $manuscript->journal->title ?? 'Unassigned' }}</span>
+                </div>
+
+                <div class="inline-flex items-center gap-1 text-indigo-700 font-medium bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-100 uppercase text-[10px]">
+                    <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    TWG Production Stage
+                </div>
+            </div>
+        </div>
     </div>
-    <div class="flex items-center gap-3">
+
+    <!-- Right Side: Timeline Estimation Modal Component -->
+    <div class="flex-shrink-0">
         <x-timeline-estimation-modal :manuscript="$manuscript" />
-        <span class="px-3 py-1 text-xs font-semibold rounded-full bg-indigo-100 text-indigo-800 uppercase">
-            TWG Production Stage
-        </span>
     </div>
 </div>
  
-<div class="bg-white p-6 shadow sm:rounded-lg overflow-x-auto mb-6">
-    <div class="flex items-center justify-between min-w-[600px]">
+<!-- Stepper Navigation -->
+<div class="py-2">
+    <div class="flex items-center justify-between max-w-4xl mx-auto">
         @foreach($stages as $key => $label)
             @php
                 $index = array_search($key, $stagesKeys);
                 $isUnlocked = $index <= $maxAllowedIndex;
                 $isCurrent = ($key === $activeCurrentStage);
 
-                $hasStageAccess = $isPrivilegedViewer || match ($key) {
+                $hasStageAccess = $isPrivilegedViewer || match($key) {
                     'copyediting_review'        => $isAssignedCopyeditor,
                     'typesetting_layout_review' => $isAssignedTypesetterUser,
                     default                     => false,
                 };
 
-                // Three states, not two:
-                // 1. Not yet unlocked (workflow hasn't reached this stage) — plain div, no link at all.
-                // 2. Unlocked but no permission — STILL a real link, so clicking it hits
-                //    TwgController::show(), which redirects back with a clear
-                //    "you don't have permission" flash message instead of doing nothing.
-                // 3. Unlocked and has access — normal active link.
                 $isPermissionRestricted = $isUnlocked && !$hasStageAccess;
             @endphp
-            <div class="flex items-center space-x-2">
-                @if($isUnlocked)
-                    <a href="{{ route('twg.manuscripts.stage', [$manuscript, $key]) }}"
-                       class="flex flex-col items-center group"
-                       @if($isPermissionRestricted) title="You don't have permission to access this stage." @endif>
-                        <div class="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm transition
-                            {{ $isPermissionRestricted
-                                ? 'bg-gray-200 text-gray-500 group-hover:bg-gray-300'
-                                : ($isCurrent ? 'bg-indigo-900 text-white ring-4 ring-indigo-100' : 'bg-emerald-600 text-white hover:bg-emerald-700') }}">
-                            {{ $index + 1 }}
-                        </div>
-                        <span class="text-xs mt-1 text-center font-semibold
-                            {{ $isPermissionRestricted ? 'text-gray-400' : ($isCurrent ? 'text-indigo-900' : 'text-gray-700') }}">
-                            {{ $label }}
-                        </span>
-                    </a>
-                @else
-                    <div class="flex flex-col items-center opacity-50 cursor-not-allowed" title="This stage hasn't been reached yet.">
-                        <div class="w-10 h-10 rounded-full bg-gray-200 text-gray-500 flex items-center justify-center font-bold text-sm">{{ $index + 1 }}</div>
-                        <span class="text-xs mt-1 text-center text-gray-400">{{ $label }}</span>
+
+            @if($isUnlocked)
+                <a href="{{ route('twg.manuscripts.stage', [$manuscript, $key]) }}"
+                   class="flex flex-col items-center group cursor-pointer"
+                   @if($isPermissionRestricted) title="You don't have permission to access this stage." @endif>
+                    <div class="w-8 h-8 rounded-full border flex items-center justify-center text-xs font-semibold transition
+                        {{ $isPermissionRestricted
+                            ? 'bg-gray-200 text-gray-500 border-gray-300 group-hover:bg-gray-300'
+                            : ($isCurrent ? 'border-[#11244E] text-[#11244E] bg-white shadow-xs font-bold' : 'border-emerald-600 bg-emerald-600 text-white') }}">
+                        {{ $index + 1 }}
                     </div>
-                @endif
-                @if(!$loop->last)
-                    <div class="w-16 h-0.5 {{ $index < $maxAllowedIndex ? 'bg-emerald-600' : 'bg-gray-200' }}"></div>
-                @endif
-            </div>
+                    <span class="text-[11px] text-center max-w-[80px] leading-tight mt-1.5 font-semibold
+                        {{ $isPermissionRestricted ? 'text-gray-400' : ($isCurrent ? 'font-bold text-[#11244E]' : 'text-emerald-600') }}">
+                        {{ $label }}
+                    </span>
+                </a>
+            @else
+                <div class="flex flex-col items-center opacity-60 cursor-not-allowed" title="This stage hasn't been reached yet.">
+                    <div class="w-8 h-8 rounded-full border border-gray-300 text-gray-400 flex items-center justify-center font-semibold text-xs shadow-xs">
+                        {{ $index + 1 }}
+                    </div>
+                    <span class="text-[11px] font-medium text-gray-400 text-center max-w-[80px] leading-tight mt-1.5">
+                        {{ $label }}
+                    </span>
+                </div>
+            @endif
+
+            @if(!$loop->last)
+                <div class="flex-1 h-[1px] {{ $index < $maxAllowedIndex ? 'bg-emerald-600' : 'bg-gray-200' }} mx-3 -mt-5"></div>
+            @endif
         @endforeach
     </div>
 </div>
