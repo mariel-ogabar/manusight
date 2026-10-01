@@ -10,27 +10,25 @@
         </div>
     </x-slot>
 
+
     <div class="max-w-7xl mx-auto w-full py-6 px-4 sm:px-6 lg:px-8 space-y-6 font-sans text-xs" x-data="{ openForwardModal: false, openReturnModal: false, openApproveModal: false, openRevertModal: false }">
 
         <!-- Back to Dashboard -->
         <a href="{{ auth()->user()->hasRole('twg_coordinator') ? route('twg.journals.manuscripts', $manuscript->journal_id) : route('twg.dashboard') }}"
            class="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#11244E] transition-colors mb-2">
-
             <svg xmlns="http://www.w3.org/2000/svg"
                  class="w-3.5 h-3.5 mr-1"
                  fill="none"
                  viewBox="0 0 24 24"
                  stroke="currentColor">
-
                 <path stroke-linecap="round"
                       stroke-linejoin="round"
                       stroke-width="2"
                       d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-
             </svg>
-
             Back to Dashboard
         </a>
+
 
         @php
             $substageBadgeColors = match($copyeditingSubstage) {
@@ -93,6 +91,7 @@
             };
         @endphp
 
+
         <div class="space-y-6">
 
             @if(session('success'))
@@ -113,6 +112,7 @@
                 :viewingStage="$stage"
             />
 
+
             @if($statusMessage)
                 <div class="flex items-start justify-between gap-3 px-4 py-3 rounded-xl border text-xs font-medium {{ $statusBannerClasses }}">
                     <div class="flex items-start gap-3">
@@ -128,6 +128,7 @@
                     @endif
                 </div>
             @endif
+
 
             <!-- MAIN CONTENT -->
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -157,7 +158,7 @@
                                         <div>
                                             <div class="flex items-center space-x-2">
                                                 <a href="{{ route('manuscripts.preview', [$manuscript->id, $file->id]) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 text-xs hover:underline">
-                                                    {{ $file->originalname ?: basename($file->file_path) }}
+                                                    {{ $file->original_name ?: basename($file->file_path) }}
                                                 </a>
                                                 <span class="px-2 py-0.5 text-[10px] font-bold bg-gray-200 text-gray-700 rounded uppercase">{{ str_replace('_', ' ', $file->file_type) }}</span>
                                             </div>
@@ -195,6 +196,7 @@
                         </div>
                     </div>
                     @endif
+
 
                     <!-- COPYEDITOR: UPLOAD & MARK AS READY -->
                     @if($isAssignedCopyeditor && ($manuscript->production_stage ?? '') === 'copyediting_review' && $copyeditingSubstage === 'awaiting_copyeditor')
@@ -241,6 +243,7 @@
                         </div>
                     @endif
 
+
                     <!-- TWG COPYEDITOR: RETURN HISTORY -->
                     @php
                         $returnHistory = $copyeditingHistory->where('recommendation', 'return_to_twg')->values();
@@ -275,6 +278,7 @@
                         </div>
                     @endif
 
+
                     <!-- TWG COORDINATOR: MANUSCRIPT READY FOR REVIEW -->
                     @if($isCoordinator && in_array($copyeditingSubstage, ['in_review', 'author_responded'], true))
                         <div class="bg-white p-6 shadow-xs rounded-2xl border border-gray-200 border-l-4 border-l-[#11244E] space-y-4">
@@ -305,7 +309,7 @@
                                         <div>
                                             <div class="flex items-center space-x-2">
                                                 <a href="{{ route('manuscripts.preview', [$manuscript->id, $copyeditedFile->id]) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 text-xs hover:underline">
-                                                    {{ $copyeditedFile->originalname ?: basename($copyeditedFile->file_path) }}
+                                                    {{ $copyeditedFile->original_name ?: basename($copyeditedFile->file_path) }}
                                                 </a>
                                                 <span class="px-2 py-0.5 text-[10px] font-bold bg-gray-200 text-gray-700 rounded uppercase">Copyedited</span>
                                             </div>
@@ -363,6 +367,7 @@
                         </div>
                     @endif
 
+
                     <!-- PRODUCTION DETAILS -->
                     @if($isCoordinator)
                     <div class="bg-white p-6 shadow-xs rounded-2xl border border-gray-200 border-l-4 border-l-[#11244E] space-y-4">
@@ -400,6 +405,7 @@
                     </div>
                     @endif
 
+
                     <!-- COPYEDITOR NOTES HISTORY -->
                     @if($isCoordinator && $copyeditorNoteHistory->where('remarks', '!=', null)->where('remarks', '!=', '')->isNotEmpty())
                         <div class="bg-white p-6 shadow-xs rounded-2xl border border-gray-200 border-l-4 border-l-[#11244E] space-y-4">
@@ -426,6 +432,7 @@
                             </div>
                         </div>
                     @endif
+
 
                     <!-- AUTHOR REVIEW HISTORY -->
                     @if($isCoordinator && $authorFeedbackHistory->isNotEmpty())
@@ -460,6 +467,7 @@
                         </div>
                     @endif
 
+
                     <!-- APPROVAL NOTES -->
                     @if($isCoordinator && $copyeditingApprovalNote && $copyeditingApprovalNote->remarks)
                         <div class="bg-white p-6 shadow-xs rounded-2xl border border-gray-200 border-l-4 border-l-[#11244E] space-y-4">
@@ -475,6 +483,7 @@
                     @endif
 
                 </div>
+
 
                 <!-- RIGHT -->
                 <div class="space-y-4">
@@ -527,6 +536,7 @@
                             </p>
                         </div>
                     @endif
+
 
                     <div class="bg-white p-6 shadow-xs rounded-2xl border border-gray-200 space-y-4">
 
@@ -659,6 +669,7 @@
 
         </div>
 
+
         <!-- ================= FORWARD TO AUTHOR MODAL ================= -->
         <div x-show="openForwardModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-gray-900/50 backdrop-blur-sm flex items-center justify-center p-4">
             <div @click.away="openForwardModal = false" class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 border border-gray-200">
@@ -682,7 +693,7 @@
                                 <div class="flex items-center space-x-2.5">
                                     <svg class="w-4 h-4 text-emerald-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                                     <a href="{{ route('manuscripts.preview', [$manuscript->id, $copyeditedFile->id]) }}" class="text-xs font-bold text-gray-900 hover:text-emerald-700 hover:underline">
-                                        {{ $copyeditedFile->originalname ?: basename($copyeditedFile->file_path) }}
+                                        {{ $copyeditedFile->original_name ?: basename($copyeditedFile->file_path) }}
                                         <span class="text-[10px] font-semibold text-emerald-700">(v{{ $copyeditedFile->version }})</span>
                                     </a>
                                 </div>
@@ -693,7 +704,7 @@
                                     @foreach($productionFiles as $pFile)
                                         <div class="flex items-center justify-between p-2 bg-gray-50 rounded-xl border border-gray-200">
                                             <a href="{{ route('manuscripts.preview', [$manuscript->id, $pFile->id]) }}" class="text-xs font-medium text-gray-700 hover:text-emerald-600 hover:underline">
-                                                {{ $pFile->originalname ?: basename($pFile->file_path) }}
+                                                {{ $pFile->original_name ?: basename($pFile->file_path) }}
                                             </a>
                                         </div>
                                     @endforeach
@@ -726,6 +737,7 @@
             </div>
         </div>
 
+
         <!-- ================= RETURN TO TWG MODAL ================= -->
         <div x-show="openReturnModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-gray-900/50 backdrop-blur-sm flex items-center justify-center p-4">
             <div @click.away="openReturnModal = false" class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 border border-gray-200">
@@ -754,6 +766,7 @@
                 </form>
             </div>
         </div>
+
 
         @if($isCoordinator && in_array($copyeditingSubstage, ['author_responded', 'in_review'], true))
             @php
@@ -799,6 +812,7 @@
                 </div>
             </div>
         @endif
+
 
         @if($isCoordinator && ($manuscript->production_stage ?? '') === 'typesetting_layout_review' && in_array($copyeditingSubstage, ['approved', 'completed'], true))
             <!-- ================= REVERT TO COPYEDITING MODAL ================= -->
