@@ -8,6 +8,7 @@ use App\Models\ManuscriptFile;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class ManuscriptAnnotationController extends Controller
@@ -75,6 +76,76 @@ class ManuscriptAnnotationController extends Controller
             'annotations',
             'fileNameForUrl'
         ));
+        }
+
+    public function update(Request $request, ManuscriptFile $file)
+    {
+        $content = $request->getContent();
+  
+        if (empty($content)) {
+            return response()->json([
+                'message' => 'No document data received.'
+            ], 422);
+        }
+
+        $extension = strtolower(pathinfo($file->file_path, PATHINFO_EXTENSION));
+
+        if ($extension !== 'docx') {
+            return response()->json([
+                'message' => 'Only DOCX files can be edited.'
+            ], 422);
+        }
+
+        $manuscript = $file->manuscript;
+        $user = Auth::user();
+
+        $nextVersion = ($file->version ?? 1) + 1;
+
+        $customName = $request->query('custom_name');
+        if ($customName) {
+            $baseName = pathinfo($customName, PATHINFO_FILENAME);
+            $cleanName = preg_replace('/\s*\(v\d+\)$/i', '', $baseName);
+            $newOriginalName = $cleanName . ' (v' . $nextVersion . ').docx';
+        } else {
+            $baseName = pathinfo($file->original_name ?: 'manuscript.docx', PATHINFO_FILENAME);
+            $cleanName = preg_replace('/\s*\(v\d+\)$/i', '', $baseName);
+            $newOriginalName = $cleanName . ' (v' . $nextVersion . ').docx';
+        }
+
+        $newStoragePath = 'manuscripts/' . $file->manuscript_id . '/files/' . uniqid() . '_v' . $nextVersion . '.docx';
+        Storage::disk('public')->put($newStoragePath, $content);
+
+        $newFile = ManuscriptFile::create([
+            'manuscript_id' => $file->manuscript_id,
+            'file_type'     => 'revision', // <--- PUMAPASOK SA REVISION FILES!
+            'file_path'     => $newStoragePath,
+            'original_name' => $newOriginalName,
+            'version'       => $nextVersion,
+            'is_selected'   => true,
+            'uploaded_by'   => $user?->id ?? $file->uploaded_by,
+        ]);
+
+        ManuscriptFile::where('manuscript_id', $file->manuscript_id)
+            ->where('id', '!=', $newFile->id)
+            ->update(['is_selected' => false]);
+
+        if ($manuscript) {
+            $manuscript->feedbacks()->create([
+                'user_id'        => $user?->id ?? 1,
+                'role_type'      => $user && $user->hasRole('author') ? 'author' : ($user && $user->hasRole('editor') ? 'editor' : 'twg'),
+                'stage'          => $manuscript->stage ?? 'revision',
+                'remarks'        => 'Updated manuscript content via Inline Text Editor (' . $newOriginalName . ').',
+                'recommendation' => 'content_revised',
+            ]);
+        }
+
+        return response()->json([
+            'success'     => true,
+            'message'     => 'Document saved successfully as Version ' . $nextVersion . ' (Revision File)!',
+            'new_file_id' => $newFile->id,
+            'version'     => $nextVersion,
+            'file_name'   => $newOriginalName,
+        ]);
     }
 
     /**

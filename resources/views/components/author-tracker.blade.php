@@ -61,7 +61,18 @@
         </p>
     </div>
     <div class="flex items-center gap-3">
+        <button type="button" 
+                onclick="document.getElementById('manuscript-modal-{{ $manuscript->id }}').classList.remove('hidden')"
+                class="px-3 py-1.5 text-xs font-semibold text-[#11244E] bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100 transition shadow-xs cursor-pointer flex items-center gap-1.5">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            View Details
+        </button>
+        <x-manuscript-details-modal :manuscript="$manuscript" />
+       
         <x-timeline-estimation-modal :manuscript="$manuscript" />
+       
         <span class="px-3 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-800 uppercase">
             {{ ucfirst(str_replace('_', ' ', $currentDbStage)) }}
         </span>

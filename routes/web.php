@@ -143,6 +143,7 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
         Route::put('/staff/{user}/activate', [StaffInvitationController::class, 'activate'])->name('staff.activate');
         Route::put('/staff/{user}/deactivate', [StaffInvitationController::class, 'deactivate'])->name('staff.deactivate');
         Route::delete('/staff/{user}', [StaffInvitationController::class, 'destroy'])->name('staff.destroy');
+        Route::post('/staff/{user}/resend-invite', [StaffInvitationController::class, 'resendInvite'])->name('staff.resend-invite');
 
         Route::resource('subject-areas', SubjectAreaController::class)->except(['create', 'show', 'edit']);
         // Journal Staff Roster (editors + reviewers eligible for assignment)
@@ -407,6 +408,10 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
     Route::get('/{manuscript}/annotations',[ManuscriptAnnotationController::class,'index'])->name('annotations.index');
     Route::post('/manuscripts/{manuscript}/files/{file}/annotations',[ManuscriptAnnotationController::class, 'store'])->name('annotations.store');
     Route::delete('/annotations/{annotation}', [ManuscriptAnnotationController::class, 'destroy']);
+
+    // MULA SA STASH: Update route para sa files
+    Route::post('/files/{file}/update', [ManuscriptAnnotationController::class, 'update'])
+        ->name('files.update');
 
 });
 

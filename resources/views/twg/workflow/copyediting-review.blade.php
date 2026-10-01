@@ -166,14 +166,6 @@
                                     <div class="flex items-center space-x-2">
                                         <!-- Open in Inline Text Editor / Annotator -->
                                         @if(auth()->user()->hasRole('author') || auth()->user()->hasRole('editor') || $isAssignedCopyeditor || $isCoordinator)
-                                            <a href="{{ route('manuscripts.annotate', [$manuscript->id, $file->id]) }}" 
-                                               class="inline-flex items-center px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold rounded-lg transition border border-indigo-200 shadow-sm" 
-                                               title="Open in Text Editor / Annotate">
-                                                <svg class="w-3.5 h-3.5 mr-1 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
-                                                </svg>
-                                                Edit / Annotate
-                                            </a>
                                         @endif
 
                                         <a href="{{ route('manuscripts.preview', [$manuscript->id, $file->id]) }}" class="p-1.5 text-gray-400 hover:text-indigo-600 rounded-md hover:bg-gray-100 transition" title="Preview File">
