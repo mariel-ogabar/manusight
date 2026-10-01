@@ -68,6 +68,40 @@ class StaffInvitationController extends Controller
             ->with('success', 'Staff member invited and email sent successfully!');
     }
 
+    /**
+     * Resend the invitation email (with a fresh password-setup link)
+     * to a staff member who has not yet set their password.
+     */
+    public function resendInvite(User $user)
+    {
+        // Only staff roles can be re-invited
+        if (!$user->hasAnyRole(self::STAFF_ROLES)) {
+            return back()->withErrors([
+                'email' => 'This user is not an editorial workflow staff member.',
+            ]);
+        }
+
+        // Already activated — nothing to resend
+        if (!empty($user->password)) {
+            return back()->withErrors([
+                'email' => "{$user->email} has already activated their account.",
+            ]);
+        }
+
+        // Deactivated accounts should not receive new invitations
+        if ($user->hasPermissionTo('deactivated')) {
+            return back()->withErrors([
+                'email' => "{$user->email} is deactivated. Activate the account first before resending an invite.",
+            ]);
+        }
+
+        $this->invitations->resendInvite($user);
+
+        return redirect()
+            ->route('publication-director.staff.index')
+            ->with('success', "Invitation resent to {$user->email}.");
+    }
+
     public function update(Request $request, User $user)
     {
         $request->validate([

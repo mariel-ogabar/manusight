@@ -2,6 +2,7 @@
     <!-- Main Container Wrapper -->
     <div class="max-w-[1200px] mx-auto w-full py-6 px-4 sm:px-6 lg:px-8 font-sans text-xs space-y-6">
 
+
         <!-- Success Flash Message Banner -->
         @if(session('success'))
             <div id="successNotification" class="p-4 bg-green-50 text-green-600 rounded-xl shadow-xs border border-green-200 transition-opacity duration-300">
@@ -9,16 +10,18 @@
             </div>
         @endif
 
+
         <!-- Validation Errors Banner -->
         @if($errors->any())
             <div class="rounded-2xl bg-red-50 border border-red-200 text-red-800 px-5 py-4 shadow-xs">
                 <ul class="list-disc list-inside space-y-1">
                     @foreach($errors->all() as $error)
                         <li>{{ $error }}</li>
-                    <?php endforeach; ?>
+                    @endforeach
                 </ul>
             </div>
         @endif
+
 
         <!-- Header & Navigation Section -->
         <div>
@@ -29,15 +32,17 @@
             <p class="text-xs text-gray-600 mt-0.5">Manage editorial workflow users — editors, reviewers, and production staff.</p>
         </div>
 
+
         <!-- Info Banner -->
         <div class="bg-blue-50/70 border border-blue-200 text-blue-800 px-5 py-4 rounded-2xl flex items-start gap-3 shadow-2xs">
             <svg class="w-5 h-5 text-blue-600 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
             <div class="text-xs leading-relaxed">
-                As Publication Director, you can manage EICs, editors, reviewers, TWG coordinators, and TWG members. Author accounts do not require an invite.
+                As Publication Director, you can manage EICs, editors, reviewers, TWG coordinators, and TWG members. Author accounts do not require an invite. Deactivate accounts to preserve manuscript and review history.
             </div>
         </div>
+
 
         <!-- Toolbar Section -->
         <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
@@ -50,7 +55,7 @@
                 </div>
                 <input type="text" id="searchInput" autocomplete="off" class="w-full rounded-xl border-gray-300 text-xs pl-9 pr-3 py-2 shadow-xs focus:border-[#11244E] focus:ring-[#11244E]" placeholder="Search users...">
             </div>
-            
+
             <!-- ADD NEW USER BUTTON -->
             <button type="button" onclick="openAddUserModal()" class="inline-flex items-center justify-center gap-1.5 bg-[#11244E] hover:bg-[#1E386B] text-white px-4 py-2 rounded-xl text-xs font-bold shadow-md transition cursor-pointer">
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -59,6 +64,7 @@
                 Add New User
             </button>
         </div>
+
 
         <!-- Table Container Section Wrapper -->
         <div class="space-y-4">
@@ -79,8 +85,9 @@
                                 $currentRole = $staff->getRoleNames()->first() ?? '';
                                 $fullName = $staff->first_name . ' ' . $staff->last_name;
                                 $isDeactivated = $staff->hasPermissionTo('deactivated');
+                                $isPending = empty($staff->password);
                             @endphp
-                            <tr class="hover:bg-gray-50 transition user-row" 
+                            <tr class="hover:bg-gray-50 transition user-row"
                                 data-search="{{ strtolower($fullName . ' ' . $staff->email . ' ' . str_replace('_', ' ', $currentRole)) }}">
                                 <td class="px-6 py-4 text-center border-r border-gray-100">
                                     <div class="flex items-center justify-center gap-2.5">
@@ -103,13 +110,14 @@
                                             <svg class="w-3 h-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7a4 4 0 11-8 0 4 4 0 018 0zM9 14a6 6 0 00-6 6v1h12v-1a6 6 0 00-6-6zM21 12h-6" /></svg>
                                             Inactive
                                         </span>
-                                    @elseif($staff->password)
+                                    @elseif(!$isPending)
                                         <!-- Active Badge (Green) -->
                                         <span class="px-2.5 py-0.5 inline-flex items-center text-[10px] font-bold bg-emerald-100 text-emerald-700 rounded-full uppercase border border-emerald-200">
                                             <svg class="w-3 h-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
                                             Active
                                         </span>
                                     @else
+                                        <!-- Pending Badge (Amber) -->
                                         <span class="px-2.5 py-0.5 inline-flex items-center text-[10px] font-bold bg-amber-100 text-amber-700 rounded-full uppercase border border-amber-200">
                                             Pending
                                         </span>
@@ -118,12 +126,12 @@
                                 <td class="px-6 py-4 font-medium text-center">
                                     <div class="inline-flex items-center justify-center gap-2">
                                         <!-- EDIT BUTTON -->
-                                        <button type="button" 
-                                            onclick="openEditUserModal('{{ $staff->id }}', '{{ addslashes($fullName) }}', '{{ $staff->email }}', '{{ $currentRole }}')" 
+                                        <button type="button"
+                                            onclick="openEditUserModal('{{ $staff->id }}', '{{ addslashes($fullName) }}', '{{ $staff->email }}', '{{ $currentRole }}')"
                                             class="border border-gray-200 text-gray-700 hover:bg-gray-100 px-3 py-1.5 rounded-xl font-semibold inline-flex items-center transition cursor-pointer">
                                             Edit
                                         </button>
-                                        
+
                                         @if($isDeactivated)
                                             <!-- ACTIVATE BUTTON -->
                                             <button type="button"
@@ -139,6 +147,20 @@
                                                 Deactivate
                                             </button>
                                         @endif
+
+                                        <!-- RESEND INVITE BUTTON -->
+                                        <form action="{{ route('publication-director.staff.resend-invite', $staff->id) }}" method="POST" class="inline"
+                                            onsubmit="return confirm('Resend invitation email to {{ addslashes($fullName) }} ({{ $staff->email }})?')">
+                                            @csrf
+                                            <button type="submit"
+                                                title="Resend invitation link"
+                                                class="border border-indigo-200 text-indigo-600 hover:bg-indigo-50 px-3 py-1.5 rounded-xl font-semibold inline-flex items-center gap-1.5 transition cursor-pointer">
+                                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                                </svg>
+                                                Resend Invite
+                                            </button>
+                                        </form>
                                     </div>
                                 </td>
                             </tr>
@@ -147,7 +169,7 @@
                                 <td colspan="5" class="px-6 py-10 text-center text-xs text-gray-500">No users found.</td>
                             </tr>
                         @endforelse
-                        
+
                         <!-- Row for 'No matching search' message -->
                         <tr id="noSearchMatchRow" class="hidden">
                             <td colspan="5" class="px-6 py-10 text-center text-xs text-gray-500">No matching users found for your search.</td>
@@ -157,21 +179,23 @@
             </div>
         </div>
 
+
         <!-- Footer Section with Divider Line -->
         <div class="px-2 space-y-3">
             <span id="userCountDisplay" class="text-xs font-medium text-gray-500 block">
-                {{ $staffMembers->count() }} {{$staffMembers->count() == 1 ? 'user found' : 'users found' }}
+                {{ $staffMembers->count() }} {{ $staffMembers->count() == 1 ? 'user found' : 'users found' }}
             </span>
-            
+
             <hr class="border-gray-200 my-2">
             <span class="text-xs text-gray-400 block">
                 Showing editorial workflow users only
             </span>
         </div>
 
+
     </div>
 
-    <!-- ADD NEW USER MODAL -->
+
     <!-- ADD NEW USER MODAL -->
     <div id="addUserModal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden backdrop-blur-xs">
         <div class="bg-white rounded-2xl shadow-2xl border border-gray-100 w-full max-w-md mx-4 overflow-hidden transform transition-all font-sans text-xs">
@@ -197,7 +221,7 @@
                     <select name="role" required class="w-full rounded-xl border-gray-300 text-xs shadow-xs focus:border-[#11244E] focus:ring-[#11244E] bg-white">
                         @foreach($roles as $role)
                             <option value="{{ $role->name }}">{{ ucwords(str_replace('_', ' ', $role->name)) }}</option>
-                        <?php endforeach; ?>
+                        @endforeach
                     </select>
                 </div>
                 <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-gray-100 mt-4">
@@ -207,6 +231,7 @@
             </form>
         </div>
     </div>
+
 
     <!-- EDIT USER MODAL -->
     <div id="editUserModal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden backdrop-blur-xs">
@@ -233,7 +258,7 @@
                     <select name="role" id="editUserRoleSelect" required class="w-full rounded-xl border-gray-300 text-xs shadow-xs focus:border-[#11244E] focus:ring-[#11244E] bg-white">
                         @foreach($roles as $role)
                             <option value="{{ $role->name }}">{{ ucwords(str_replace('_', ' ', $role->name)) }}</option>
-                        <?php endforeach; ?>
+                        @endforeach
                     </select>
                 </div>
 
@@ -248,6 +273,7 @@
             </form>
         </div>
     </div>
+
 
     <!-- DEACTIVATE USER MODAL -->
     <div id="deactivateUserModal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden backdrop-blur-xs">
@@ -277,6 +303,7 @@
         </div>
     </div>
 
+
     <!-- ACTIVATE USER MODAL -->
     <div id="activateUserModal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden backdrop-blur-xs">
         <div class="bg-white rounded-2xl shadow-2xl border border-gray-100 w-full max-w-sm mx-4 overflow-hidden transform transition-all font-sans text-xs">
@@ -305,33 +332,6 @@
         </div>
     </div>
 
-    <!-- DELETE USER MODAL -->
-    <div id="deleteUserModal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden backdrop-blur-xs">
-        <div class="bg-white rounded-2xl shadow-2xl border border-gray-100 w-full max-w-sm mx-4 overflow-hidden transform transition-all">
-            <div class="px-6 pt-6 pb-4 border-b border-gray-100">
-                <div class="flex items-center justify-center w-12 h-12 mx-auto bg-red-100 rounded-full mb-4">
-                    <svg class="w-6 h-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                    </svg>
-                </div>
-                <h3 class="text-lg font-bold text-gray-900 text-center">Delete User Account</h3>
-                <p class="text-sm text-gray-500 mt-2 text-center">Are you sure you want to permanently delete <span id="deleteUserNameDisplay" class="font-bold text-gray-800"></span>? This action cannot be undone.</p>
-            </div>
-
-            <form id="deleteUserForm" method="POST" class="p-6 pt-0">
-                @csrf
-                @method('DELETE')
-                <div class="flex items-center justify-center gap-3 mt-6">
-                    <button type="button" onclick="closeDeleteModal()" class="w-full px-4 py-2 border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 cursor-pointer">
-                        Cancel
-                    </button>
-                    <button type="submit" class="w-full px-5 py-2 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700 shadow-sm cursor-pointer">
-                        Yes, Delete
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
 
     <!-- JAVASCRIPT FUNCTIONS -->
     <script>
@@ -346,7 +346,7 @@
             const modal = document.getElementById('editUserModal');
             const form = document.getElementById('editUserForm');
             const roleSelect = document.getElementById('editUserRoleSelect');
-            
+
             form.action = `/publication-director/staff/${id}`;
             document.getElementById('editUserName').innerText = name;
             document.getElementById('editUserEmail').innerText = email;
@@ -364,10 +364,10 @@
         function openDeactivateModal(id, name) {
             const modal = document.getElementById('deactivateUserModal');
             const form = document.getElementById('deactivateUserForm');
-            
+
             form.action = `/publication-director/staff/${id}/deactivate`;
             document.getElementById('deactivateUserNameDisplay').innerText = name;
-            
+
             modal.classList.remove('hidden');
         }
         function closeDeactivateModal() {
@@ -377,27 +377,14 @@
         function openActivateModal(id, name) {
             const modal = document.getElementById('activateUserModal');
             const form = document.getElementById('activateUserForm');
-            
+
             form.action = `/publication-director/staff/${id}/activate`;
             document.getElementById('activateUserNameDisplay').innerText = name;
-            
+
             modal.classList.remove('hidden');
         }
         function closeActivateModal() {
             document.getElementById('activateUserModal').classList.add('hidden');
-        }
-
-        function openDeleteModal(id, name) {
-            const modal = document.getElementById('deleteUserModal');
-            const form = document.getElementById('deleteUserForm');
-            
-            form.action = `/publication-director/staff/${id}`;
-            document.getElementById('deleteUserNameDisplay').innerText = name;
-            
-            modal.classList.remove('hidden');
-        }
-        function closeDeleteModal() {
-            document.getElementById('deleteUserModal').classList.add('hidden');
         }
 
         document.addEventListener('DOMContentLoaded', function() {
@@ -417,19 +404,19 @@
             const noMatchRow = document.getElementById('noSearchMatchRow');
             const userCountDisplay = document.getElementById('userCountDisplay');
 
-            if(searchInput) {
+            if (searchInput) {
                 searchInput.addEventListener('input', function() {
                     const query = this.value.toLowerCase().trim();
                     let visibleCount = 0;
 
                     userRows.forEach(row => {
                         const searchData = row.getAttribute('data-search');
-                        
+
                         if (searchData.includes(query)) {
-                            row.style.display = ''; 
+                            row.style.display = '';
                             visibleCount++;
                         } else {
-                            row.style.display = 'none'; 
+                            row.style.display = 'none';
                         }
                     });
 
