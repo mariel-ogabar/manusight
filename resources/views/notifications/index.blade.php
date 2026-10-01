@@ -43,7 +43,7 @@
                 </div>
                 
                 @if($unreadCount > 0)
-                    <form action="{{ route('notifications.read-all') ?? route('notifications.markAllRead') ?? '#' }}" method="POST">
+                    <form action="{{ route('notifications.read-all') }}" method="POST">
                         @csrf
                         <button type="submit" class="text-blue-600 hover:text-blue-800 font-semibold text-xs transition cursor-pointer">
                             Mark all as read

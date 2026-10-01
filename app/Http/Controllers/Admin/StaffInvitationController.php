@@ -137,28 +137,12 @@ class StaffInvitationController extends Controller
             ->with('success', 'User account activated successfully.');
     }
 
+    /**
+     * Permanent delete is disabled to prevent breaking manuscript and review history.
+     */
     public function destroy(User $user)
     {
-        // 1. Safeguard: Bawal burahin ang sariling account
-        if (auth()->id() === $user->id) {
-            return back()->with('error', 'You cannot delete your own account.');
-        }
-
-        // 2. Safeguard: Bawal burahin kung active EIC o TWG Coordinator ng Journal
-        if ($user->journalsAsEic()->exists()) {
-            return back()->with('error', 'Cannot delete this user because they are actively assigned as EIC to a journal.');
-        }
-
-        if ($user->journalsAsTwgCoordinator()->exists()) {
-            return back()->with('error', 'Cannot delete this user because they are actively assigned as TWG Coordinator to a journal.');
-        }
-
-        // 3. I-delete ang account (Soft Delete)
-        $user->delete();
-
-        return redirect()
-            ->route('publication-director.staff.index')
-            ->with('success', 'User account deleted successfully.');
+        return back()->with('error', 'User deletion is disabled to preserve historical manuscript and review audit trails. Please use "Deactivate" instead.');
     }
 
     public function showSetupForm(Request $request)

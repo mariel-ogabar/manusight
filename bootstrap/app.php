@@ -16,6 +16,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->trustProxies(at: '*');
 
+        $middleware->web(append: [
+            PreventBackHistory::class,
+        ]);
+
         $middleware->alias([
             'role' => RoleMiddleware::class,
             'prevent-back-history' => PreventBackHistory::class,

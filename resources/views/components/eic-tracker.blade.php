@@ -111,60 +111,7 @@
             View Details
         </button>
 
-        <div id="manuscript-modal-{{ $manuscript->id }}" class="fixed inset-0 z-[99] flex items-center justify-center bg-black/50 backdrop-blur-sm pt-16 pb-4 px-4 overflow-y-auto hidden">
-            <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[85vh] flex flex-col overflow-hidden animate-fade-in my-auto text-xs">
-                <div class="flex items-center justify-between px-5 py-4 border-b border-gray-100 flex-shrink-0 bg-white">
-                    <div class="flex items-center gap-2.5">
-                        <div class="w-8 h-8 rounded-lg bg-blue-50 text-[#11244E] flex items-center justify-center">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                        </div>
-                        <div>
-                            <h3 class="font-bold text-sm text-[#11244E]">Manuscript Information</h3>
-                            <p class="text-[10px] text-gray-500">{{ $manuscript->reference_no }}</p>
-                        </div>
-                    </div>
-                    <button type="button" onclick="document.getElementById('manuscript-modal-{{ $manuscript->id }}').classList.add('hidden')" class="text-gray-400 hover:text-gray-600 p-1 rounded-lg hover:bg-gray-100 transition">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
-                    </button>
-                </div>
-
-                <div class="p-5 overflow-y-auto space-y-4 text-gray-600">
-                    <div>
-                        <h4 class="font-bold text-gray-900 mb-1">Title & Subtitle</h4>
-                        <p class="text-gray-700">{{ $manuscript->title }}</p>
-                        @if($manuscript->subtitle)
-                            <p class="text-gray-500 text-[11px] mt-0.5">{{ $manuscript->subtitle }}</p>
-                        @endif
-                    </div>
-                    <div>
-                        <h4 class="font-bold text-gray-900 mb-1">Abstract</h4>
-                        <p class="leading-relaxed text-gray-600">{{ $manuscript->abstract }}</p>
-                    </div>
-                    <div>
-                        <h4 class="font-bold text-gray-900 mb-1">Subject Area</h4>
-                        <p class="text-gray-700">{{ $manuscript->subjectArea->name ?? 'N/A' }}</p>
-                    </div>
-                    <div>
-                        <h4 class="font-bold text-gray-900 mb-1">Keywords</h4>
-                        <div class="flex flex-wrap gap-1 mt-1">
-                            @if(is_array($manuscript->keywords))
-                                @foreach($manuscript->keywords as $keyword)
-                                    <span class="bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded-full text-[10px] font-semibold">{{ $keyword }}</span>
-                                @endforeach
-                            @else
-                                <span class="text-gray-500">N/A</span>
-                            @endif
-                        </div>
-                    </div>
-                </div>
-
-                <div class="px-5 py-3 bg-gray-50 border-t border-gray-100 flex justify-end flex-shrink-0">
-                    <button type="button" onclick="document.getElementById('manuscript-modal-{{ $manuscript->id }}').classList.add('hidden')" class="px-5 py-2 bg-[#11244E] text-white rounded-xl text-xs font-bold hover:bg-[#1E386B] transition shadow-sm">
-                        Close
-                    </button>
-                </div>
-            </div>
-        </div>
+        <x-manuscript-details-modal :manuscript="$manuscript" />
 
         <x-timeline-estimation-modal :manuscript="$manuscript" />
     </div>

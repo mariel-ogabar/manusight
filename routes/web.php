@@ -27,6 +27,8 @@ use App\Http\Controllers\Author\ManuscriptController;
 
 use App\Http\Controllers\Editor\EditorController;
 
+use App\Http\Controllers\CertificateController;
+
 use App\Http\Controllers\ReviewerController;
 use App\Http\Controllers\PublicController;
 
@@ -404,13 +406,25 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
 
     // ANNOTATION & PREVIEW ROUTES (Nasa ibaba na dapat ito)
     Route::get('/manuscripts/{manuscript}/files/{file}/preview', [ManuscriptAnnotationController::class, 'preview'])->name('manuscripts.preview');
-    Route::get('/manuscripts/{manuscript}/annotate/{file}', [ManuscriptAnnotationController::class, 'show'])->name('manuscripts.annotate');
+    Route::get('/manuscripts/{manuscript}/annotate/{file}',[ManuscriptAnnotationController::class, 'show'])->name('manuscripts.annotate');
+
+    // CERTIFICATE ROUTE
+    Route::get('/manuscripts/{manuscript}/certificates', [CertificateController::class, 'index'])
+        ->name('manuscripts.certificates.index');
+
+    Route::get('/manuscripts/{manuscript}/certificates/publication', [CertificateController::class, 'generateCertificate'])
+        ->name('manuscripts.certificate');
+
     // INLINE TEXT EDITOR ROUTES (Author, Editor, Copyeditor)
     Route::get('/manuscripts/{manuscript}/files/{file}/editor', [ManuscriptAnnotationController::class, 'editor'])->name('manuscripts.editor');
     Route::post('/manuscripts/{manuscript}/files/{file}/editor', [ManuscriptAnnotationController::class, 'saveEditor'])->name('manuscripts.editor.save');
     Route::get('/{manuscript}/annotations', [ManuscriptAnnotationController::class, 'index'])->name('annotations.index');
     Route::post('/manuscripts/{manuscript}/files/{file}/annotations', [ManuscriptAnnotationController::class, 'store'])->name('annotations.store');
     Route::delete('/annotations/{annotation}', [ManuscriptAnnotationController::class, 'destroy']);
+
+    // MULA SA STASH: Update route para sa files
+    Route::post('/files/{file}/update', [ManuscriptAnnotationController::class, 'update'])
+        ->name('files.update');
 
 });
 

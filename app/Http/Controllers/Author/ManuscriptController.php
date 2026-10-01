@@ -10,7 +10,6 @@ use App\Models\MlPrediction;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
 use App\Notifications\ManuscriptNotification;
 use App\Models\ManuscriptFile;
 use App\Traits\ConvertsDocumentsToPdf;
@@ -54,7 +53,7 @@ class ManuscriptController extends Controller
             $latestManuscript = Manuscript::where('journal_id', $journal->id)->latest('id')->first();
             
             if ($latestManuscript && preg_match('/-(\d+)$/', $latestManuscript->reference_no, $matches)) {
-                $nextNumber = intval($matches[1]) + 1;
+                $nextNumber = intval($matches) + 1;
             } else {
                 $nextNumber = $journal->ref_start_number;
             }
@@ -69,10 +68,6 @@ class ManuscriptController extends Controller
                 }
             } while ($exists);
 
-            // The submission form's radio group covers the primary author
-            // ("primary") plus every co-author row (keyed by its co_authors[]
-            // index). Anything unrecognized falls back to the primary author
-            // being corresponding, matching the form's default-checked radio.
             $correspondingAuthor = (string) $request->input('corresponding_author', 'primary');
 
             // Create the main manuscript record
@@ -91,15 +86,7 @@ class ManuscriptController extends Controller
                 'stage' => 'initial_assessment',
             ]);
 
-            // RF-1 log entry — snapshotting the computable features now, at
-            // the real start of Initial Assessment, so the value used for
-            // training later matches what was actually true at that moment
-            // — not recomputed after the fact from a possibly-changed
-            // workload. eic_workload/avg_eic_duration are only meaningful
-            // if the journal has an EIC assigned. Once the row is created,
-            // MlPredictionService calls the FastAPI /predict endpoint to
-            // fill in predicted_days — if that call fails or the service
-            // is offline, the row just stays a null placeholder.
+            // RF-1 log entry
             if ($journal->eic_id) {
                 $eicWorkload = Manuscript::where('stage', 'initial_assessment')
                     ->whereHas('journal', fn ($q) => $q->where('eic_id', $journal->eic_id))
@@ -149,15 +136,7 @@ class ManuscriptController extends Controller
 
             app(\App\Services\MlPredictionService::class)->predictPublicationEarly($publicationPrediction);
 
-            // RF-2 early estimate — fires here, at submission, per the
-            // spec: before Initial Assessment, Agreement, or Editor
-            // Assignment even happen, using only submission-level
-            // features. Deliberately NOT gated on $journal->eic_id like
-            // the RF-1 block above, since RF-2 doesn't depend on EIC
-            // workload. peer_review_started_at (the actual duration
-            // clock) is set separately, later, in
-            // EicDashboardController::assignEditor() — this is only the
-            // prediction, not the measurement.
+            // RF-2 early estimate
             $peerReviewPrediction = MlPrediction::create([
                 'manuscript_id' => $manuscript->id,
                 'stage' => 'peer_review',
@@ -170,15 +149,7 @@ class ManuscriptController extends Controller
 
             app(\App\Services\MlPredictionService::class)->predictPeerReviewEarly($peerReviewPrediction);
 
-            // RF-3 speculative early estimate — fires here, at
-            // submission, alongside RF-1/RF-2, using only submission-level
-            // features. This is speculative in the strongest sense: at
-            // this point it isn't even known whether the manuscript will
-            // ever enter Revision at all. Not gated on $journal->eic_id
-            // for the same reason RF-2's early block isn't. Row lives at
-            // stage='revision' so RF-3's recalculation
-            // (EicDashboardController::submitFinalDecision()) can find and
-            // overwrite this same row rather than creating a second one.
+            // RF-3 speculative early estimate
             $revisionPrediction = MlPrediction::create([
                 'manuscript_id' => $manuscript->id,
                 'stage' => 'revision',
@@ -224,7 +195,7 @@ class ManuscriptController extends Controller
                 ];
             };
 
-            // Save Main Manuscript File (Isang beses na lang dito)
+            // Save Main Manuscript File
             if ($request->hasFile('manuscript_file')) {
                 $fileData = $processFile($request->file('manuscript_file'), 'manuscripts');
                 $manuscript->files()->create([
@@ -260,13 +231,13 @@ class ManuscriptController extends Controller
                 ]);
             }
 
-            // Notify the EIC of the new submission
+            // ✅ SCOPED NOTIFICATION: Tanging ang EIC lang ng mismong Journal na ito ang makakatanggap!
             if ($manuscript) {
-                $eics = User::role('eic')->get();
+                $journalEic = $journal->eic ?? ($journal->eic_id ? User::find($journal->eic_id) : null);
 
-                foreach ($eics as $eic) {
-                    $eic->notify(new ManuscriptNotification(
-                        "New Submission: A new manuscript ({$manuscript->reference_no}) - \"{$manuscript->title}\" has been submitted and requires your initial assessment.",
+                if ($journalEic) {
+                    $journalEic->notify(new ManuscriptNotification(
+                        "New Submission: A new manuscript ({$manuscript->reference_no}) - \"{$manuscript->title}\" has been submitted to {$journal->title} and requires your initial assessment.",
                         route('eic.manuscripts.stage', [$manuscript, $manuscript->stage])
                     ));
                 }
@@ -367,14 +338,6 @@ class ManuscriptController extends Controller
             'stage' => $targetStage 
         ]);
 
-        // RF-3: this is the end of the Revision stage — the author has
-        // just submitted the revised manuscript. Ground truth only; no
-        // prediction call here, since using the just-elapsed duration to
-        // predict the same duration would be target leakage. Gated on
-        // $currentStage (captured above, before the update) !== 'initial_assessment'
-        // because this same method also handles the unrelated
-        // Initial-Assessment revision-upload path, which was never a
-        // Revision-stage episode and has no revision_started_at to close.
         if ($currentStage !== 'initial_assessment' && $manuscript->revision_started_at) {
             $actualRevisionDays = round(
                 $manuscript->revision_started_at->diffInDays(now(), true),
@@ -386,10 +349,6 @@ class ManuscriptController extends Controller
                 'actual_revision_days' => $actualRevisionDays,
             ]);
 
-            // Single row per manuscript+stage, same locked pattern as
-            // RF-2's peer_review backfill: this works whether the row
-            // currently holds the early estimate or the revision-start
-            // recalculation.
             MlPrediction::where('manuscript_id', $manuscript->id)
                 ->where('stage', 'revision')
                 ->first()
@@ -410,13 +369,25 @@ class ManuscriptController extends Controller
             ]);
         }
         
-        $eics = User::role('eic')->get();
+        // ✅ SCOPED NOTIFICATION: Ang EIC ng mismong Journal at ang assigned Editor lamang ng papel ang makakatanggap
+        $journalEic = $manuscript->journal?->eic 
+            ?? ($manuscript->journal?->eic_id ? User::find($manuscript->journal->eic_id) : null);
 
-        foreach ($eics as $eic) {
-            $eic->notify(new ManuscriptNotification(
+        if ($journalEic) {
+            $journalEic->notify(new ManuscriptNotification(
                 "Revision Submitted: The author has submitted revised files for manuscript ({$manuscript->reference_no}).",
                 route('eic.manuscripts.stage', [$manuscript, $manuscript->stage])
             ));
+        }
+
+        if ($manuscript->assigned_editor_id) {
+            $assignedEditor = $manuscript->assignedEditor ?? User::find($manuscript->assigned_editor_id);
+            if ($assignedEditor) {
+                $assignedEditor->notify(new ManuscriptNotification(
+                    "Revision Submitted: Revised files uploaded for your assigned manuscript ({$manuscript->reference_no}).",
+                    route('editor.manuscripts.stage', [$manuscript, $manuscript->stage])
+                ));
+            }
         }
 
         return redirect()->route('author.manuscripts.stage', [

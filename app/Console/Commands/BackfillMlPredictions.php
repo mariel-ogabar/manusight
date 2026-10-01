@@ -2,7 +2,6 @@
 
 namespace App\Console\Commands;
 
-use App\Models\Manuscript;
 use App\Models\MlPrediction;
 use App\Services\MlPredictionService;
 use Illuminate\Console\Command;
@@ -65,13 +64,7 @@ class BackfillMlPredictions extends Command
             match ($prediction->stage) {
                 'initial_assessment' => $mlService->predictInitialAssessment($prediction),
                 'peer_review' => $mlService->predictPeerReviewEarly($prediction),
-                'production' => $mlService->getProductionPrediction(
-                    $manuscript,
-                    (int) ($prediction->input_features['twg_copyeditor_workload'] ?? 0),
-                    (int) ($prediction->input_features['twg_typesetter_workload'] ?? 0),
-                    (float) ($prediction->input_features['avg_copyediting_duration'] ?? 0.0),
-                    (float) ($prediction->input_features['avg_typesetter_duration'] ?? 0.0),
-                ),
+                'production' => $mlService->predictProductionEarly($prediction),
                 default => null,
             };
 
