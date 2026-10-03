@@ -78,7 +78,7 @@ class EditorController extends Controller
             'keywords',
             'reviews.reviewer',
             'reviews.attachments',
-            'mlPredictions'
+            'mlPredictions', 'stageSchedules'
         ]);
 
         $currentRound = $manuscript->current_round ?? 1;
