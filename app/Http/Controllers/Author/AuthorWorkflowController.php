@@ -494,8 +494,9 @@ class AuthorWorkflowController extends Controller
         ]);
 
         $manuscript->update([
-            'stage'   => 'peer_review',
-            'license' => $request->license,
+            'stage'                  => 'peer_review',
+            'license'                => $request->license,
+            'agreement_confirmed_at' => now(),
         ]);
 
         $eics = User::role('eic')->get();

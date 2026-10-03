@@ -12,11 +12,19 @@ class ScheduleChangeRequest extends Model
     public const STATUS_APPROVED = 'approved';
     public const STATUS_DECLINED = 'declined';
 
+    public const TYPE_DURATION  = 'duration';
+    public const TYPE_EXTENSION = 'extension';
+
     protected $fillable = [
         'manuscript_id',
         'stage',
+        'type',
         'requested_by',
+        'requested_by_role',
         'proposed_duration',
+        'extension_days',
+        'previous_end_date',
+        'new_end_date',
         'reason',
         'status',
         'decided_by',
@@ -28,6 +36,9 @@ class ScheduleChangeRequest extends Model
     {
         return [
             'proposed_duration' => 'integer',
+            'extension_days'    => 'integer',
+            'previous_end_date' => 'date',
+            'new_end_date'      => 'date',
             'decided_at'        => 'datetime',
         ];
     }

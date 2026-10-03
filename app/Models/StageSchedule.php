@@ -37,6 +37,10 @@ class StageSchedule extends Model
         'is_skipped',
         'is_manually_adjusted',
         'ml_update_pending',
+        'status',
+        'status_changed_at',
+        'original_scheduled_end_date',
+        'original_scheduled_duration',
     ];
 
     protected function casts(): array
@@ -56,6 +60,9 @@ class StageSchedule extends Model
             'is_skipped'                     => 'boolean',
             'is_manually_adjusted'           => 'boolean',
             'ml_update_pending'              => 'boolean',
+            'status_changed_at'              => 'datetime',
+            'original_scheduled_end_date'    => 'date',
+            'original_scheduled_duration'    => 'integer',
         ];
     }
 

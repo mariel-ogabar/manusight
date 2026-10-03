@@ -104,6 +104,9 @@ class TimelineScheduler
                     'scheduled_duration'    => $duration,
                     'scheduled_start_date'  => $cursor->toDateString(),
                     'scheduled_end_date'    => $end->toDateString(),
+                    // Frozen at creation; extensions never rewrite these.
+                    'original_scheduled_duration' => $duration,
+                    'original_scheduled_end_date' => $end->toDateString(),
                 ]));
 
                 $cursor = $end->addDay();
@@ -743,11 +746,15 @@ class TimelineScheduler
 
     private function audit(Manuscript $manuscript, string $stage, string $action, ?User $actor, array $data): void
     {
-        ScheduleAdjustment::create(array_merge($data, [
+        $adjustment = ScheduleAdjustment::create(array_merge($data, [
             'manuscript_id' => $manuscript->id,
             'stage'         => $stage,
             'user_id'       => $actor?->id,
             'action'        => $action,
         ]));
+
+        // Dual-write: schedule_adjustments feeds the timeline history component,
+        // workflow_audit_logs is the unified audit trail.
+        app(AuditLogger::class)->fromAdjustment($adjustment);
     }
 }

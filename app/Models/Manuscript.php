@@ -24,6 +24,7 @@ class Manuscript extends Model
         'page_count',
         'doi',
         'license',
+        'agreement_confirmed_at',
         'volume',
         'issue_number',
         'starting_page',
@@ -64,6 +65,7 @@ class Manuscript extends Model
     {
         return [
             'primary_author_is_corresponding' => 'boolean',
+            'agreement_confirmed_at'          => 'datetime',
             'initial_assessment_completed_at' => 'datetime',
             'reviewer_assigned_at'            => 'datetime',
             'peer_review_started_at'          => 'datetime',
@@ -165,6 +167,11 @@ class Manuscript extends Model
     public function scheduleAlerts(): HasMany
     {
         return $this->hasMany(ScheduleAlert::class);
+    }
+
+    public function workflowAuditLogs(): HasMany
+    {
+        return $this->hasMany(WorkflowAuditLog::class);
     }
 
     public function scheduleChangeRequests(): HasMany
