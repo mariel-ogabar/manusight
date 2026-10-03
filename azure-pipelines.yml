@@ -194,9 +194,9 @@ stages:
           steps:
 
           - task: AzureWebApp@1
-            displayName: 'Deploy Azure Web App : manusight-app'
+            displayName: 'Deploy Azure Web App : ManuSight-app-dev'
             inputs:
               azureSubscription: $(azureSubscription)
-              appName: $(webAppName)
+              appName: 'ManuSight-app-dev'
               appType: webAppLinux
               package: '$(Pipeline.Workspace)/drop/$(Build.BuildId).zip'
