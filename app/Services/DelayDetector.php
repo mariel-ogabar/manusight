@@ -25,6 +25,7 @@ use Carbon\CarbonInterface;
  */
 class DelayDetector
 {
+    // Fallback defaults only; the live thresholds come from config/timeline.php.
     public const LATE_START_GRACE_DAYS = 2;
     public const AT_RISK_FRACTION      = 0.2;
     public const RUNNING_LONG_FACTOR   = 1.25;
@@ -60,6 +61,10 @@ class DelayDetector
         }
 
         $current = is_object($manuscript->stage) ? ($manuscript->stage->value ?? '') : (string) $manuscript->stage;
+
+        $atRiskFraction = (float) config('timeline.at_risk_fraction', self::AT_RISK_FRACTION);
+        $runningLong    = (float) config('timeline.running_long_factor', self::RUNNING_LONG_FACTOR);
+        $lateGrace      = (int) config('timeline.late_start_grace_days', self::LATE_START_GRACE_DAYS);
         $found   = [];
         $prevEnd = null; // actual end of the last completed stage, while nothing unfinished precedes
 
@@ -84,7 +89,7 @@ class DelayDetector
                     $found[$stage][ScheduleAlert::TYPE_OVERDUE] = "{$label} is {$days} " . ($days === 1 ? 'day' : 'days') . " overdue (it was scheduled to end {$end->format('M j')}).";
                 } else {
                     $left = (int) $today->diffInDays($end);
-                    if ($left < self::AT_RISK_FRACTION * $row->scheduled_duration) {
+                    if ($left < $atRiskFraction * $row->scheduled_duration) {
                         $found[$stage][ScheduleAlert::TYPE_AT_RISK] = "{$label} is at risk: {$left} " . ($left === 1 ? 'day' : 'days') . " left of its {$row->scheduled_duration}-day schedule.";
                     }
                 }
@@ -92,7 +97,7 @@ class DelayDetector
 
             if ($started && $row->ml_estimated_duration !== null) {
                 $elapsed   = (int) CarbonImmutable::instance($row->actual_start_date)->startOfDay()->diffInDays($today);
-                $threshold = (float) $row->ml_estimated_duration * self::RUNNING_LONG_FACTOR;
+                $threshold = (float) $row->ml_estimated_duration * $runningLong;
                 if ($elapsed > $threshold) {
                     $found[$stage][ScheduleAlert::TYPE_RUNNING_LONG] = "{$label} has run {$elapsed} days, over 125% of its " . number_format((float) $row->ml_estimated_duration, 1) . '-day ML estimate.';
                 }
@@ -102,7 +107,7 @@ class DelayDetector
             // scheduled stage, so production is not "late to start" while the manuscript waits there.
             $inEndorsementGap = $stage === 'production' && $current === 'twg_endorsement';
 
-            if (! $started && $prevEnd && ! $inEndorsementGap && $prevEnd->diffInDays($today) > self::LATE_START_GRACE_DAYS) {
+            if (! $started && $prevEnd && ! $inEndorsementGap && $prevEnd->diffInDays($today) > $lateGrace) {
                 $gap = (int) $prevEnd->diffInDays($today);
                 $found[$stage][ScheduleAlert::TYPE_LATE_START] = "{$label} has not started, {$gap} days after the previous stage ended.";
             }

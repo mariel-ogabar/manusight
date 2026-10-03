@@ -2,16 +2,18 @@
 
 namespace App\Models;
 
+use App\Enums\AlertType;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ScheduleAlert extends Model
 {
-    public const TYPE_OVERDUE      = 'overdue';
-    public const TYPE_AT_RISK      = 'at_risk';
-    public const TYPE_LATE_START   = 'late_start';
-    public const TYPE_RUNNING_LONG = 'running_long';
+    // Kept for backward compatibility; AlertType is the source of truth (PHP 8.2+).
+    public const TYPE_OVERDUE      = AlertType::OVERDUE->value;
+    public const TYPE_AT_RISK      = AlertType::AT_RISK->value;
+    public const TYPE_LATE_START   = AlertType::LATE_START->value;
+    public const TYPE_RUNNING_LONG = AlertType::RUNNING_LONG->value;
 
     protected $fillable = [
         'manuscript_id',
