@@ -499,6 +499,8 @@ class AuthorWorkflowController extends Controller
             'agreement_confirmed_at' => now(),
         ]);
 
+        rescue(fn () => app(\App\Services\Monitoring\StageMonitor::class)->refreshSafely($manuscript));
+
         $eics = User::role('eic')->get();
 
         foreach ($eics as $eic) {

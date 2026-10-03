@@ -296,6 +296,8 @@ class TimelineScheduler
 
         $row->update(['actual_start_date' => ($at ?? now())->toDateString()]);
 
+        app(\App\Services\Monitoring\StageMonitor::class)->refreshSafely($manuscript);
+
         return $row;
     }
 
@@ -315,7 +317,7 @@ class TimelineScheduler
         ?CarbonInterface $at = null,
         ?float $actualDays = null,
     ): ScheduleResult {
-        return DB::transaction(function () use ($manuscript, $stage, $at, $actualDays) {
+        $result = DB::transaction(function () use ($manuscript, $stage, $at, $actualDays) {
             $rows = $this->loadRows($manuscript, true);
             $row  = $rows->get($stage);
 
@@ -334,6 +336,10 @@ class TimelineScheduler
 
             return $this->relayout($manuscript, $rows);
         });
+
+        app(\App\Services\Monitoring\StageMonitor::class)->refreshSafely($manuscript);
+
+        return $result;
     }
 
     /**

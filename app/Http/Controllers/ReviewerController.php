@@ -166,6 +166,8 @@ class ReviewerController extends Controller
                 'response_date' => now(),
             ]);
 
+        rescue(fn () => app(\App\Services\Monitoring\StageMonitor::class)->refreshSafely($manuscript));
+
         if ($request->decision === 'accept') {
             return redirect()->route('reviewer.manuscripts.show', [$manuscript, 'guidelines', 'round' => $targetRound])
                              ->with('success', 'Review invitation accepted. Please read the review guidelines.');
@@ -219,7 +221,9 @@ class ReviewerController extends Controller
                     'status' => 'review_submitted',
                     'completed_at' => now(),
                 ]);
-            
+
+            rescue(fn () => app(\App\Services\Monitoring\StageMonitor::class)->refreshSafely($manuscript));
+
             return redirect()->route('reviewer.dashboard')
                             ->with('success', 'Review successfully submitted to the editor.');
         }

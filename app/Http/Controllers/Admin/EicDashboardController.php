@@ -234,6 +234,7 @@ class EicDashboardController extends Controller
         }
 
         rescue(fn () => app(\App\Services\TimelineScheduler::class)->markStarted($manuscript, 'peer_review'));
+        rescue(fn () => app(\App\Services\Monitoring\StageMonitor::class)->refreshSafely($manuscript));
 
         $editor = User::findOrFail($request->editor_id);
 

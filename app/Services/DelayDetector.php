@@ -2,11 +2,13 @@
 
 namespace App\Services;
 
+use App\Enums\AlertType;
 use App\Models\EditorialFeedback;
 use App\Models\Manuscript;
 use App\Models\ScheduleAlert;
 use App\Models\StageSchedule;
 use App\Notifications\ManuscriptNotification;
+use App\Services\Monitoring\StageStatusEvaluator;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 
@@ -25,6 +27,11 @@ use Carbon\CarbonInterface;
  */
 class DelayDetector
 {
+    public function __construct(private ?StageStatusEvaluator $evaluator = null)
+    {
+        $this->evaluator ??= new StageStatusEvaluator();
+    }
+
     // Fallback defaults only; the live thresholds come from config/timeline.php.
     public const LATE_START_GRACE_DAYS = 2;
     public const AT_RISK_FRACTION      = 0.2;
@@ -53,6 +60,10 @@ class DelayDetector
     /**
      * The alerts that should exist right now: [stage => [type => message]].
      * Empty for a manuscript that is rejected or has nothing left to run.
+     *
+     * Phase 3: the rules live in StageStatusEvaluator. This keeps only the
+     * four original alert types (the engine's other findings become alerts
+     * in the alert engine), so existing alerts and notifications are unchanged.
      */
     public function conditions(Manuscript $manuscript, CarbonImmutable $today): array
     {
@@ -60,59 +71,18 @@ class DelayDetector
             return [];
         }
 
-        $current = is_object($manuscript->stage) ? ($manuscript->stage->value ?? '') : (string) $manuscript->stage;
+        $legacy = [
+            AlertType::OVERDUE->value, AlertType::AT_RISK->value,
+            AlertType::LATE_START->value, AlertType::RUNNING_LONG->value,
+        ];
 
-        $atRiskFraction = (float) config('timeline.at_risk_fraction', self::AT_RISK_FRACTION);
-        $runningLong    = (float) config('timeline.running_long_factor', self::RUNNING_LONG_FACTOR);
-        $lateGrace      = (int) config('timeline.late_start_grace_days', self::LATE_START_GRACE_DAYS);
-        $found   = [];
-        $prevEnd = null; // actual end of the last completed stage, while nothing unfinished precedes
-
-        foreach ($manuscript->stageSchedules->sortBy('position') as $row) {
-            if ($row->is_skipped) {
-                continue;
-            }
-            if ($row->isCompleted()) {
-                $prevEnd = CarbonImmutable::instance($row->actual_end_date)->startOfDay();
-                continue;
-            }
-
-            $stage   = $row->stage;
-            $label   = $this->label($stage);
-            $started = $row->actual_start_date !== null;
-            $active  = $started || $stage === $current;
-            $end     = $row->scheduled_end_date ? CarbonImmutable::instance($row->scheduled_end_date)->startOfDay() : null;
-
-            if ($active && $end) {
-                if ($today->gt($end)) {
-                    $days = (int) $end->diffInDays($today);
-                    $found[$stage][ScheduleAlert::TYPE_OVERDUE] = "{$label} is {$days} " . ($days === 1 ? 'day' : 'days') . " overdue (it was scheduled to end {$end->format('M j')}).";
-                } else {
-                    $left = (int) $today->diffInDays($end);
-                    if ($left < $atRiskFraction * $row->scheduled_duration) {
-                        $found[$stage][ScheduleAlert::TYPE_AT_RISK] = "{$label} is at risk: {$left} " . ($left === 1 ? 'day' : 'days') . " left of its {$row->scheduled_duration}-day schedule.";
-                    }
+        $found = [];
+        foreach ($this->evaluator->evaluateAll($manuscript, $today) as $stage => $evaluation) {
+            foreach ($evaluation->messages() as $type => $message) {
+                if (in_array($type, $legacy, true)) {
+                    $found[$stage][$type] = $message;
                 }
             }
-
-            if ($started && $row->ml_estimated_duration !== null) {
-                $elapsed   = (int) CarbonImmutable::instance($row->actual_start_date)->startOfDay()->diffInDays($today);
-                $threshold = (float) $row->ml_estimated_duration * $runningLong;
-                if ($elapsed > $threshold) {
-                    $found[$stage][ScheduleAlert::TYPE_RUNNING_LONG] = "{$label} has run {$elapsed} days, over 125% of its " . number_format((float) $row->ml_estimated_duration, 1) . '-day ML estimate.';
-                }
-            }
-
-            // TWG endorsement is a gap between revision/peer review and production, not a
-            // scheduled stage, so production is not "late to start" while the manuscript waits there.
-            $inEndorsementGap = $stage === 'production' && $current === 'twg_endorsement';
-
-            if (! $started && $prevEnd && ! $inEndorsementGap && $prevEnd->diffInDays($today) > $lateGrace) {
-                $gap = (int) $prevEnd->diffInDays($today);
-                $found[$stage][ScheduleAlert::TYPE_LATE_START] = "{$label} has not started, {$gap} days after the previous stage ended.";
-            }
-
-            $prevEnd = null; // later stages cannot start before this unfinished one ends
         }
 
         return $found;
@@ -160,8 +130,4 @@ class DelayDetector
             ->exists();
     }
 
-    private function label(string $stage): string
-    {
-        return ucwords(str_replace('_', ' ', $stage));
-    }
 }

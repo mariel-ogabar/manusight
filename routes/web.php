@@ -275,6 +275,7 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
         Route::post('/manuscripts/{manuscript}/assign-reviewers', [EditorController::class, 'assignReviewers'])->name('manuscripts.assign-reviewers');
         Route::post('/manuscripts/{manuscript}/reviewers/{reviewer}/cancel', [EditorController::class, 'cancelReviewer'])->name('manuscripts.cancel-reviewer');
         Route::post('/manuscripts/{manuscript}/reviewers/{reviewer}/deadline', [EditorController::class, 'updateReviewerDeadline'])->name('manuscripts.update-reviewer-deadline');
+        Route::post('/manuscripts/{manuscript}/reviewers/{reviewer}/remind', [EditorController::class, 'remindReviewer'])->name('manuscripts.remind-reviewer');
         Route::get('/manuscripts/{manuscript}/evaluation', [EditorController::class, 'showEvaluation'])->name('manuscripts.evaluation');
         Route::post('/manuscripts/{manuscript}/recommendation', [EditorController::class, 'storeRecommendation'])->name('manuscripts.recommendation');
         Route::post('/manuscripts/{manuscript}/post-revision', [EditorController::class, 'storePostRevisionAction'])->name('manuscripts.post-revision');

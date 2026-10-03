@@ -8,6 +8,7 @@ use App\Models\MlPrediction;
 use App\Models\StageSchedule;
 use App\Models\User;
 use App\Notifications\ManuscriptNotification;
+use App\Services\Monitoring\StageMonitor;
 use App\Services\TimelineScheduler;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -54,6 +55,11 @@ class MlPredictionObserver
 
             if ($this->isRecalculation($prediction)) {
                 $this->syncSchedule($prediction);
+
+                // Evaluate right away (ML risk / updated estimate) instead of waiting for the next monitor run.
+                if ($manuscript = Manuscript::find($prediction->manuscript_id)) {
+                    app(StageMonitor::class)->refreshSafely($manuscript);
+                }
             }
         } catch (Throwable $e) {
             Log::warning('MlPredictionObserver failed.', [
