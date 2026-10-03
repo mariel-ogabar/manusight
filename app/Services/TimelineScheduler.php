@@ -351,6 +351,7 @@ class TimelineScheduler
         });
 
         app(\App\Services\Monitoring\StageMonitor::class)->refreshSafely($manuscript);
+        $this->syncConflictAlerts($manuscript, $result);
 
         return $result;
     }
@@ -362,7 +363,7 @@ class TimelineScheduler
      */
     public function skipStage(Manuscript $manuscript, string $stage, bool $skipped = true, ?User $actor = null): ScheduleResult
     {
-        return DB::transaction(function () use ($manuscript, $stage, $skipped, $actor) {
+        $result = DB::transaction(function () use ($manuscript, $stage, $skipped, $actor) {
             $rows = $this->loadRows($manuscript, true);
             $row  = $rows->get($stage);
 
@@ -374,6 +375,10 @@ class TimelineScheduler
 
             return $this->relayout($manuscript, $rows, $actor);
         });
+
+        $this->syncConflictAlerts($manuscript, $result);
+
+        return $result;
     }
 
     /**
@@ -385,7 +390,7 @@ class TimelineScheduler
      */
     public function reopenStage(Manuscript $manuscript, string $stage, ?User $actor = null): ScheduleResult
     {
-        return DB::transaction(function () use ($manuscript, $stage, $actor) {
+        $result = DB::transaction(function () use ($manuscript, $stage, $actor) {
             $rows = $this->loadRows($manuscript, true);
             $row  = $rows->get($stage);
 
@@ -397,6 +402,46 @@ class TimelineScheduler
 
             return $this->relayout($manuscript, $rows, $actor);
         });
+
+        $this->syncConflictAlerts($manuscript, $result);
+
+        return $result;
+    }
+
+    /**
+     * An AUTOMATIC re-layout (stage completed, skipped or reopened) that runs
+     * into a locked stage never moves it; it reports the overlap. Tell the EIC
+     * once per stage, and close those alerts when a later re-layout is clean.
+     * Never lets an alert problem break the workflow action.
+     */
+    private function syncConflictAlerts(Manuscript $manuscript, ScheduleResult $result): void
+    {
+        try {
+            $alerts = app(\App\Services\Alerts\AlertService::class);
+
+            foreach ($result->conflicts as $conflict) {
+                $label = ucwords(str_replace('_', ' ', $conflict['stage']));
+                $alerts->raise(
+                    $manuscript,
+                    $conflict['stage'],
+                    \App\Enums\AlertType::SCHEDULE_CONFLICT,
+                    "Schedule conflict on manuscript {$manuscript->reference_no}: {$label} is locked "
+                        . "({$conflict['locked_start']} to {$conflict['locked_end']}) but the previous stage now ends "
+                        . "so that it would start on {$conflict['would_start']}. Unlock it or adjust the schedule.",
+                    ['role' => 'eic', 'meta' => $conflict],
+                );
+            }
+
+            if ($result->conflicts === []) {
+                \App\Models\ScheduleAlert::where('manuscript_id', $manuscript->id)
+                    ->where('type', \App\Enums\AlertType::SCHEDULE_CONFLICT->value)
+                    ->unresolved()
+                    ->get()
+                    ->each(fn ($alert) => $alerts->resolveAuto($alert));
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     // ------------------------------------------------------------------

@@ -17,6 +17,7 @@ use App\Http\Controllers\Admin\StaffInvitationController;
 use App\Http\Controllers\Admin\EicDashboardController;
 use App\Http\Controllers\Eic\JournalController as EicJournalController;
 use App\Http\Controllers\Eic\TimelineController as EicTimelineController;
+use App\Http\Controllers\ExtensionRequestController;
 use App\Http\Controllers\ScheduleChangeRequestController;
 use App\Http\Controllers\Author\JournalController as AuthorJournalController;
 use App\Http\Controllers\JournalStaffController;
@@ -251,6 +252,12 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
     // SCHEDULE CHANGE REQUESTS: request only. The controller also checks which stages the user works on.
     Route::middleware(['role:editor|twg_coordinator|publication_director'])->group(function () {
         Route::post('/manuscripts/{manuscript}/schedule-requests', [ScheduleChangeRequestController::class, 'store'])->name('schedule-requests.store');
+    });
+
+
+    // EXTENSION REQUESTS: authors (Revision) and reviewers (Peer Review). The controller checks the stage.
+    Route::middleware(['role:author|reviewer'])->group(function () {
+        Route::post('/manuscripts/{manuscript}/extension-requests', [ExtensionRequestController::class, 'store'])->name('extension-requests.store');
     });
 
 

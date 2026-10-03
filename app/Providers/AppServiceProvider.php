@@ -2,7 +2,10 @@
 
 namespace App\Providers;
 
+use App\Models\Manuscript;
 use App\Models\MlPrediction;
+use App\Policies\TimelinePolicy;
+use Illuminate\Support\Facades\Gate;
 use App\Observers\MlPredictionObserver;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\URL;
@@ -28,5 +31,7 @@ class AppServiceProvider extends ServiceProvider
         }
 
         MlPrediction::observe(MlPredictionObserver::class);
+
+        Gate::policy(Manuscript::class, TimelinePolicy::class);
     }
 }

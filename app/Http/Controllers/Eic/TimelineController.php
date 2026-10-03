@@ -8,6 +8,7 @@ use App\Models\ScheduleAdjustment;
 use App\Models\ScheduleChangeRequest;
 use App\Models\StageSchedule;
 use App\Notifications\ManuscriptNotification;
+use App\Services\Monitoring\ExtensionService;
 use App\Services\ScheduleException;
 use App\Services\ScheduleResult;
 use App\Services\TimelineScheduler;
@@ -17,6 +18,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 /**
@@ -170,6 +172,7 @@ class TimelineController extends Controller
             });
 
             if (! $result->needsResolution) {
+                app(ExtensionService::class)->recordDecision($changeRequest->fresh(), Auth::user(), true);
                 $this->notifyRequester($manuscript, $changeRequest, true);
             }
 
@@ -192,6 +195,7 @@ class TimelineController extends Controller
             'decision_note' => $data['decision_note'] ?? null,
         ]);
 
+        app(ExtensionService::class)->recordDecision($changeRequest->fresh(), Auth::user(), false);
         $this->notifyRequester($manuscript, $changeRequest, false);
 
         return $request->expectsJson()
@@ -203,12 +207,14 @@ class TimelineController extends Controller
     // Helpers
     // ------------------------------------------------------------------
 
-    /** Only the EIC of this manuscript's journal; role:eic alone is not enough. */
+    /** Only the EIC of this manuscript's journal; the rule lives in TimelinePolicy. */
     private function authorizeEic(Manuscript $manuscript): void
     {
-        $eicId = $manuscript->journal?->eic_id;
-
-        abort_unless($eicId !== null && (int) $eicId === (int) Auth::id(), 403, 'Only the Editor-in-Chief of this journal can change its timeline.');
+        abort_unless(
+            Gate::allows('adjustTimeline', $manuscript),
+            403,
+            'Only the Editor-in-Chief of this journal can change its timeline.'
+        );
     }
 
     private function assertDecidable(Manuscript $manuscript, ScheduleChangeRequest $changeRequest): void
