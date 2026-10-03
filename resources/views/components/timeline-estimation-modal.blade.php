@@ -110,14 +110,22 @@
         $firstEnds      = $manuscript->scheduleAdjustments()->whereNotNull('previous_end')->orderBy('id')->get()->unique('stage')->keyBy('stage');
         $alertsByStage  = $manuscript->scheduleAlerts()->unresolved()->get()->groupBy('stage');
     }
-    if ($canManage) {
-        $pendingRequests = $manuscript->scheduleChangeRequests()->pending()->with('requester')->get();
+    $pendingByStage = collect();
+    if ($useSchedule && ! $isAuthorView) {
+        $allPending      = $manuscript->scheduleChangeRequests()->pending()->with('requester')->get();
+        $pendingByStage  = $allPending->keyBy('stage');
+        $pendingRequests = $canManage ? $allPending : collect();
     }
+
+    // Non-EIC staff may request a change on the stages they work on.
+    $requestable = ($useSchedule && $viewer && ! $canManage)
+        ? \App\Models\ScheduleChangeRequest::stagesRequestableBy($viewer, $manuscript) : [];
+    $canRequest = count($requestable) > 0 && \Illuminate\Support\Facades\Route::has('schedule-requests.store');
 
     $scheduleRows = collect();
     if ($useSchedule) {
         $today = now()->startOfDay();
-        $scheduleRows = collect($mlStages)->map(function ($label, $key) use ($schedules, $currentDbStage, $alertsByStage, $firstEnds, $today) {
+        $scheduleRows = collect($mlStages)->map(function ($label, $key) use ($schedules, $currentDbStage, $alertsByStage, $firstEnds, $today, $requestable, $pendingByStage) {
             $s = $schedules->get($key);
             if (! $s) {
                 return null;
@@ -156,6 +164,8 @@
                 'shift'       => $shift,
                 'alert'       => $alertText,
                 'ml_pending'  => (bool) $s->ml_update_pending,
+                'requestable' => in_array($key, $requestable, true) && $status !== 'completed' && $status !== 'skipped',
+                'request_pending' => $pendingByStage->get($key)?->proposed_duration,
                 'editable'    => $status !== 'completed' && $status !== 'skipped' && ! $s->is_locked,
             ];
         })->filter();
@@ -169,6 +179,12 @@
         $scheduledLeft  = $scheduledPubAt ? max(0, (int) $today->diffInDays($scheduledPubAt, false)) : null;
     }
 
+    $requestCfg = $canRequest ? [
+        'csrf' => csrf_token(),
+        'url'  => route('schedule-requests.store', $manuscript),
+        'rows' => $scheduleRows->only($requestable)->map(fn ($r) => ['label' => $r['label'], 'duration' => $r['scheduled']])->all(),
+    ] : null;
+
     $scheduleCfg = $canManage ? [
         'csrf' => csrf_token(),
         'urls' => collect(['preview', 'adjust', 'lock', 'unlock', 'apply-ml', 'keep'])
@@ -180,6 +196,35 @@
         'rows' => $scheduleRows->map(fn ($r) => ['label' => $r['label'], 'ml' => $r['ml'], 'duration' => $r['scheduled']])->all(),
     ] : null;
 @endphp
+
+@if($canRequest)
+@once
+<script>
+window.timelineRequest = function (cfg) {
+    return {
+        cfg, req: null, reqError: '', reqBusy: false,
+        openRequest(stage) { const r = cfg.rows[stage]; this.req = { stage, label: r.label, current: r.duration, duration: '', reason: '' }; this.reqError = ''; },
+        closeRequest() { this.req = null; this.reqError = ''; },
+        async submitRequest() {
+            const q = this.req; if (!q) return;
+            this.reqBusy = true; this.reqError = '';
+            try {
+                const res = await fetch(cfg.url, {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': cfg.csrf, 'X-Requested-With': 'XMLHttpRequest' },
+                    body: JSON.stringify({ stage: q.stage, proposed_duration: q.duration ? Number(q.duration) : null, reason: q.reason }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.ok) { window.location.reload(); return; }
+                this.reqError = (data.errors ? Object.values(data.errors)[0][0] : null) || data.message || 'Something went wrong.';
+            } catch (e) { this.reqError = 'Could not reach the server. Try again.'; }
+            finally { this.reqBusy = false; }
+        },
+    };
+};
+</script>
+@endonce
+@endif
 
 @if($canManage)
 @once
@@ -248,7 +293,7 @@ window.timelineSchedule = function (cfg) {
 @endonce
 @endif
 
-<div x-data="{ {{ $modalScope }}: false @if($canManage), ...timelineSchedule(@js($scheduleCfg)) @endif }" class="inline-block">
+<div x-data="{ {{ $modalScope }}: false @if($canManage), ...timelineSchedule(@js($scheduleCfg)) @endif @if($canRequest), ...timelineRequest(@js($requestCfg)) @endif }" class="inline-block">
 
     <button type="button" @click="{{ $modalScope }} = true" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-100 transition shadow-xs group cursor-pointer">
         <svg class="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -358,12 +403,12 @@ window.timelineSchedule = function (cfg) {
                                 <th class="px-4 py-3 text-center text-[11px] font-bold text-gray-500 uppercase tracking-wider">Scheduled</th>
                                 <th class="px-4 py-3 text-center text-[11px] font-bold text-gray-500 uppercase tracking-wider">Actual</th>
                                 <th class="px-4 py-3 text-center text-[11px] font-bold text-gray-500 uppercase tracking-wider">Scheduled Dates</th>
-                                @if($canManage)<th class="px-4 py-3"><span class="sr-only">Actions</span></th>@endif
+                                @if($canManage || $canRequest)<th class="px-4 py-3"><span class="sr-only">Actions</span></th>@endif
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-100 bg-white">
                             @foreach($scheduleRows as $row)
-                                <x-timeline-stage-row :row="$row" :can-manage="$canManage" :show-internal="! $isAuthorView" />
+                                <x-timeline-stage-row :row="$row" :can-manage="$canManage" :show-actions="$canRequest" :show-internal="! $isAuthorView" />
                             @endforeach
                         </tbody>
                     </table>
@@ -391,6 +436,10 @@ window.timelineSchedule = function (cfg) {
                     @endforeach
                 </div>
                 @endif
+            @endif
+
+            @if($canRequest)
+                <x-timeline-request-panel />
             @endif
 
             @unless($isAuthorView)

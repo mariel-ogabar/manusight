@@ -32,6 +32,30 @@ class ScheduleChangeRequest extends Model
         ];
     }
 
+    /**
+     * Stages this user may ask the EIC to change. The EIC is not listed:
+     * the EIC edits the schedule directly.
+     *   editor               assigned to the manuscript -> peer_review, revision
+     *   twg_coordinator      coordinator of its journal -> production
+     *   publication_director (not journal-scoped)       -> publication
+     */
+    public static function stagesRequestableBy(User $user, Manuscript $manuscript): array
+    {
+        $stages = [];
+
+        if ($user->hasRole('editor') && (int) $manuscript->assigned_editor_id === (int) $user->id) {
+            array_push($stages, 'peer_review', 'revision');
+        }
+        if ($user->hasRole('twg_coordinator') && (int) $manuscript->journal?->twg_coordinator_id === (int) $user->id) {
+            $stages[] = 'production';
+        }
+        if ($user->hasRole('publication_director')) {
+            $stages[] = 'publication';
+        }
+
+        return array_values(array_unique($stages));
+    }
+
     public function manuscript(): BelongsTo
     {
         return $this->belongsTo(Manuscript::class);

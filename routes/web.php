@@ -16,6 +16,7 @@ use App\Http\Controllers\Admin\StaffInvitationController;
 use App\Http\Controllers\Admin\EicDashboardController;
 use App\Http\Controllers\Eic\JournalController as EicJournalController;
 use App\Http\Controllers\Eic\TimelineController as EicTimelineController;
+use App\Http\Controllers\ScheduleChangeRequestController;
 use App\Http\Controllers\Author\JournalController as AuthorJournalController;
 use App\Http\Controllers\JournalStaffController;
 use App\Http\Controllers\Twg\TwgController;
@@ -243,6 +244,12 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
             Route::post('/requests/{changeRequest}/approve', [EicTimelineController::class, 'approveRequest'])->name('requests.approve');
             Route::post('/requests/{changeRequest}/decline', [EicTimelineController::class, 'declineRequest'])->name('requests.decline');
         });
+    });
+
+
+    // SCHEDULE CHANGE REQUESTS: request only. The controller also checks which stages the user works on.
+    Route::middleware(['role:editor|twg_coordinator|publication_director'])->group(function () {
+        Route::post('/manuscripts/{manuscript}/schedule-requests', [ScheduleChangeRequestController::class, 'store'])->name('schedule-requests.store');
     });
 
 
