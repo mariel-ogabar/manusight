@@ -5,9 +5,8 @@ namespace App\Services;
 use App\Enums\AlertType;
 use App\Models\EditorialFeedback;
 use App\Models\Manuscript;
-use App\Models\ScheduleAlert;
 use App\Models\StageSchedule;
-use App\Notifications\ManuscriptNotification;
+use App\Services\Alerts\AlertEngine;
 use App\Services\Monitoring\StageStatusEvaluator;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -27,10 +26,14 @@ use Carbon\CarbonInterface;
  */
 class DelayDetector
 {
-    public function __construct(private ?StageStatusEvaluator $evaluator = null)
+    public function __construct(private ?StageStatusEvaluator $evaluator = null, private ?AlertEngine $engine = null)
     {
         $this->evaluator ??= new StageStatusEvaluator();
+        $this->engine    ??= app(AlertEngine::class);
     }
+
+    /** The four alert types this detector owns; the monitor engine handles the rest. */
+    private const LEGACY = ['overdue', 'at_risk', 'late_start', 'running_long'];
 
     // Fallback defaults only; the live thresholds come from config/timeline.php.
     public const LATE_START_GRACE_DAYS = 2;
@@ -44,10 +47,10 @@ class DelayDetector
         $totals = ['checked' => 0, 'created' => 0, 'resolved' => 0];
 
         Manuscript::whereHas('stageSchedules')
-            ->with(['stageSchedules', 'journal.eic'])
+            ->with(['stageSchedules', 'feedbacks', 'journal.eic'])
             ->chunkById(100, function ($manuscripts) use ($today, &$totals) {
                 foreach ($manuscripts as $manuscript) {
-                    $result = $this->sync($manuscript, $this->conditions($manuscript, $today));
+                    $result = $this->engine->sync($manuscript, $this->evaluator->evaluateAll($manuscript, $today), self::LEGACY);
                     $totals['checked']++;
                     $totals['created']  += $result['created'];
                     $totals['resolved'] += $result['resolved'];
@@ -86,39 +89,6 @@ class DelayDetector
         }
 
         return $found;
-    }
-
-    /** Create what is missing (and notify the EIC once), resolve what has cleared. */
-    private function sync(Manuscript $manuscript, array $wanted): array
-    {
-        $open    = ScheduleAlert::where('manuscript_id', $manuscript->id)->unresolved()->get();
-        $created = 0;
-        $resolved = 0;
-
-        foreach ($open as $alert) {
-            if (! isset($wanted[$alert->stage][$alert->type])) {
-                $alert->update(['resolved_at' => now()]);
-                $resolved++;
-            }
-        }
-
-        foreach ($wanted as $stage => $types) {
-            foreach ($types as $type => $message) {
-                if ($open->contains(fn ($a) => $a->stage === $stage && $a->type === $type)) {
-                    continue;
-                }
-
-                ScheduleAlert::create(['manuscript_id' => $manuscript->id, 'stage' => $stage, 'type' => $type, 'message' => $message]);
-                $created++;
-
-                $manuscript->journal?->eic?->notify(new ManuscriptNotification(
-                    "Schedule alert for manuscript {$manuscript->reference_no}: {$message}",
-                    route('eic.manuscripts.stage', $manuscript)
-                ));
-            }
-        }
-
-        return ['created' => $created, 'resolved' => $resolved];
     }
 
     /** An EIC reject (at initial assessment or final decision) ends the workflow; nothing is "late" after it. */

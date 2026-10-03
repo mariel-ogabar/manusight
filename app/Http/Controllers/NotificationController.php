@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use Illuminate\Support\Facades\Auth;
 use App\Models\Manuscript;
+use App\Models\ScheduleAlertRecipient;
 use App\Models\User;
+use App\Services\Alerts\AlertService;
 
 class NotificationController extends Controller
 {
@@ -21,6 +23,7 @@ class NotificationController extends Controller
     {
         /** @var User $user */
         Auth::user()->unreadNotifications->markAsRead();
+        $this->markAlertsRead(null);
         return back();
     }
 
@@ -29,6 +32,8 @@ class NotificationController extends Controller
         /** @var User $user */
         $notification = Auth::user()->notifications()->findOrFail($id);
         $notification->markAsRead();
+        // Opening an alert notification marks the alert as read for this user.
+        $this->markAlertsRead($notification->data['alert_id'] ?? null);
 
         $url = $notification->data['url'] ?? route('dashboard');
         $user = Auth::user();
@@ -94,5 +99,15 @@ class NotificationController extends Controller
 
         // Fallback kung walang manuscript ID na nakita
         return redirect($url);
+    }
+
+    /** Mark the user's unread alert rows as read (one alert, or all when $alertId is null). */
+    private function markAlertsRead(?int $alertId): void
+    {
+        ScheduleAlertRecipient::where('user_id', Auth::id())
+            ->where('state', 'unread')
+            ->when($alertId, fn ($q) => $q->where('alert_id', $alertId))
+            ->get()
+            ->each(fn ($row) => app(AlertService::class)->markRead($row));
     }
 }

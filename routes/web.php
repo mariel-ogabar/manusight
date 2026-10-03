@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 
+use App\Http\Controllers\AlertController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ManuscriptAnnotationController;
 
@@ -331,6 +332,11 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
     Route::post('/notifications/markAllAsRead', [NotificationController::class, 'markAllAsRead'])->name('notifications.read-all');
     Route::get('/notifications/{id}/redirect', [NotificationController::class, 'readAndRedirect'])->name('notifications.redirect');
+
+    // Timeline alert lifecycle (per recipient; only the owner of the row may act)
+    Route::post('/alerts/{recipient}/read', [AlertController::class, 'read'])->name('alerts.read');
+    Route::post('/alerts/{recipient}/acknowledge', [AlertController::class, 'acknowledge'])->name('alerts.acknowledge');
+    Route::post('/alerts/{recipient}/resolve', [AlertController::class, 'resolve'])->name('alerts.resolve');
 
 
     // 1. Manuscript Files Stream (Author uploads)

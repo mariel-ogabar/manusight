@@ -2,7 +2,8 @@
 
 use Illuminate\Support\Facades\Schedule;
 
-Schedule::command('manuscripts:check-deadlines')->dailyAt('08:00');
+// Phase 4: revision-deadline reminders now come from the monitor (one notice per level);
+// manuscripts:check-deadlines is no longer scheduled because it re-notified authors every day.
 Schedule::command('ml:recalculate-baselines')->dailyAt('02:00');
 Schedule::command('timeline:check-delays')->dailyAt('07:00');
 

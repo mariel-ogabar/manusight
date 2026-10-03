@@ -304,7 +304,10 @@ class StageStatusEvaluator
                     $out['reasons'][]  = $msg;
                     $out['findings'][] = [
                         'type' => AlertType::REVIEWER_NO_RESPONSE, 'message' => $msg, 'role' => 'editor',
-                        'meta' => ['reviewer_ids' => $silent->pluck('reviewer_id')->values()->all()],
+                        'meta' => [
+                            'reviewer_ids' => $silent->pluck('reviewer_id')->values()->all(),
+                            'days_late'    => (int) $silent->map(fn ($p) => CarbonImmutable::parse($p->response_due_date)->startOfDay()->diffInDays($today))->max(),
+                        ],
                     ];
                 }
 

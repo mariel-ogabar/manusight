@@ -4,6 +4,7 @@ namespace App\Services\Monitoring;
 
 use App\Models\Manuscript;
 use App\Models\StageSchedule;
+use App\Services\Alerts\AlertEngine;
 use App\Services\DelayDetector;
 use Carbon\CarbonInterface;
 use Throwable;
@@ -19,11 +20,12 @@ class StageMonitor
     public function __construct(
         private StageStatusEvaluator $evaluator,
         private DelayDetector $detector,
+        private AlertEngine $engine,
     ) {
     }
 
     /** Re-evaluate one manuscript now (used by event hooks) and cache the statuses. */
-    public function refresh(Manuscript $manuscript, ?CarbonInterface $now = null): array
+    public function refresh(Manuscript $manuscript, ?CarbonInterface $now = null, bool $syncAlerts = true): array
     {
         $manuscript->unsetRelation('stageSchedules');
         $manuscript->load('stageSchedules');
@@ -35,6 +37,11 @@ class StageMonitor
             if ($evaluation) {
                 $this->persist($row, $evaluation);
             }
+        }
+
+        // Turn the findings into alerts straight away (hooks), not on the next hourly run.
+        if ($syncAlerts) {
+            $this->engine->sync($manuscript, $evaluations);
         }
 
         return $evaluations;
@@ -66,20 +73,24 @@ class StageMonitor
             ->chunkById(100, function ($manuscripts) use ($now, &$checked, &$changes) {
                 foreach ($manuscripts as $manuscript) {
                     $before = $manuscript->stageSchedules->pluck('status', 'stage')->all();
-                    $this->refresh($manuscript, $now);
+                    $this->refresh($manuscript, $now, false);
                     $after = $manuscript->stageSchedules->pluck('status', 'stage')->all();
                     $changes += count(array_diff_assoc($after, $before));
                     $checked++;
                 }
             });
 
-        $delays = $this->detector->run($now);
+        // Alerts are synced in one capped pass (TIMELINE_MAX_NOTIFICATIONS_PER_RUN): it first sends
+        // what an earlier run held back, then raises, escalates and resolves.
+        $alerts = $this->engine->run($now);
 
         return [
             'checked'        => $checked,
             'status_changes' => $changes,
-            'created'        => $delays['created'],
-            'resolved'       => $delays['resolved'],
+            'created'        => $alerts['created'],
+            'resolved'       => $alerts['resolved'],
+            'escalated'      => $alerts['escalated'],
+            'notified'       => $alerts['notified'],
         ];
     }
 

@@ -6,8 +6,6 @@ use App\Models\Manuscript;
 use App\Models\MlEstimateHistory;
 use App\Models\MlPrediction;
 use App\Models\StageSchedule;
-use App\Models\User;
-use App\Notifications\ManuscriptNotification;
 use App\Services\Monitoring\StageMonitor;
 use App\Services\TimelineScheduler;
 use Illuminate\Support\Facades\Log;
@@ -103,34 +101,7 @@ class MlPredictionObserver
             'ml_update_pending'              => $differs,
         ]);
 
-        if ($differs) {
-            $this->notifyEic($prediction, $row);
-        }
-    }
-
-    private function notifyEic(MlPrediction $prediction, StageSchedule $row): void
-    {
-        $manuscript = Manuscript::with('journal')->find($prediction->manuscript_id);
-
-        if (! $manuscript) {
-            return;
-        }
-
-        $eic = $manuscript->journal?->eic
-            ?? ($manuscript->journal?->eic_id ? User::find($manuscript->journal->eic_id) : null);
-
-        if (! $eic) {
-            return;
-        }
-
-        $label = ucwords(str_replace('_', ' ', $row->stage));
-
-        $eic->notify(new ManuscriptNotification(
-            "Updated ML estimate for {$label} on manuscript {$manuscript->reference_no}: "
-                . TimelineScheduler::roundDays($row->ml_estimated_duration)
-                . " days (scheduled: {$row->scheduled_duration} days). "
-                . 'Open the timeline to apply it or keep the current schedule.',
-            route('eic.manuscripts.stage', [$manuscript, $manuscript->stage])
-        ));
+        // The EIC alert (TIMELINE RISK / UPDATED ML ESTIMATE) is raised by the alert engine
+        // when handle() re-evaluates this manuscript, so there is exactly one notification.
     }
 }

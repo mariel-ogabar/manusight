@@ -80,6 +80,10 @@ class DelayDetectionTest extends TestCase
         $this->start('initial_assessment', '2026-10-01');
         $this->finish('initial_assessment', '2026-10-03');
         $this->start('peer_review', '2026-10-04');
+
+        // Phase 4: workflow hooks now raise alerts immediately (at the real clock). These tests
+        // measure the detector's own runs on faked dates, so start from a clean alert table.
+        ScheduleAlert::query()->delete();
     }
 
     protected function tearDown(): void

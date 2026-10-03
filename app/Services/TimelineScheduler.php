@@ -171,10 +171,15 @@ class TimelineScheduler
     ): ScheduleResult {
         $this->assertResolution($resolution);
 
-        return DB::transaction(fn () => $this->changeDuration(
+        $result = DB::transaction(fn () => $this->changeDuration(
             $manuscript, $stage, $duration, $endDate, $actor, $reason, $resolution,
             $action, persist: true, mlApply: false,
         ));
+
+        // Phase 4: a changed date can clear (or move) an alert; re-evaluate after the commit.
+        app(\App\Services\Monitoring\StageMonitor::class)->refreshSafely($manuscript);
+
+        return $result;
     }
 
     /**
@@ -191,10 +196,14 @@ class TimelineScheduler
     ): ScheduleResult {
         $this->assertResolution($resolution);
 
-        return DB::transaction(fn () => $this->changeDuration(
+        $result = DB::transaction(fn () => $this->changeDuration(
             $manuscript, $stage, null, null, $actor, null, $resolution,
             ScheduleAdjustment::ACTION_APPLY_ML, persist: true, mlApply: true,
         ));
+
+        app(\App\Services\Monitoring\StageMonitor::class)->refreshSafely($manuscript);
+
+        return $result;
     }
 
     /**
@@ -204,7 +213,7 @@ class TimelineScheduler
      */
     public function keepSchedule(Manuscript $manuscript, string $stage, ?User $actor = null, ?string $reason = null): StageSchedule
     {
-        return DB::transaction(function () use ($manuscript, $stage, $actor, $reason) {
+        $row = DB::transaction(function () use ($manuscript, $stage, $actor, $reason) {
             $row = $this->requireRow($this->loadRows($manuscript, true), $stage);
 
             if (! $row->ml_update_pending) {
@@ -225,6 +234,10 @@ class TimelineScheduler
 
             return $row;
         });
+
+        app(\App\Services\Monitoring\StageMonitor::class)->refreshSafely($manuscript);
+
+        return $row;
     }
 
     public function lock(Manuscript $manuscript, string $stage, ?User $actor = null, ?string $reason = null): StageSchedule

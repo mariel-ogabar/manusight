@@ -55,6 +55,14 @@ return [
         'critical' => ['database', 'mail'],
     ],
 
+    // Rollout guard. TIMELINE_NOTIFY=false still records alerts but sends nothing
+    // (use it for the first deploy, then run `php artisan timeline:adopt-backlog`).
+    'notify' => (bool) env('TIMELINE_NOTIFY', true),
+
+    // Most notifications one monitor run may send. The rest stay unsent and go
+    // out on the next run, oldest first, so a first run on old data cannot flood.
+    'max_notifications_per_run' => (int) env('TIMELINE_MAX_NOTIFICATIONS_PER_RUN', 50),
+
     // Monitor schedule: 'hourly' (default) or 'daily'. Used by the Phase 3 command.
     'monitor_frequency' => env('TIMELINE_MONITOR_FREQUENCY', 'hourly'),
 ];

@@ -11,7 +11,7 @@ use Carbon\Carbon;
 class CheckManuscriptDeadlines extends Command
 {
     protected $signature = 'manuscripts:check-deadlines';
-    protected $description = 'Check for approaching and overdue manuscript revision deadlines and notify authors.';
+    protected $description = 'DEPRECATED (Phase 4): replaced by timeline:monitor, no longer scheduled. Kept for manual use; it re-notifies authors every run.';
 
     public function handle()
     {
