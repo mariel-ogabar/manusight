@@ -3,7 +3,10 @@
         $user = auth()->user();
     @endphp
 
-    <div class="py-6 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full font-sans text-xs space-y-6" x-data="{ openManuscriptInfo: false }">
+    <div class="py-6 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full font-sans text-xs space-y-6" x-data="{ 
+        openManuscriptInfo: false, 
+        openUploadModal: {{ $errors->any() ? 'true' : 'false' }} 
+    }">
         
         <!-- Back to Dashboard Navigation Link -->
         <div class="space-y-2 text-left">
@@ -75,7 +78,9 @@
                 </div>
 
                 <div class="space-y-3 pt-2">
-                    @forelse($manuscript->files->where('version', 1) as $file)
+                    @forelse($manuscript->files->filter(function($file) use ($manuscript) {
+                        return $file->version == 1 && $file->created_at->eq($manuscript->created_at);
+                    }) as $file)
                         <div class="p-4 border border-gray-200/80 rounded-2xl flex items-center justify-between bg-white hover:bg-gray-50/50 transition">
                             <div class="flex items-center space-x-3">
                                 <div class="text-gray-400 flex-shrink-0">
@@ -336,6 +341,17 @@
                             <form action="{{ route('author.manuscripts.upload-revision', $manuscript) }}" method="POST" enctype="multipart/form-data" class="space-y-4" onsubmit="return confirm('Are you sure you want to submit this revision? This action is final and you cannot make further changes once submitted.');">
                                 @csrf
 
+                               @if ($errors->any())
+                                    <div class="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium space-y-1">
+                                        <p class="font-bold">Please fix the following errors before submitting:</p>
+                                        <ul class="list-disc list-inside space-y-0.5">
+                                            @foreach ($errors->all() as $error)
+                                                <li>{{ $error }}</li>
+                                            @endforeach
+                                        </ul>
+                                    </div>
+                                @endif
+
                                 <div class="p-4 bg-gray-50/50 rounded-2xl border border-gray-200/80 grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
                                     <div>
                                         <label class="block text-xs font-bold text-[#11244E] uppercase mb-1">Select File Type *</label>
@@ -424,7 +440,6 @@
     <script>
         function revisionUpload() {
             return {
-                openUploadModal: false,
                 selectedType: '',
                 filesList: [],
                 addFile() {

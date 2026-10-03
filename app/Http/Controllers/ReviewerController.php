@@ -151,6 +151,8 @@ class ReviewerController extends Controller
             'decision' => 'required|in:accept,decline',
             'message' => 'nullable|string',
             'round' => 'nullable|integer',
+        ], [
+            'decision.required' => 'Please select a decision.'
         ]);
 
         $user = Auth::user();
@@ -178,10 +180,16 @@ class ReviewerController extends Controller
     public function storeReview(Request $request, Manuscript $manuscript)
     {
         $request->validate([
-            'comments_to_editor' => 'nullable|string',
-            'comments_to_author_and_editor' => 'nullable|string',
+            'comments_to_editor' => 'required|string',
+            'comments_to_author_and_editor' => 'required|string',
             'recommendation' => 'required_if:action,submit|nullable|in:accept,minor_revision,major_revision,decline',
             'action' => 'required|in:draft,submit',
+        ],
+        [
+            'comments_to_editor.required_if' => 'Confidential comments for the editor are required before submitting.',
+            'comments_to_author_and_editor.required_if' => 'Feedback for the author and editor is required before submitting.',
+            'recommendation.required_if' => 'The recommendation field is required when submitting the review.',
+            'recommendation.in' => 'The selected recommendation is invalid.',
         ]);
 
         $user = Auth::user();
@@ -230,7 +238,11 @@ class ReviewerController extends Controller
     public function storeAttachment(Request $request, Manuscript $manuscript)
     {
         $request->validate([
-            'reviewer_files.*' => 'required|file|max:10240',
+            'reviewer_files.*' => 'nullable|file|max:10240',
+        ],
+        [
+            'reviewer_files.*.file' => 'The selected file must be a valid file.',
+            'reviewer_files.*.max' => 'The selected file may not be greater than 10MB.',
         ]);
 
         $user = Auth::user();

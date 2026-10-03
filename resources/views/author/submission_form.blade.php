@@ -400,7 +400,7 @@
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
                                     </svg>
                                     <p class="text-xs font-medium text-gray-900 mb-0.5 file-name-display">Upload Manuscript File</p>
-                                    <p class="text-[11px] text-gray-500 mb-3">DOC or DOCX only &bull; max 10 MB</p>
+                                    <p class="text-[11px] text-gray-500 mb-3">DOC or DOCX only &bull; max 25 MB</p>
                                     <span class="bg-[#11244E] text-white px-3 py-1.5 rounded-lg text-xs font-semibold pointer-events-none">Choose File</span>
                                 </div>
                                 <p id="error-manuscript" class="text-xs text-red-600 font-semibold mt-1.5 hidden"></p>
@@ -430,7 +430,7 @@
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
                                     </svg>
                                     <p class="text-xs font-medium text-gray-900 mb-0.5 file-name-display">Upload Supplementary Files</p>
-                                    <p class="text-[11px] text-gray-500 mb-3">DOC, DOCX, PDF or ZIP &bull; max 10 MB</p>
+                                    <p class="text-[11px] text-gray-500 mb-3">DOC, DOCX, PDF or ZIP &bull; max 50 MB</p>
                                     <span class="bg-[#11244E] text-white px-3 py-1.5 rounded-lg text-xs font-semibold pointer-events-none">Choose File</span>
                                 </div>
                                 <p id="error-supp" class="text-xs text-red-600 font-semibold mt-1.5 hidden"></p>

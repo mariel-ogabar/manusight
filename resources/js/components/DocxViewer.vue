@@ -17,14 +17,17 @@
             </div>
         </div>
 
-        <DocxEditor
-            v-if="documentBuffer"
-            ref="editorRef"
-            :document="documentBuffer"
-            mode="edit"
-            :navigation="false"
-            @save="saveDocument"
-        />
+        <div class="w-full h-full overflow-auto" :class="{ 'docx-readonly-mode': readOnly }">
+
+            <DocxEditor
+                v-if="documentBuffer"
+                ref="editorRef"
+                :document="documentBuffer"
+                :mode="readOnly ? 'read' : 'edit'"
+                :navigation="false"
+                @save="saveDocument"
+            />
+        </div>
     </div>
 </template>
 
@@ -48,7 +51,12 @@ export default {
         saveUrl: {
             type: String,
             required: true
-        }
+        },
+
+        readOnly: {
+            type: Boolean,
+            default: false
+        },
     },
 
     data() {
@@ -82,6 +90,7 @@ export default {
 
     methods: {
         async saveDocument() {
+            if (this.readOnly) return;
             try {
                 const buffer = await this.$refs.editorRef?.save();
 
@@ -117,3 +126,16 @@ export default {
     }
 };
 </script>
+
+<style>
+.docx-readonly-mode {
+    user-select: none;
+    -webkit-user-select: none;
+}
+.docx-readonly-mode input,
+.docx-readonly-mode textarea,
+.docx-readonly-mode [contenteditable="true"] {
+    pointer-events: none !important;
+    user-select: none !important;
+}
+</style>

@@ -105,6 +105,11 @@ class EicDashboardController extends Controller
             'remarks' => 'nullable|string|max:1000',
             'deadline' => 'nullable|date',
             'eic_feedback_file' => 'nullable|file|mimes:pdf,docx|max:10240',
+            'selected_files' => 'required_if:decision,approve|array|min:1',
+        ], [
+            'eic_feedback_file.mimes' => 'File must be a PDF or DOCX document.',
+            'eic_feedback_file.max' => 'File may not be greater than 10MB.',
+            'selected_files.required_if' => 'Please select at least one file to proceed in peer review stage.',
         ]);
 
         $nextStage = match ($request->decision) {
@@ -246,8 +251,15 @@ class EicDashboardController extends Controller
             'remarks' => 'nullable|string|max:2000',
             'selected_file_ids' => 'required_if:decision,accept|array',
             'deadline' => 'nullable|date',
-            'revision_files.*' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
+            'revision_file.*' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
             'include_annotations' => 'nullable|boolean',
+        ], [
+            'decision.required' => 'Please select a final decision.',
+            'decision.in' => 'The selected decision is invalid.',
+            'selected_file_ids.required_if' => 'Please select at least one file for production.',
+            'revision_file.*.file' => 'The uploaded item must be a valid file.',
+            'revision_file.*.mimes' => 'Files must be a PDF, DOC, or DOCX document.',
+            'revision_file.*.max' => 'File size must not exceed 10MB.',
         ]);
 
         $filePaths = [];
@@ -255,16 +267,17 @@ class EicDashboardController extends Controller
 
         if ($request->hasFile('revision_files')) {
             foreach ($request->file('revision_files') as $file) {
-                $originalName = $file->getClientOriginalName();
-                
-                $path = $file->storeAs(
-                    "manuscripts/{$manuscript->id}/feedback", 
-                    time() . '_' . $originalName, 
-                    'public'
-                );
-                
-                $extension = strtolower($file->getClientOriginalExtension());
-                $pdfPreviewPaths[] = ($extension === 'pdf') ? $path : null; 
+                if ($file->isValid()) {
+                    $originalName = $file->getClientOriginalName();
+                    
+                    $path = $file->storeAs(
+                        "manuscripts/{$manuscript->id}/feedback", 
+                        time() . '_' . $originalName, 
+                        'public'
+                    );
+                    
+                    $filePaths[] = $path;
+                }
             }
         }
 
@@ -290,6 +303,15 @@ class EicDashboardController extends Controller
 
         $remarks = $request->remarks ?? 'Final decision processed.';
 
+        $finalFilePath = null;
+
+        if (!empty($request->selected_file_ids)) {
+            $finalFilePath = json_encode($request->selected_file_ids);
+        } elseif (!empty($filePaths)) {
+            $finalFilePath = json_encode($filePaths);
+            $finalPdfPreviewPath = json_encode($pdfPreviewPaths);
+        }
+
         EditorialFeedback::create([
             'manuscript_id' => $manuscript->id,
             'user_id' => Auth::id(),
@@ -300,8 +322,7 @@ class EicDashboardController extends Controller
             'deadline' => $request->deadline,
             'round' => $manuscript->current_round,
             'include_annotations' => $request->has('include_annotations'),
-            'file_path' => !empty($request->selected_file_ids) ? json_encode($request->selected_file_ids) : (!empty($filePaths) ? json_encode($filePaths) : null),
-            'pdf_preview_path' => !empty($pdfPreviewPaths) ? json_encode($pdfPreviewPaths) : null,
+            'file_path' => $finalFilePath,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -405,6 +426,8 @@ class EicDashboardController extends Controller
         $request->validate([
             'decision'      => 'required|in:endorse,endorse_with_comments,not_endorse',
             'justification' => 'required_if:decision,not_endorse|nullable|string|max:2000',
+        ], [
+            'justification.required_if' => 'Please state the reason for sending back the manuscript.',
         ]);
 
         EditorialFeedback::create([

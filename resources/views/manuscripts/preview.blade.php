@@ -83,8 +83,6 @@
                     <docx-viewer 
                         file-url="{{ $previewPdfUrl }}"
                         :read-only="true"
-                        read-only="true"
-                        :editable="false"
                     />
                 </div>
 

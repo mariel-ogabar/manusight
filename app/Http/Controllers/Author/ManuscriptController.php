@@ -35,7 +35,7 @@ class ManuscriptController extends Controller
             'corresponding_author' => 'nullable|string',
             'manuscript_file' => 'required|file|mimes:pdf,docx,doc|mimetypes:application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,application/zip|max:25600',
             'cover_letter' => 'nullable|file|mimes:pdf,docx,doc|mimetypes:application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,application/zip|max:5120',
-            'supplementary_file' => 'nullable|file|mimes:pdf,docx,doc|mimetypes:application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,application/zip|max:51200',
+            'supplementary_file' => 'nullable|file|mimes:pdf,docx,doc,zip|mimetypes:application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,application/zip|max:51200',
         ], [
             'title.required' => 'The title field is required.',
             'abstract.required' => 'The abstract field is required.',
@@ -43,6 +43,12 @@ class ManuscriptController extends Controller
             'page_count.required' => 'The page count field is required.',
             'keywords.required' => 'Please provide at least one keyword.',
             'manuscript_file.required' => 'Please upload the main manuscript file.',
+            'manuscript_file.mimes' => 'The manuscript file must be a PDF or Word document.',
+            'manuscript_file.max' => 'The manuscript file may not be greater than 25MB.',
+            'cover_letter.mimes' => 'The cover letter must be a PDF or Word document.',
+            'cover_letter.max' => 'The cover letter may not be greater than 5MB.',
+            'supplementary_file.mimes' => 'The supplementary file must be a PDF, Word document, or ZIP file.',
+            'supplementary_file.max' => 'The supplementary file may not be greater than 50MB.',
         ]);
         
         /** @var Manuscript $manuscript */
@@ -277,14 +283,50 @@ class ManuscriptController extends Controller
                 'in:manuscript,supplementary,cover_letter',
             ],
 
-            'files.*.file' => [
+             'files.*.file' => [
                 'required',
                 'file',
-                'mimes:pdf,docx,doc,xlsx,xls,png,jpg,jpeg',
-                'mimetypes:application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,application/zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,image/png,image/jpeg',
-                'max:51200',
+                function ($attribute, $value, $fail) use ($request) {
+                    preg_match('/files\.(\d+)\.file/', $attribute, $matches);
+                    $index = $matches[1] ?? null;
+                    
+                    if ($index !== null) {
+                        $fileType = $request->input("files.{$index}.file_type");
+                        $extension = strtolower($value->getClientOriginalExtension());
+                        $fileSize = $value->getSize(); // Size in bytes
+
+                        if ($fileType === 'manuscript') {
+                            if (!in_array($extension, ['pdf', 'docx', 'doc'])) {
+                                $fail('The manuscript file must be a PDF, DOC, or DOCX document.');
+                            }
+                            if ($fileSize > 25 * 1024 * 1024) {
+                                $fail('The manuscript file must not be greater than 25MB.');
+                            }
+                        }
+                        elseif ($fileType === 'cover_letter') {
+                            if (!in_array($extension, ['pdf', 'docx', 'doc'])) {
+                                $fail('The cover letter must be a PDF, DOC, or DOCX document.');
+                            }
+                            if ($fileSize > 10 * 1024 * 1024) {
+                                $fail('The cover letter file must not be greater than 10MB.');
+                            }
+                        }
+                        elseif ($fileType === 'supplementary') {
+                            if (!in_array($extension, ['pdf', 'docx', 'doc', 'zip'])) {
+                                $fail('The supplementary file must be a PDF, DOC, DOCX, or ZIP file.');
+                            }
+                            if ($fileSize > 50 * 1024 * 1024) {
+                                $fail('The supplementary file must not be greater than 50MB.');
+                            }
+                        }
+                    }
+                },
             ],
+        ], [
+            'files.required' => 'Please upload at least one revision file.',
+            'files.*.file_type.in' => 'Invalid file type selected.',
         ]);
+
 
         foreach ($request->file('files') as $index => $uploadedData) {
             $fileType = $request->input("files.{$index}.file_type");

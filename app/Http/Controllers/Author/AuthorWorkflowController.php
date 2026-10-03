@@ -109,9 +109,11 @@ class AuthorWorkflowController extends Controller
 
         $manuscript->load(['journal', 'files', 'feedbacks', 'reviews', 'mlPredictions']);
 
-        // 🟢 MALINIS NA FILTERS BASE SA STAGE AT ROUND LAMANG
-       $revisionFiles = \App\Models\ManuscriptFile::where('manuscript_id', $manuscript->id)
-            ->where('version', '>', 1)
+        $revisionFiles = \App\Models\ManuscriptFile::where('manuscript_id', $manuscript->id)
+            ->where(function($query) use ($manuscript) {
+                $query->where('version', '>', 1)
+                      ->orWhere('created_at', '>', $manuscript->created_at);
+            })
             ->when($stage === 'initial_assessment', function($query) {
                 $query->where(function($q) {
                     $q->whereNull('round_assigned')->orWhere('round_assigned', 0);
@@ -315,6 +317,9 @@ class AuthorWorkflowController extends Controller
         $request->validate([
             'decision' => 'required|in:approve,needs_revision',
             'remarks'  => 'nullable|string|max:2000',
+        ], [
+            'decision.required' => 'Please select a decision.',
+            'remarks.max' => 'Remarks cannot exceed 2000 characters.',
         ]);
 
         $isApproval = $request->decision === 'approve';
