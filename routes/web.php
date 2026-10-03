@@ -15,6 +15,7 @@ use App\Http\Controllers\PublicationDirector\PublicationIssueController;
 use App\Http\Controllers\Admin\StaffInvitationController;
 use App\Http\Controllers\Admin\EicDashboardController;
 use App\Http\Controllers\Eic\JournalController as EicJournalController;
+use App\Http\Controllers\Eic\TimelineController as EicTimelineController;
 use App\Http\Controllers\Author\JournalController as AuthorJournalController;
 use App\Http\Controllers\JournalStaffController;
 use App\Http\Controllers\Twg\TwgController;
@@ -228,6 +229,20 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
         Route::post('/manuscripts/{manuscript}/assign-editor', [EicDashboardController::class, 'assignEditor'])->name('manuscripts.assign-editor');
         Route::post('/manuscripts/{manuscript}/final-decision', [EicDashboardController::class, 'submitFinalDecision'])->name('manuscripts.final-decision');
         Route::post('/manuscripts/{manuscript}/endorse', [EicDashboardController::class, 'submitEndorsement'])->name('manuscripts.endorse');
+
+        // TIMELINE: the EIC controls the scheduled timeline. Role middleware is not
+        // enough on its own; TimelineController also requires journal->eic_id === auth id.
+        Route::prefix('/manuscripts/{manuscript}/timeline')->name('manuscripts.timeline.')->group(function () {
+            Route::get('/{stage}/preview', [EicTimelineController::class, 'preview'])->name('preview');
+            Route::post('/{stage}/adjust', [EicTimelineController::class, 'adjust'])->name('adjust');
+            Route::post('/{stage}/lock', [EicTimelineController::class, 'lock'])->name('lock');
+            Route::post('/{stage}/unlock', [EicTimelineController::class, 'unlock'])->name('unlock');
+            Route::post('/{stage}/apply-ml', [EicTimelineController::class, 'applyMl'])->name('apply-ml');
+            Route::post('/{stage}/keep', [EicTimelineController::class, 'keep'])->name('keep');
+
+            Route::post('/requests/{changeRequest}/approve', [EicTimelineController::class, 'approveRequest'])->name('requests.approve');
+            Route::post('/requests/{changeRequest}/decline', [EicTimelineController::class, 'declineRequest'])->name('requests.decline');
+        });
     });
 
 

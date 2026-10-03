@@ -439,7 +439,8 @@ class TimelineWorkflowHooksTest extends TestCase
 
         $this->assertNotNull($this->manuscript->production_completed_at);
         $this->assertNotNull($this->manuscript->publication_started_at);
-        $this->assertEqualsWithDelta(4.0, (float) $this->manuscript->actual_production_days, 0.1);
+        // The training target (ml_predictions.actual_days) is measured from production_started_at.
+        $this->assertEqualsWithDelta(4.0, (float) $this->prediction('production')->actual_days, 0.1);
 
         $production = $this->row('production');
         $this->assertTrue($production->isCompleted());
@@ -466,7 +467,7 @@ class TimelineWorkflowHooksTest extends TestCase
         $this->actingAs($this->author)
             ->post(route('author.manuscripts.final-proof-review.store', $this->manuscript->fresh()), ['decision' => 'approve']);
 
-        $this->assertEqualsWithDelta(30.0, (float) $this->manuscript->fresh()->actual_production_days, 0.1);
+        $this->assertEqualsWithDelta(30.0, (float) $this->prediction('production')->actual_days, 0.1);
     }
 
     public function test_hooks_do_nothing_for_a_manuscript_without_schedule_rows(): void
