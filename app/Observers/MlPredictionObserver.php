@@ -2,10 +2,12 @@
 
 namespace App\Observers;
 
+use App\Enums\AuditEvent;
 use App\Models\Manuscript;
 use App\Models\MlEstimateHistory;
 use App\Models\MlPrediction;
 use App\Models\StageSchedule;
+use App\Services\AuditLogger;
 use App\Services\Monitoring\StageMonitor;
 use App\Services\TimelineScheduler;
 use Illuminate\Support\Facades\Log;
@@ -29,18 +31,19 @@ class MlPredictionObserver
     public function created(MlPrediction $prediction): void
     {
         if ($prediction->predicted_days !== null) {
-            $this->handle($prediction);
+            $this->handle($prediction, null);
         }
     }
 
     public function updated(MlPrediction $prediction): void
     {
         if ($prediction->wasChanged('predicted_days') && $prediction->predicted_days !== null) {
-            $this->handle($prediction);
+            $this->handle($prediction, $prediction->getOriginal('predicted_days'));
         }
     }
 
-    private function handle(MlPrediction $prediction): void
+    /** $previousDays is null for a first estimate (created) and the old value for a recalculation (updated). */
+    private function handle(MlPrediction $prediction, mixed $previousDays): void
     {
         try {
             MlEstimateHistory::create([
@@ -50,6 +53,8 @@ class MlPredictionObserver
                 'estimated_days' => $prediction->predicted_days,
                 'recorded_at'    => $prediction->predicted_at ?? now(),
             ]);
+
+            $this->auditEstimate($prediction, $previousDays);
 
             if ($this->isRecalculation($prediction)) {
                 $this->syncSchedule($prediction);
@@ -64,6 +69,22 @@ class MlPredictionObserver
                 'ml_prediction_id' => $prediction->id,
                 'error'            => $e->getMessage(),
             ]);
+        }
+    }
+
+    /** An audit problem must never stop the schedule sync below, so it gets its own guard. */
+    private function auditEstimate(MlPrediction $prediction, mixed $previousDays): void
+    {
+        try {
+            app(AuditLogger::class)->record(
+                $prediction->manuscript_id,
+                $prediction->stage,
+                $previousDays === null ? AuditEvent::ML_ESTIMATE_CREATED : AuditEvent::ML_ESTIMATE_UPDATED,
+                $previousDays === null ? null : ['estimated_days' => $previousDays],
+                ['estimated_days' => $prediction->predicted_days, 'model_version' => $prediction->model_version],
+            );
+        } catch (Throwable $e) {
+            Log::warning('ML estimate audit failed.', ['ml_prediction_id' => $prediction->id, 'error' => $e->getMessage()]);
         }
     }
 

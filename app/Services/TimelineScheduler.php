@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\AuditEvent;
 use App\Models\HistoricalBaseline;
 use App\Models\Manuscript;
 use App\Models\ScheduleAdjustment;
@@ -29,6 +30,9 @@ class TimelineScheduler
     public const RESOLUTION_UNLOCK_AND_SHIFT = 'unlock_and_shift';
     public const RESOLUTION_KEEP_LOCKED      = 'keep_locked';
 
+    /** False while TimelineBackfill replays history: rebuilt rows are not events that just happened. */
+    private bool $auditEvents = true;
+
     public const MIN_DURATION = 1;
     public const MAX_DURATION = 365;
 
@@ -49,6 +53,19 @@ class TimelineScheduler
      * Whole scheduled days from a raw ML value: round half up, at least
      * 1, at most MAX_DURATION. 11.25 -> 11, 8.5 -> 9, 0.3 -> 1.
      */
+    /** Run $callback without writing SCHEDULE_CREATED / STAGE_COMPLETED audit events (backfill). */
+    public function withoutAuditEvents(callable $callback): mixed
+    {
+        $previous = $this->auditEvents;
+        $this->auditEvents = false;
+
+        try {
+            return $callback();
+        } finally {
+            $this->auditEvents = $previous;
+        }
+    }
+
     public static function roundDays(float|int|string $days): int
     {
         $rounded = (int) round((float) $days);
@@ -110,6 +127,17 @@ class TimelineScheduler
                 ]));
 
                 $cursor = $end->addDay();
+            }
+
+            if ($this->auditEvents) {
+                app(AuditLogger::class)->record($manuscript, null, AuditEvent::SCHEDULE_CREATED, null, [
+                    'stages' => $rows->mapWithKeys(fn (StageSchedule $r) => [$r->stage => [
+                        'ml_estimated_duration' => $r->ml_estimated_duration,
+                        'scheduled_duration'    => $r->scheduled_duration,
+                        'start'                 => $r->scheduled_start_date?->toDateString(),
+                        'end'                   => $r->scheduled_end_date?->toDateString(),
+                    ]])->all(),
+                ]);
             }
 
             return $rows;
@@ -346,6 +374,17 @@ class TimelineScheduler
                 'actual_duration'   => $actualDays ?? ($start ? max(1, (int) $start->diffInDays($end) + 1) : null),
                 'ml_update_pending' => false,
             ]);
+
+            if ($this->auditEvents) {
+                app(AuditLogger::class)->record($manuscript, $stage, AuditEvent::STAGE_COMPLETED, null, [
+                    'actual_start'       => $row->actual_start_date?->toDateString(),
+                    'actual_end'         => $row->actual_end_date?->toDateString(),
+                    'actual_duration'    => $row->actual_duration,
+                    'scheduled_duration' => $row->scheduled_duration,
+                    'scheduled_end'      => $row->scheduled_end_date?->toDateString(),
+                    'ml_estimated'       => $row->ml_estimated_duration,
+                ]);
+            }
 
             return $this->relayout($manuscript, $rows);
         });

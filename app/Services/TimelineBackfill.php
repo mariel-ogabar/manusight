@@ -107,25 +107,27 @@ class TimelineBackfill
             return;
         }
 
-        $this->scheduler->initialize($manuscript, CarbonImmutable::parse(($manuscript->created_at ?? now())->toDateString()));
+        $this->scheduler->withoutAuditEvents(function () use ($manuscript, $plan, &$totals) {
+            $this->scheduler->initialize($manuscript, CarbonImmutable::parse(($manuscript->created_at ?? now())->toDateString()));
 
-        foreach ($plan as $stageName => $step) {
-            if ($step['skip'] ?? false) {
-                $this->scheduler->skipStage($manuscript, $stageName, true);
-                $totals['stages_skipped']++;
+            foreach ($plan as $stageName => $step) {
+                if ($step['skip'] ?? false) {
+                    $this->scheduler->skipStage($manuscript, $stageName, true);
+                    $totals['stages_skipped']++;
 
-                continue;
+                    continue;
+                }
+
+                if ($step['start'] ?? null) {
+                    $this->scheduler->markStarted($manuscript, $stageName, $step['start']);
+                }
+
+                if ($step['end'] ?? null) {
+                    $this->scheduler->markCompleted($manuscript, $stageName, $step['end'], $step['days'] ?? null);
+                    $totals['stages_completed']++;
+                }
             }
-
-            if ($step['start'] ?? null) {
-                $this->scheduler->markStarted($manuscript, $stageName, $step['start']);
-            }
-
-            if ($step['end'] ?? null) {
-                $this->scheduler->markCompleted($manuscript, $stageName, $step['end'], $step['days'] ?? null);
-                $totals['stages_completed']++;
-            }
-        }
+        });
 
         // The replay's own cascade_shift rows are not history anyone made.
         ScheduleAdjustment::where('manuscript_id', $manuscript->id)->delete();

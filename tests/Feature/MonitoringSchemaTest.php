@@ -376,7 +376,9 @@ class MonitoringSchemaTest extends TestCase
         $scheduler->unlock($this->manuscript, 'peer_review', $this->eic);
 
         $adjustments = ScheduleAdjustment::where('manuscript_id', $this->manuscript->id)->count();
-        $logs = WorkflowAuditLog::where('manuscript_id', $this->manuscript->id)->orderBy('id')->get();
+        // initialize() also writes SCHEDULE_CREATED (Phase 6); only the mirrored adjustments are compared here.
+        $logs = WorkflowAuditLog::where('manuscript_id', $this->manuscript->id)
+            ->where('event_type', '!=', 'SCHEDULE_CREATED')->orderBy('id')->get();
 
         $this->assertGreaterThanOrEqual(2, $adjustments);
         $this->assertSame($adjustments, $logs->count(), 'Every schedule_adjustments row must be mirrored.');
