@@ -354,6 +354,29 @@ class TimelineScheduler
         });
     }
 
+    /**
+     * Re-open a completed stage, e.g. Revision when a manuscript goes back
+     * for a second revision round. The actual START is kept (the first
+     * episode's start); the actual end and duration are cleared so the stage
+     * is active again and its next completion records the LAST episode's
+     * end. Quiet no-op if the stage is not completed.
+     */
+    public function reopenStage(Manuscript $manuscript, string $stage, ?User $actor = null): ScheduleResult
+    {
+        return DB::transaction(function () use ($manuscript, $stage, $actor) {
+            $rows = $this->loadRows($manuscript, true);
+            $row  = $rows->get($stage);
+
+            if (! $row || ! $row->isCompleted()) {
+                return new ScheduleResult(false, false);
+            }
+
+            $row->update(['actual_end_date' => null, 'actual_duration' => null]);
+
+            return $this->relayout($manuscript, $rows, $actor);
+        });
+    }
+
     // ------------------------------------------------------------------
     // Core
     // ------------------------------------------------------------------

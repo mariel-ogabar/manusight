@@ -514,13 +514,22 @@ class PublicationIssueController extends Controller
                     'stage'         => 'publication',
                 ]);
                 //  Isara ang RF-5 publication timer at i-save ang actual days para sa ML dataset
-                $actualDays = round($manuscript->updated_at->diffInDays(now(), true), 2);
+                // Publication runs from final-proof approval (publication_started_at) to
+                // publish. Manuscripts without that column set keep the old updated_at
+                // measurement.
+                $publicationStart = $manuscript->publication_started_at ?? $manuscript->updated_at;
+                $actualDays = round($publicationStart->diffInDays(now(), true), 2);
+
+                $manuscript->update(['publication_completed_at' => now()]);
 
                 \App\Models\MlPrediction::where('manuscript_id', $manuscript->id)
                     ->where('stage', 'publication')
                     ->latest()
                     ->first()
                     ?->update(['actual_days' => $actualDays]);
+
+                rescue(fn () => app(\App\Services\TimelineScheduler::class)
+                    ->markCompleted($manuscript, 'publication', now(), (float) $actualDays));
 
                 $this->notifyPublished($manuscript, $issue);
             }

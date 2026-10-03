@@ -162,6 +162,13 @@ class ManuscriptController extends Controller
 
             app(\App\Services\MlPredictionService::class)->predictRevisionEarly($revisionPrediction);
 
+            // Timeline: lay out the scheduled timeline from the ML estimates above.
+            rescue(function () use ($manuscript) {
+                $scheduler = app(\App\Services\TimelineScheduler::class);
+                $scheduler->initialize($manuscript);
+                $scheduler->markStarted($manuscript, 'initial_assessment', $manuscript->created_at);
+            });
+
             // Save Keywords
             if ($request->has('keywords')) {
                 foreach ($request->keywords as $keyword) {
@@ -353,6 +360,9 @@ class ManuscriptController extends Controller
                 ->where('stage', 'revision')
                 ->first()
                 ?->update(['actual_days' => $actualRevisionDays]);
+
+            rescue(fn () => app(\App\Services\TimelineScheduler::class)
+                ->markCompleted($manuscript, 'revision', now(), (float) $actualRevisionDays));
         }
 
         $redirectRoute = ($targetStage === 'initial_assessment') ? 'initial_assessment' : 'peer_review';

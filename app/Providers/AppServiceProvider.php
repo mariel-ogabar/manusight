@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Models\MlPrediction;
+use App\Observers\MlPredictionObserver;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\URL;
 
@@ -24,5 +26,7 @@ class AppServiceProvider extends ServiceProvider
         if (config('app.env') === 'production' || str_starts_with(config('app.url'), 'https://')) {
             URL::forceScheme('https');
         }
+
+        MlPrediction::observe(MlPredictionObserver::class);
     }
 }

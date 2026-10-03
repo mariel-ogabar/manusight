@@ -418,7 +418,17 @@ class AuthorWorkflowController extends Controller
             ]);
 
             // Kalkulahin at i-save ang actual production days para sa ML dataset
-            $actualDays = round($manuscript->created_at->diffInDays(now(), true), 2);
+            // Production runs from endorsement (production_started_at) to this approval.
+            // Manuscripts that entered production before that column existed keep the
+            // old created_at-based measurement.
+            $productionStart = $manuscript->production_started_at ?? $manuscript->created_at;
+            $actualDays = round($productionStart->diffInDays(now(), true), 2);
+
+            // Publication starts at final-proof approval.
+            $manuscript->update([
+                'production_completed_at' => now(),
+                'publication_started_at'  => $manuscript->publication_started_at ?? now(),
+            ]);
             
             $manuscript->update([
                 'actual_production_days' => $actualDays,
@@ -429,6 +439,12 @@ class AuthorWorkflowController extends Controller
                 ->latest()
                 ->first()
                 ?->update(['actual_days' => $actualDays]);
+
+            rescue(function () use ($manuscript, $actualDays) {
+                $scheduler = app(\App\Services\TimelineScheduler::class);
+                $scheduler->markCompleted($manuscript, 'production', now(), (float) $actualDays);
+                $scheduler->markStarted($manuscript, 'publication');
+            });
 
             if ($manuscript->journal && $manuscript->journal->twgCoordinator) {
                 $manuscript->journal->twgCoordinator->notify(new ManuscriptNotification(
