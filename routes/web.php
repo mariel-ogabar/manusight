@@ -18,6 +18,7 @@ use App\Http\Controllers\Admin\EicDashboardController;
 use App\Http\Controllers\Eic\JournalController as EicJournalController;
 use App\Http\Controllers\Eic\TimelineController as EicTimelineController;
 use App\Http\Controllers\ExtensionRequestController;
+use App\Http\Controllers\NeedsAttentionController;
 use App\Http\Controllers\ScheduleChangeRequestController;
 use App\Http\Controllers\Author\JournalController as AuthorJournalController;
 use App\Http\Controllers\JournalStaffController;
@@ -88,6 +89,9 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
 
         return redirect('/');
     })->name('dashboard');
+
+    // NEEDS ATTENTION: counts on every dashboard link here; scoped to the signed-in user.
+    Route::get('/needs-attention', [NeedsAttentionController::class, 'index'])->name('needs-attention.index');
 
     // AUTHOR ROUTES
 

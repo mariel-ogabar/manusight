@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Journal;
 use App\Models\Manuscript;
 use App\Models\MlPrediction;
 use App\Models\User;
@@ -20,9 +21,15 @@ class EicDashboardController extends Controller
 
     public function index()
     {
-        $manuscripts = Manuscript::with(['user', 'journal'])->latest()->get();
+        // Only the journals this user is the EIC of. (The view used to fall back to ALL journals.)
+        $eicJournalIds = Journal::where('eic_id', Auth::id())->pluck('id')->all();
 
-        return view('eic.dashboard', compact('manuscripts'));
+        $manuscripts = Manuscript::with(['user', 'journal'])
+            ->whereIn('journal_id', $eicJournalIds)
+            ->latest()
+            ->get();
+
+        return view('eic.dashboard', compact('manuscripts', 'eicJournalIds'));
     }
 
     public function show(Manuscript $manuscript, $stage = null, $round = null)
