@@ -2,34 +2,33 @@
 
 @php
     $user = auth()->user();
-    
-    // Retrieve manuscripts for the authenticated author with relations
+
+    // Manuscripts for the authenticated author, with relations
     $query = $user->manuscripts()->with(['journal', 'feedbacks'])->latest();
-    
-    // Handle search filter for title or reference number
+
+    // Search by journal name (matches the placeholder in the search box)
     if (request('search')) {
         $search = request('search');
-        $query->where(function($q) use ($search) {
-            $q->where('title', 'like', "%{$search}%")
-              ->orWhere('reference_no', 'like', "%{$search}%");
+        $query->whereHas('journal', function ($q) use ($search) {
+            $q->where('title', 'like', "%{$search}%");
         });
     }
 
-    // Handle stage filter
+    // Optional stage filter (kept in case you re-add the dropdown)
     if (request('stage')) {
         $query->where('stage', request('stage'));
     }
 
     $userManuscripts = $query->get();
-    
-    // Calculate counts for statistical summary cards
-    $allUserManuscripts = $user->manuscripts();
-    $totalCount = $allUserManuscripts->count();
-    $underReviewCount = (clone $allUserManuscripts)->whereIn('stage', ['initial_assessment', 'peer_review', 'revision'])->count();
-    $productionCount = (clone $allUserManuscripts)->where('stage', 'production')->count();
-    $publishedCount = (clone $allUserManuscripts)->where('stage', 'publication')->count();
 
-    // Group manuscripts by journal to display the "My Manuscripts by Journal" grid view
+    // Counts for the summary cards
+    $allUserManuscripts = $user->manuscripts();
+    $totalCount       = $allUserManuscripts->count();
+    $underReviewCount = (clone $allUserManuscripts)->whereIn('stage', ['initial_assessment', 'peer_review', 'revision'])->count();
+    $productionCount  = (clone $allUserManuscripts)->whereIn('stage', ['production', 'twg_endorsement'])->count();
+    $publishedCount   = (clone $allUserManuscripts)->where('stage', 'publication')->count();
+
+    // Group by journal so each journal's manuscripts stay separate
     $authorJournals = $userManuscripts->groupBy('journal_id');
 @endphp
 
@@ -56,10 +55,10 @@
 
 <!-- Main Container -->
 <div class="max-w-[1200px] mx-auto w-full py-6 px-4 sm:px-6 lg:px-8 font-sans text-xs space-y-6">
-    
+
     <!-- Welcome Banner Section with Animated Gradient -->
-    <div class="relative animated-darker-right-gradient rounded-2xl py-5 px-6 text-white shadow-xs overflow-hidden flex items-center justify-between border-b-2 border-blue-900/40">
-        
+    <div class="relative animated-darker-right-gradient rounded-2xl py-5 px-6 text-white shadow-xs overflow-hidden flex items-center border-b-2 border-blue-900/40">
+
         <!-- Left Content: Welcome Text and Portal Info -->
         <div class="relative z-10">
             <p class="text-blue-200 text-[10px] font-bold uppercase tracking-wider mb-0.5">Author Portal</p>
@@ -68,59 +67,14 @@
                 Track your submissions, revisions, and publication progress.
             </p>
         </div>
-
-        <!-- Books Graphic Illustration -->
-        <div class="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none z-10">
-            <svg class="w-72 h-24 opacity-95" viewBox="-75 -8 260 115" xmlns="http://www.w3.org/2000/svg">
-                <!-- Book 1 -->
-                <g transform="translate(-17, 78)">
-                    <rect x="0" y="0" width="72" height="22" rx="3" fill="#e2e8f0" />
-                    <line x1="16" y1="3" x2="16" y2="19" stroke="#071026" stroke-width="2.5" stroke-linecap="round" />
-                    <line x1="52" y1="3" x2="52" y2="19" stroke="#071026" stroke-width="2.5" stroke-linecap="round" />
-                </g>
-                <!-- Book 2 -->
-                <g transform="translate(67, 100) rotate(-18)">
-                    <rect x="0" y="-85" width="22" height="85" rx="3" fill="#f8fafc" />
-                    <line x1="4" y1="-65" x2="18" y2="-65" stroke="#071026" stroke-width="2.5" stroke-linecap="round" />
-                    <line x1="4" y1="-20" x2="18" y2="-20" stroke="#071026" stroke-width="2.5" stroke-linecap="round" />
-                </g>
-                <!-- Book 3 -->
-                <g transform="translate(90, 2)">
-                    <rect x="0" y="0" width="26" height="98" rx="3" fill="#e2e8f0" />
-                    <line x1="4" y1="18" x2="22" y2="18" stroke="#071026" stroke-width="2.5" stroke-linecap="round" />
-                    <line x1="4" y1="82" x2="22" y2="82" stroke="#071026" stroke-width="2.5" stroke-linecap="round" />
-                </g>
-                <!-- Book 4 -->
-                <g transform="translate(119, 14)">
-                    <rect x="0" y="0" width="14" height="86" rx="3" fill="#cbd5e1" />
-                    <line x1="2" y1="16" x2="12" y2="16" stroke="#071026" stroke-width="2" stroke-linecap="round" />
-                    <line x1="2" y1="72" x2="12" y2="72" stroke="#071026" stroke-width="2" stroke-linecap="round" />
-                </g>
-                <!-- Book 5 -->
-                <g transform="translate(136, 6)">
-                    <rect x="0" y="0" width="20" height="94" rx="3" fill="#f8fafc" />
-                    <line x1="3" y1="18" x2="17" y2="18" stroke="#071026" stroke-width="2.5" stroke-linecap="round" />
-                    <line x1="3" y1="78" x2="17" y2="78" stroke="#071026" stroke-width="2.5" stroke-linecap="round" />
-                </g>
-                <!-- Book 6 -->
-                <g transform="translate(159, 18)">
-                    <rect x="0" y="0" width="16" height="82" rx="3" fill="#e2e8f0" />
-                    <line x1="3" y1="15" x2="13" y2="15" stroke="#071026" stroke-width="2" stroke-linecap="round" />
-                    <line x1="3" y1="68" x2="13" y2="68" stroke="#071026" stroke-width="2" stroke-linecap="round" />
-                </g>
-                <!-- Book 7 -->
-                <g transform="translate(178, 4)">
-                    <rect x="0" y="0" width="25" height="96" rx="3" fill="#cbd5e1" />
-                    <line x1="4" y1="18" x2="21" y2="18" stroke="#071026" stroke-width="2.5" stroke-linecap="round" />
-                    <line x1="4" y1="80" x2="21" y2="80" stroke="#071026" stroke-width="2.5" stroke-linecap="round" />
-                </g>
-            </svg>
-        </div>
     </div>
+
+    <!-- Needs Attention (role-scoped) -->
+    <x-needs-attention />
 
     <!-- Statistics Cards Section -->
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        
+
         <!-- Statistic Card 1: Total Manuscripts -->
         <div class="bg-white rounded-2xl shadow-xs border border-gray-200 py-3 px-4 flex items-center gap-4">
             <div class="text-blue-600 flex items-center justify-center flex-shrink-0">
@@ -183,8 +137,8 @@
 
         <!-- Search & Filter Controls -->
         <form method="GET" action="{{ route('dashboard') }}" class="flex flex-col sm:flex-row sm:items-center gap-3">
-            
-            <!-- Search Input Field (Ginawang mas mahaba gamit ang sm:w-96) -->
+
+            <!-- Search Input Field -->
             <div class="relative w-full sm:w-96">
                 <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -193,8 +147,6 @@
                 </div>
                 <input type="text" name="search" value="{{ request('search') }}" placeholder="Search by journal name..." class="w-full bg-white border border-gray-200 text-gray-900 text-xs rounded-xl pl-9 pr-3 py-2 focus:ring-1 focus:ring-[#11244E] focus:border-[#11244E] shadow-xs outline-none transition">
             </div>
-            
-            <!-- (Tinanggal na ang Stage Filter Dropdown UI dito) -->
 
         </form>
 
@@ -206,10 +158,10 @@
         @else
             <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 @foreach($authorJournals as $journalId => $manuscriptsInJournal)
-                    @php 
+                    @php
                         $journal = $manuscriptsInJournal->first()->journal;
-                        $inReviewCnt = $manuscriptsInJournal->whereIn('stage', ['initial_assessment', 'peer_review', 'revision'])->count();
-                        $productionCnt = $manuscriptsInJournal->where('stage', 'production')->count();
+                        $inReviewCnt  = $manuscriptsInJournal->whereIn('stage', ['initial_assessment', 'peer_review', 'revision'])->count();
+                        $productionCnt = $manuscriptsInJournal->whereIn('stage', ['production', 'twg_endorsement'])->count();
                         $publishedCnt = $manuscriptsInJournal->where('stage', 'publication')->count();
                     @endphp
 
@@ -286,7 +238,7 @@
 @if(session('success'))
     <div class="fixed inset-0 z-[100] flex items-center justify-center bg-white/90 backdrop-blur-sm p-4">
         <div class="bg-white rounded-2xl shadow-2xl border border-gray-100 p-8 max-w-sm w-full text-center animate-fade-in-up">
-            
+
             <div class="w-16 h-16 bg-green-50 rounded-full flex items-center justify-center mx-auto mb-4">
                 <div class="w-11 h-11 bg-green-100 rounded-full flex items-center justify-center">
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">

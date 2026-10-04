@@ -115,12 +115,15 @@ class TwgController extends Controller
         $baseQuery = Manuscript::whereHas('journal', function ($q) use ($user) {
                 $q->where('twg_coordinator_id', $user->id);
             })
-            ->whereIn('stage', ['production', 'publication']);
+            ->whereIn('stage', ['production', 'publication', 'published']);
 
         $totalCount = (clone $baseQuery)->count();
 
         $completedCount = (clone $baseQuery)
-            ->where('production_stage', 'ready_for_publication')
+            ->where(function ($q) {
+                $q->where('production_stage', 'ready_for_publication')
+                  ->orWhereIn('stage', ['publication', 'published']);
+            })
             ->count();
 
         $inProgressCount = $totalCount - $completedCount;
@@ -137,11 +140,13 @@ class TwgController extends Controller
         $journalsQuery = \App\Models\Journal::where('twg_coordinator_id', $user->id)
             ->withCount([
                 'manuscripts as total_manuscripts_count' => function ($q) {
-                    $q->whereIn('stage', ['production', 'publication']);
+                    $q->whereIn('stage', ['production', 'publication', 'published']);
                 },
                 'manuscripts as completed_count' => function ($q) {
-                    $q->whereIn('stage', ['production', 'publication'])
-                      ->where('production_stage', 'ready_for_publication');
+                    $q->where(function ($sq) {
+                        $sq->where('production_stage', 'ready_for_publication')
+                           ->orWhereIn('stage', ['publication', 'published']);
+                    });
                 },
             ]);
 
@@ -165,7 +170,7 @@ class TwgController extends Controller
     }
 
     /**
-     * List the TWG Coordinator's in-production manuscripts, scoped to a single journal.
+     * List the TWG Coordinator's manuscripts, scoped to a single journal (INCLUDING PUBLISHED).
      */
     public function journalManuscripts(Request $request, \App\Models\Journal $journal)
     {
@@ -175,10 +180,9 @@ class TwgController extends Controller
         abort_unless($journal->twg_coordinator_id === $user->id, 403, 'Only the TWG Coordinator for this journal can view its manuscripts.');
 
         $baseQuery = Manuscript::where('journal_id', $journal->id)
-            ->whereIn('stage', ['production', 'publication']);
+            ->whereIn('stage', ['production', 'publication', 'published']);
 
         $query = (clone $baseQuery)
-            ->where('stage', '!=', 'publication')
             ->with([
                 'journal',
                 'user',
@@ -201,12 +205,19 @@ class TwgController extends Controller
             $query->where('production_stage', $request->input('production_stage'));
         }
 
+        if ($request->filled('stage')) {
+            $query->where('stage', $request->input('stage'));
+        }
+
         $list = $query->get();
 
         $totalCount = (clone $baseQuery)->count();
 
         $completedCount = (clone $baseQuery)
-            ->where('production_stage', 'ready_for_publication')
+            ->where(function ($q) {
+                $q->where('production_stage', 'ready_for_publication')
+                  ->orWhereIn('stage', ['publication', 'published']);
+            })
             ->count();
 
         $inProgressCount = $totalCount - $completedCount;
@@ -236,7 +247,7 @@ class TwgController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
-        $baseQuery = Manuscript::whereIn('stage', ['production', 'publication'])
+        $baseQuery = Manuscript::whereIn('stage', ['production', 'publication', 'published'])
             ->where(function ($q) use ($user) {
                 $q->where('assigned_copyeditor_id', $user->id)
                     ->orWhere('assigned_typesetter_id', $user->id)
@@ -246,7 +257,10 @@ class TwgController extends Controller
         $totalCount = (clone $baseQuery)->count();
 
         $completedCount = (clone $baseQuery)
-            ->where('production_stage', 'ready_for_publication')
+            ->where(function ($q) {
+                $q->where('production_stage', 'ready_for_publication')
+                  ->orWhereIn('stage', ['publication', 'published']);
+            })
             ->count();
 
         $inProgressCount = $totalCount - $completedCount;
@@ -259,7 +273,7 @@ class TwgController extends Controller
             )
             ->withCount([
                 'manuscripts as total_manuscripts_count' => function ($q) use ($user) {
-                    $q->whereIn('stage', ['production', 'publication'])
+                    $q->whereIn('stage', ['production', 'publication', 'published'])
                       ->where(function ($q) use ($user) {
                           $q->where('assigned_copyeditor_id', $user->id)
                               ->orWhere('assigned_typesetter_id', $user->id)
@@ -267,13 +281,15 @@ class TwgController extends Controller
                       });
                 },
                 'manuscripts as completed_count' => function ($q) use ($user) {
-                    $q->whereIn('stage', ['production', 'publication'])
-                      ->where('production_stage', 'ready_for_publication')
-                      ->where(function ($q) use ($user) {
-                          $q->where('assigned_copyeditor_id', $user->id)
-                              ->orWhere('assigned_typesetter_id', $user->id)
-                              ->orWhere('assigned_proofreader_id', $user->id);
-                      });
+                    $q->where(function ($sq) {
+                        $sq->where('production_stage', 'ready_for_publication')
+                           ->orWhereIn('stage', ['publication', 'published']);
+                    })
+                    ->where(function ($q) use ($user) {
+                        $q->where('assigned_copyeditor_id', $user->id)
+                            ->orWhere('assigned_typesetter_id', $user->id)
+                            ->orWhere('assigned_proofreader_id', $user->id);
+                    });
                 },
             ]);
 
@@ -296,7 +312,7 @@ class TwgController extends Controller
     }
 
     /**
-     * This member's assigned manuscripts, scoped to a single journal.
+     * This member's assigned manuscripts, scoped to a single journal (INCLUDING PUBLISHED).
      */
     public function taskQueueJournal(Request $request, \App\Models\Journal $journal)
     {
@@ -304,15 +320,15 @@ class TwgController extends Controller
         $user = Auth::user();
 
         $baseQuery = Manuscript::where('journal_id', $journal->id)
-            ->whereIn('stage', ['production', 'publication'])
+            ->whereIn('stage', ['production', 'publication', 'published'])
             ->where(function ($q) use ($user) {
                 $q->where('assigned_copyeditor_id', $user->id)
                     ->orWhere('assigned_typesetter_id', $user->id)
                     ->orWhere('assigned_proofreader_id', $user->id);
             });
 
+        // Tinanggal ang dating "where('stage', '!=', 'publication')" para lumitaw ang published manuscripts!
         $query = (clone $baseQuery)
-            ->where('stage', '!=', 'publication')
             ->with([
                 'journal',
                 'user',
@@ -335,12 +351,19 @@ class TwgController extends Controller
             $query->where('production_stage', $request->input('production_stage'));
         }
 
+        if ($request->filled('stage')) {
+            $query->where('stage', $request->input('stage'));
+        }
+
         $list = $query->get();
 
         $totalCount = (clone $baseQuery)->count();
 
         $completedCount = (clone $baseQuery)
-            ->where('production_stage', 'ready_for_publication')
+            ->where(function ($q) {
+                $q->where('production_stage', 'ready_for_publication')
+                  ->orWhereIn('stage', ['publication', 'published']);
+            })
             ->count();
 
         $inProgressCount = $totalCount - $completedCount;
@@ -390,7 +413,7 @@ class TwgController extends Controller
             'assignedProofreader',
             'issues',
             'publicationIssue',
-            'mlPredictions',
+            'mlPredictions', 'stageSchedules'
         ]);
 
         $eicNote = $manuscript->feedbacks
@@ -400,7 +423,6 @@ class TwgController extends Controller
             ->sortByDesc('created_at')
             ->first();
 
-        // Safe fallback para laging may makitang production file
         $productionFiles = $manuscript->files->where('is_selected', true);
         if ($productionFiles->isEmpty()) {
             $productionFiles = $manuscript->files
@@ -659,9 +681,14 @@ class TwgController extends Controller
             'typesetting_note'        => 'nullable|string|max:2000',
             'proofreading_note'       => 'nullable|string|max:2000',
         ], [
+            'assigned_copyeditor_id.required' => 'Please select a copyeditor for this manuscript.',
             'assigned_copyeditor_id.in'  => 'Selected copyeditor is not on this journal\'s TWG roster.',
+            'assigned_typesetter_id.required' => 'Please select a typesetter for this manuscript.',
             'assigned_typesetter_id.in'  => 'Selected typesetter is not on this journal\'s TWG roster.',
             'assigned_proofreader_id.in' => 'Selected proofreader is not on this journal\'s TWG roster.',
+            'copyediting_note.max'        => 'Copyediting notes must not exceed 2000 characters.',
+            'typesetting_note.max'        => 'Typesetting notes must not exceed 2000 characters.',
+            'proofreading_note.max'       => 'Proofreading notes must not exceed 2000 characters.',
         ]);
 
         if (!is_null($manuscript->assigned_copyeditor_id)) {
@@ -700,7 +727,6 @@ class TwgController extends Controller
             ->whereNotNull('actual_production_days')
             ->avg('actual_production_days') ?? 0.0;
 
-        // Hanapin o likhain ang production prediction row para ma-update ito gamit ang recalculation model
         $productionPrediction = MlPrediction::firstOrCreate(
             [
                 'manuscript_id' => $manuscript->id,
@@ -865,8 +891,8 @@ class TwgController extends Controller
                 ->with('error', 'That action is no longer available for the current copyediting status.');
         }
 
-        if ($actor === 'copyeditor' && !$isAssignedCopyeditor) {
-            abort(403, 'Only the assigned Copyeditor can perform this action.');
+        if ($actor === 'copyeditor' && !$isAssignedCopyeditor && !$isCoordinator) {
+            abort(403, 'Only the assigned Copyeditor or the TWG Coordinator can perform this action.');
         }
 
         if ($actor === 'coordinator' && !$isCoordinator) {
@@ -1103,8 +1129,8 @@ class TwgController extends Controller
                 ->with('error', 'That action is no longer available for the current typesetting status.');
         }
 
-        if ($actor === 'typesetter' && !$isAssignedTypesetter) {
-            abort(403, 'Only the assigned Typesetter can perform this action.');
+        if ($actor === 'typesetter' && !$isAssignedTypesetter && !$isCoordinator) {
+            abort(403, 'Only the assigned Typesetter or the TWG Coordinator can perform this action.');
         }
 
         if ($actor === 'coordinator' && !$isCoordinator) {

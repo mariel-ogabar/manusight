@@ -19,7 +19,10 @@
         $isInitialCompleted = $hasInitialFeedback || ($currentDbStage !== 'initial_assessment' && $currentDbStage !== 'submission');
     @endphp
 
-    <div class="max-w-7xl mx-auto w-full py-6 px-4 sm:px-6 lg:px-8 space-y-6 font-sans text-xs" x-data="{ openRevisionModal: false, openAcceptModal: false, openDeclineModal: false }">
+    <div class="max-w-7xl mx-auto w-full py-6 px-4 sm:px-6 lg:px-8 space-y-6 font-sans text-xs" x-data="{ 
+        openRevisionModal: {{ $errors->has('eic_feedback_file') || $errors->has('remarks') && old('decision') === 'revision' ? 'true' : 'false' }}, 
+        openAcceptModal: {{ $errors->has('selected_files') ? 'true' : 'false' }}, 
+        openDeclineModal: {{ $errors->has('remarks') && old('decision') === 'reject' ? 'true' : 'false' }} }">
         
         <a href="{{ route('eic.journals.manuscripts', $manuscript->journal_id) }}" class="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#11244E] transition-colors mb-2">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -49,7 +52,9 @@
                         </div>
 
                         <div class="space-y-3">
-                            @forelse($manuscript->files->where('version', 1) as $file)
+                            @forelse($manuscript->files->filter(function($file) use ($manuscript) {
+                                return $file->version == 1 && $file->created_at->eq($manuscript->created_at);
+                            }) as $file)
                                 <div class="p-4 border border-gray-200 rounded-xl flex items-center justify-between bg-gray-50/50">
                                     <div class="flex items-center space-x-3">
                                         <!-- Removed background container from icon -->
@@ -197,11 +202,15 @@
                                 ->orderBy('created_at', 'desc')
                                 ->first();
 
-                            $revisionFiles = $manuscript->files->where('version', '>', 1); 
+                            $revisionFiles = \App\Models\ManuscriptFile::where('manuscript_id', $manuscript->id)
+                                ->where(function($query) use ($manuscript) {
+                                    $query->where('version', '>', 1)
+                                        ->orWhere('created_at', '>', $manuscript->created_at);
+                                }) ->get();
                             
                             if ($initialApproval) {
                                 $revisionFiles = $revisionFiles->where('created_at', '<=', $initialApproval->created_at);
-                            }
+                            }  
                             
                             $revisionFiles = $revisionFiles->sortByDesc('created_at');
 
@@ -345,6 +354,19 @@
                     @csrf
                     <input type="hidden" name="decision" value="revision">
 
+                    @if ($errors->has('eic_feedback_file') || ($errors->has('remarks') && old('decision') === 'revision'))
+                        <div class="mx-6 mt-4 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium space-y-1">
+                            <ul class="list-disc list-inside space-y-0.5">
+                                @if($errors->has('eic_feedback_file'))
+                                    <li>{{ $errors->first('eic_feedback_file') }}</li>
+                                @endif
+                                @if($errors->has('remarks') && old('decision') === 'revision')
+                                    <li>{{ $errors->first('remarks') }}</li>
+                                @endif
+                            </ul>
+                        </div>
+                    @endif
+
                     <div class="p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 overflow-y-auto flex-1">
                         <!-- Left Column (Notes & Deadline): 5 cols out of 12 -->
                         <div class="lg:col-span-5 flex flex-col justify-between space-y-4">
@@ -446,6 +468,22 @@
                     @csrf
                     <input type="hidden" name="decision" value="approve">
 
+                    @if ($errors->has('remarks') && old('decision') === 'reject')
+                        <div class="mx-6 mt-4 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium space-y-1">
+                            <ul class="list-disc list-inside space-y-0.5">
+                                <li>{{ $errors->first('remarks') }}</li>
+                            </ul>
+                        </div>
+                    @endif
+
+                    @if ($errors->has('selected_files'))
+                        <div class="mx-6 mt-4 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium space-y-1">
+                            <ul class="list-disc list-inside space-y-0.5">
+                                <li>{{ $errors->first('selected_files') }}</li>
+                            </ul>
+                        </div>
+                    @endif
+
                     <!-- SEKSIYON NG HIERARCHY NG FILES NA WALA NA YUNG DOBLE/PANLABAS NA BOX -->
                     <div class="p-6 overflow-y-auto flex-1 space-y-4">
                         <div class="space-y-4 max-h-72 overflow-y-auto pr-1">
@@ -523,6 +561,14 @@
                 <form action="{{ route('eic.manuscripts.assess', $manuscript) }}" method="POST" class="flex flex-col flex-1 overflow-hidden">
                     @csrf
                     <input type="hidden" name="decision" value="reject">
+
+                    @if ($errors->has('selected_files'))
+                        <div class="mx-6 mt-4 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium space-y-1">
+                            <ul class="list-disc list-inside space-y-0.5">
+                                <li>{{ $errors->first('selected_files') }}</li>
+                            </ul>
+                        </div>
+                    @endif
 
                     <div class="p-6 overflow-y-auto flex-1 space-y-4">
                         <div>

@@ -24,6 +24,7 @@ class Manuscript extends Model
         'page_count',
         'doi',
         'license',
+        'agreement_confirmed_at',
         'volume',
         'issue_number',
         'starting_page',
@@ -51,6 +52,10 @@ class Manuscript extends Model
         'revision_started_at',
         'revision_completed_at',
         'actual_revision_days',
+        'production_started_at',
+        'production_completed_at',
+        'publication_started_at',
+        'publication_completed_at',
     ];
 
     protected $appends = ['editor_reviewer_coordination_days'];
@@ -60,6 +65,7 @@ class Manuscript extends Model
     {
         return [
             'primary_author_is_corresponding' => 'boolean',
+            'agreement_confirmed_at'          => 'datetime',
             'initial_assessment_completed_at' => 'datetime',
             'reviewer_assigned_at'            => 'datetime',
             'peer_review_started_at'          => 'datetime',
@@ -68,6 +74,10 @@ class Manuscript extends Model
             'revision_started_at'             => 'datetime',
             'revision_completed_at'           => 'datetime',
             'actual_revision_days'            => 'decimal:2',
+            'production_started_at'           => 'datetime',
+            'production_completed_at'         => 'datetime',
+            'publication_started_at'          => 'datetime',
+            'publication_completed_at'        => 'datetime',
         ];
     }
 
@@ -137,6 +147,36 @@ class Manuscript extends Model
         public function mlPredictions(): HasMany
     {
         return $this->hasMany(MlPrediction::class);
+    }
+
+    public function stageSchedules(): HasMany
+    {
+        return $this->hasMany(StageSchedule::class)->orderBy('position');
+    }
+
+    public function scheduleAdjustments(): HasMany
+    {
+        return $this->hasMany(ScheduleAdjustment::class);
+    }
+
+    public function mlEstimateHistory(): HasMany
+    {
+        return $this->hasMany(MlEstimateHistory::class);
+    }
+
+    public function scheduleAlerts(): HasMany
+    {
+        return $this->hasMany(ScheduleAlert::class);
+    }
+
+    public function workflowAuditLogs(): HasMany
+    {
+        return $this->hasMany(WorkflowAuditLog::class);
+    }
+
+    public function scheduleChangeRequests(): HasMany
+    {
+        return $this->hasMany(ScheduleChangeRequest::class);
     }
 
 

@@ -1,0 +1,8 @@
+# ManuSight: Laravel scheduler (runs timeline:monitor hourly, ml:recalculate-baselines daily,
+# timeline:check-delays daily). One entry is enough; Laravel decides what is due.
+# Adjust the path and PHP binary for your server.
+* * * * * cd /var/www/manusight2 && php artisan schedule:run >> /dev/null 2>&1
+
+# Alert notifications are sent inline (not queued), so no queue worker is required.
+# If you later enable ShouldQueue on ManuscriptNotification, also run a worker under Supervisor:
+#   php artisan queue:work --tries=3 --max-time=3600

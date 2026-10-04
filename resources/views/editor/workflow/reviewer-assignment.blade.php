@@ -6,7 +6,12 @@
         $isDisabled = $isAcceptedForProduction || $isPastRound;
     @endphp
 
-    <div class="py-6 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full font-sans text-xs space-y-6" x-data="{ openInviteModal: false, openEditDeadlineModal: false, openCancelReviewerModal: false, selectedReviewer: { id: null, name: '', response_due: '', review_due: '' } }">
+    <div class="py-6 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full font-sans text-xs space-y-6" x-data="{ 
+        openInviteModal: {{ $errors->has('reviewer_ids') || $errors->has('review_type') || $errors->has('response_due_date') || $errors->has('review_due_date') || $errors->has('message') ? 'true' : 'false' }}, 
+        openEditDeadlineModal: false, 
+        openCancelReviewerModal: false, 
+        selectedReviewer: { id: null, name: '', response_due: '', review_due: '' } 
+    }">
         
         <!-- Back Link -->
         <div class="space-y-2 text-left">
@@ -187,123 +192,206 @@
             </div>
 
             <!-- ================= REVIEW REQUEST MODAL ================= -->
-            <div x-show="openInviteModal" class="fixed inset-0 z-50 bg-gray-900 bg-opacity-50 flex items-center justify-center p-4 overflow-y-auto backdrop-blur-sm" style="display: none;" x-data="{ searchReviewer: '' }">
-                <div @click.away="openInviteModal = false" class="bg-white rounded-2xl max-w-7xl w-full shadow-2xl relative max-h-[90vh] flex flex-col my-auto overflow-hidden">
+            <div x-show="openInviteModal" class="fixed inset-0 z-50 bg-gray-900 bg-opacity-50 flex items-center justify-center p-4 pt-12 overflow-y-auto" style="display: none;" x-data="{ autoCancel: 'yes', searchReviewer: '' }">
+                <div @click.away="openInviteModal = false" class="bg-white rounded-2xl max-w-7xl w-full shadow-2xl relative max-h-[92vh] flex flex-col my-auto overflow-hidden">
                     
                     <!-- Modal Header -->
-                    <div class="px-6 py-3 mx-6 border-b border-gray-100 shrink-0 relative flex items-center justify-between">
-                        <div>
-                            <h3 class="text-lg font-bold text-gray-900">Review Request</h3>
-                            <p class="text-xs text-gray-500">Send and manage review requests.</p>
-                        </div>
-                        <button @click="openInviteModal = false" class="text-gray-400 hover:text-gray-650 cursor-pointer">
+                    <div class="px-6 py-3 border-b border-gray-100 shrink-0 relative">
+                        <button @click="openInviteModal = false" class="absolute top-4 right-6 text-gray-400 hover:text-gray-600">
                             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                         </button>
+                        <h3 class="text-base font-bold text-gray-900">Review Request</h3>
+                        <p class="text-[11px] text-gray-500">Send and manage review requests</p>
                     </div>
 
                     <!-- Modal Body -->
-                    <form id="inviteReviewerForm" action="{{ route('editor.manuscripts.assign-reviewers', $manuscript) }}" method="POST" class="p-6 overflow-y-auto grid grid-cols-1 lg:grid-cols-2 gap-6 flex-1">
+                    <form id="inviteReviewerForm" action="{{ route('editor.manuscripts.assign-reviewers', $manuscript) }}" method="POST" class="p-6 overflow-y-auto grid grid-cols-1 lg:grid-cols-2 gap-4 flex-1">
                         @csrf
                         <input type="hidden" name="round" value="{{ $round }}">
 
+                        @if ($errors->any())
+                            <div class="col-span-full p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium space-y-1">
+                                <p class="font-bold">Please fix the following errors before submitting:</p>
+                                <ul class="list-disc list-inside space-y-0.5">
+                                    @foreach ($errors->all() as $error)
+                                        <li>{{ $error }}</li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endif
+
                         <!-- LEFT COLUMN: Select Reviewers List with Search Bar -->
                         <div class="flex flex-col space-y-2">
-                            <div>
-                                <label class="block text-xs font-bold text-gray-700 mb-1">Select Reviewers * (Recommended based on expertise)</label>
+                            <div class="flex justify-between items-center">
+                                <label class="block text-xs font-bold text-gray-800">Select Reviewers*</label>
                             </div>
 
                             <!-- SEARCH BAR PARA SA REVIEWERS (by name o email) -->
                             <div class="relative">
-                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
+                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-gray-400">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                                 </span>
-                                <input type="text" x-model="searchReviewer" placeholder="Search by name or email..." class="w-full bg-white border border-gray-200 text-gray-900 text-xs rounded-xl pl-9 pr-3 py-2.5 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 shadow-sm outline-none transition">
+                                <input type="text" x-model="searchReviewer" placeholder="Search by name or email..." class="w-full pl-9 pr-4 py-2 rounded-xl border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-xs">
                             </div>
 
-                            <!-- Listahan ng Reviewers na may filtering gamit ang Alpine.js -->
-                            <div class="flex-1 min-h-[300px] max-h-[380px] overflow-y-auto border border-gray-200/80 rounded-2xl p-3 space-y-2 bg-gray-50/50">
+                            <!-- Listahan ng Reviewers -->
+                            <div class="flex-1 min-h-[330px] max-h-[450px] overflow-y-auto border border-gray-200 rounded-xl p-2.5 space-y-2 bg-gray-50">
                                 @forelse($recommendedReviewers ?? [] as $reviewer)
                                     @php
                                         $revName = strtolower($reviewer->name ?? (($reviewer->first_name ?? '') . ' ' . ($reviewer->last_name ?? '')));
                                         $revEmail = strtolower($reviewer->email ?? '');
                                     @endphp
-                                    <div class="p-3.5 bg-white rounded-xl border border-gray-200/80 flex items-center justify-between hover:bg-gray-50/50 transition shadow-xs"
-                                         x-show="searchReviewer === '' || '{{ $revName }}'.includes(searchReviewer.toLowerCase()) || '{{ $revEmail }}'.includes(searchReviewer.toLowerCase())">
-                                        <div class="flex items-center space-x-3">
-                                            <input type="checkbox" name="reviewer_ids[]" value="{{ $reviewer->id }}" id="reviewer_{{ $reviewer->id }}"
-                                                {{ in_array($reviewer->id, $assignedReviewerIds) ? 'checked' : '' }}
-                                                class="rounded border-gray-300 text-[#11244E] shadow-sm focus:ring-[#11244E]">
-                                            <div>
-                                                <div class="flex items-center space-x-2">
-                                                    <label for="reviewer_{{ $reviewer->id }}" class="text-xs font-bold text-gray-900 cursor-pointer">
+                                    <!-- Kung recommended, may kulay at mas litaw ang border ng card -->
+                                    <div class="p-4 bg-white rounded-xl border {{ $reviewer->is_recommended ? 'border-indigo-400 ring-2 ring-indigo-50 shadow-sm' : 'border-gray-200' }} flex flex-col space-y-3 hover:bg-gray-50 transition"
+                                        x-show="searchReviewer === '' || '{{ $revName }}'.includes(searchReviewer.toLowerCase()) || '{{ $revEmail }}'.includes(searchReviewer.toLowerCase())">
+                                        
+                                        <div class="flex items-start justify-between">
+                                            <div class="flex items-start space-x-3">
+                                                <input type="checkbox" name="reviewer_ids[]" value="{{ $reviewer->id }}" id="reviewer_{{ $reviewer->id }}"
+                                                    {{ in_array($reviewer->id, $assignedReviewerIds) ? 'checked' : '' }}
+                                                    class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500 mt-1">
+                                                <div>
+                                                    <!-- Name & Email Address -->
+                                                    <label for="reviewer_{{ $reviewer->id }}" class="text-sm font-bold text-gray-900 cursor-pointer block">
                                                         {{ $reviewer->name ?? (($reviewer->first_name ?? '') . ' ' . ($reviewer->last_name ?? '')) }}
                                                     </label>
-                                                    @if(isset($reviewer->is_recommended) && $reviewer->is_recommended)
-                                                        <span class="px-2.5 py-0.5 text-[10px] font-bold bg-emerald-50 border border-emerald-200/60 text-emerald-700 rounded-full uppercase">
-                                                            RECOMMENDED
+                                                    <span class="block text-xs text-gray-500">{{ $reviewer->email ?? '' }}</span>
+
+                                                    <!-- Subject Areas (Separate Pills) -->
+                                                    <div class="flex flex-wrap gap-1.5 mt-2">
+                                                        @forelse($reviewer->subject_areas_list ?? [] as $subj)
+                                                            <span class="px-2 py-0.5 text-[10px] font-medium bg-gray-100 text-gray-700 rounded-md border border-gray-200">
+                                                                {{ $subj }}
+                                                            </span>
+                                                        @empty
+                                                            <span class="text-[10px] text-gray-400 italic">No subject areas listed</span>
+                                                        @endforelse
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div class="flex flex-col items-end space-y-1.5">
+                                                <div class="flex items-center space-x-1.5">
+                                                    @if($reviewer->is_recommended)
+                                                        <span class="text-[11px] px-2 py-0.5 bg-indigo-50 text-indigo-700 font-bold rounded-md border border-indigo-200">
+                                                            Recommended
+                                                        </span>
+                                                    @endif
+
+                                                    @if($reviewer->is_available)
+                                                        <span class="text-xs px-2.5 py-1 bg-emerald-50 text-emerald-700 font-semibold rounded-md border border-emerald-200">
+                                                            Available
+                                                        </span>
+                                                    @else
+                                                        <span class="text-xs px-2.5 py-1 bg-amber-50 text-amber-700 font-semibold rounded-md border border-amber-200">
+                                                            Not Available
                                                         </span>
                                                     @endif
                                                 </div>
-                                                <span class="block text-xs text-gray-500">{{ $reviewer->email ?? '' }}</span>
-                                                <span class="block text-[11px] text-gray-400 mt-0.5">
-                                                    Active Workload: <span class="font-medium text-gray-700">{{ $reviewer->active_workload ?? 0 }} active</span> 
-                                                    &bull; Match Score: <span class="font-medium text-gray-700">{{ $reviewer->match_score ?? 0 }} keyword(s)</span>
-                                                </span>
                                             </div>
                                         </div>
-                                        <span class="text-[10px] font-bold px-2.5 py-1 bg-emerald-50 border border-emerald-200/60 text-emerald-700 rounded-full uppercase">
-                                            Available
-                                        </span>
+
+                                        <!-- Metrics Row -->
+                                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 border-t border-gray-100 text-center">
+                                            <div class="bg-gray-50 p-2 rounded-lg">
+                                                <div class="text-xs font-bold text-gray-900">{{ $reviewer->active_workload ?? 0 }} / {{ $reviewer->max_capacity ?? 3 }}</div>
+                                                <div class="text-[10px] text-gray-500 font-medium">Active / Workload</div>
+                                            </div>
+                                            <div class="bg-gray-50 p-2 rounded-lg">
+                                                <div class="text-xs font-bold text-emerald-600">{{ $reviewer->completed_reviews_count ?? 0 }}</div>
+                                                <div class="text-[10px] text-gray-500 font-medium">Reviews Completed</div>
+                                            </div>
+                                            <div class="bg-gray-50 p-2 rounded-lg">
+                                                <div class="text-xs font-bold text-red-600">{{ $reviewer->declined_reviews_count ?? 0 }}</div>
+                                                <div class="text-[10px] text-gray-500 font-medium">Requests Declined</div>
+                                            </div>
+                                            <div class="bg-gray-50 p-2 rounded-lg">
+                                                <div class="text-xs font-bold text-gray-600">{{ $reviewer->cancelled_reviews_count ?? 0 }}</div>
+                                                <div class="text-[10px] text-gray-500 font-medium">Requests Cancelled</div>
+                                            </div>
+                                        </div>
+
                                     </div>
                                 @empty
-                                    <div class="p-6 text-center text-xs text-gray-500">
-                                        No reviewers on this journal's staff roster yet.<br>
-                                        Ask your EIC or the Publication Director to add reviewers<br>
-                                        from the journal's Manage Staff page.
+                                    <div class="p-6 text-center text-sm text-gray-500">
+                                        No reviewers registered in the system.
                                     </div>
                                 @endforelse
                             </div>
                         </div>
 
                         <!-- RIGHT COLUMN: Review Type, Dates, and Message -->
-                        <div class="flex flex-col space-y-4">
-                            <!-- Review Type Selection -->
-                            <div>
-                                <label class="block text-xs font-bold text-gray-700 mb-1">Review Type *</label>
-                                <select name="review_type" required class="w-full rounded-xl border-gray-200 shadow-xs focus:border-[#11244E] focus:ring-[#11244E] text-xs outline-none bg-white py-2.5">
-                                    <option value="">Select Review Type</option>
-                                    <option value="Single Blind Review">Single Blind Review</option>
-                                    <option value="Double Blind Review">Double Blind Review</option>
-                                    <option value="Open">Open</option>
-                                </select>
-                            </div>
-
-                            <!-- Dates Grid -->
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <div>
-                                    <label class="block text-xs font-bold text-gray-700 mb-1">Response Due Date *</label>
-                                    <input type="date" name="response_due_date" required class="w-full rounded-xl border-gray-200 shadow-xs focus:border-[#11244E] focus:ring-[#11244E] text-xs outline-none bg-white py-2.5">
+                        <div class="space-y-3 flex flex-col justify-between">
+                            <div class="space-y-3">
+                                
+                                <!-- 🟢 REVIEWER LIMIT QUESTION -->
+                                <!--
+                                <div class="bg-gray-50 p-4 rounded-xl border border-gray-200 space-y-3">
+                                    <label class="block text-xs font-bold text-gray-800">
+                                        Do you want to impose a reviewer limit and ensure that any additional requests are automatically canceled?
+                                    </label>
+                                    <div class="flex items-center space-x-6">
+                                        <label class="flex items-center space-x-2 cursor-pointer text-xs font-semibold text-gray-700">
+                                            <input type="radio" name="enable_limit" value="yes" x-model="autoCancel" class="text-indigo-600 focus:ring-indigo-500">
+                                            <span>Yes</span>
+                                        </label>
+                                        <label class="flex items-center space-x-2 cursor-pointer text-xs font-semibold text-gray-700">
+                                            <input type="radio" name="enable_limit" value="no" x-model="autoCancel" class="text-indigo-600 focus:ring-indigo-500">
+                                            <span>No</span>
+                                        </label>
+                                    </div>
                                 </div>
-                                <div>
-                                    <label class="block text-xs font-bold text-gray-700 mb-1">Review Due Date *</label>
-                                    <input type="date" name="review_due_date" required class="w-full rounded-xl border-gray-200 shadow-xs focus:border-[#11244E] focus:ring-[#11244E] text-xs outline-none bg-white py-2.5">
-                                </div>
-                            </div>
+                                -->
 
-                            <!-- Message -->
-                            <div class="flex-1 flex flex-col">
-                                <label class="block text-xs font-bold text-gray-700 mb-1">Message *</label>
-                                <textarea name="message" rows="7" class="w-full flex-1 rounded-xl border-gray-200 shadow-xs focus:border-[#11244E] focus:ring-[#11244E] text-xs outline-none p-3 bg-white resize-none" placeholder="Enter your message to the reviewer..."></textarea>
+                                <!-- Review Type Selection -->
+                                <div>
+                                    <label class="block text-[11px] font-bold text-gray-700 uppercase mb-1">Review Type *</label>
+                                    <select name="review_type" required class="w-full rounded-xl border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-xs py-2">
+                                        <option value="">Select Review Type</option>
+                                        <option value="Single Blind Review">Single Blind Review</option>
+                                        <option value="Double Blind Review">Double Blind Review</option>
+                                        <option value="Open">Open</option>
+                                    </select>
+                                </div>
+
+                                <!-- 🟢 REVIEWERS LIMIT INPUT -->
+                                <!--
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Reviewers Limit *</label>
+                                    <input type="number" name="reviewers_limit" min="1" value="2"
+                                        :disabled="autoCancel === 'no'"
+                                        :class="autoCancel === 'no' ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-white text-gray-900'"
+                                        class="w-full rounded-xl border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
+                                </div>
+                                -->
+
+                                <!-- Dates Grid -->
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-gray-700 uppercase mb-1">Response Due Date *</label>
+                                        <input type="date" name="response_due_date" required class="w-full rounded-xl border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-xs py-2">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-gray-700 uppercase mb-1">Review Due Date *</label>
+                                        <input type="date" name="review_due_date" required class="w-full rounded-xl border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-xs py-2">
+                                    </div>
+                                </div>
+
+                                <!-- Message -->
+                                <div>
+                                    <label class="block text-[11px] font-bold text-gray-700 uppercase mb-1">Message *</label>
+                                    <textarea name="message" rows="15" class="w-full rounded-xl border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-xs" placeholder="Enter your message to the reviewer..."></textarea>
+                                </div>
                             </div>
                         </div>
                     </form>
 
                     <!-- Modal Footer -->
-                    <div class="px-6 pt-1 pb-4 mx-6 bg-white flex justify-end space-x-2 shrink-0">
-                        <button @click="openInviteModal = false" type="button" class="px-5 py-2.5 border border-gray-300 text-gray-700 rounded-xl text-xs font-bold hover:bg-gray-50 transition cursor-pointer">
+                    <div class="px-6 py-3 border-t border-gray-100 bg-gray-50 flex justify-end space-x-3 shrink-0">
+                        <button @click="openInviteModal = false" type="button" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-xl text-xs font-bold hover:bg-gray-300 transition">
                             Cancel
                         </button>
-                        <button type="submit" form="inviteReviewerForm" class="px-6 py-2.5 bg-[#11244E] hover:bg-[#1E386B] text-white rounded-xl text-xs font-bold shadow transition flex items-center gap-1.5 cursor-pointer">
+                        <button type="submit" form="inviteReviewerForm" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md transition">
                             Assign Reviewer
                         </button>
                     </div>

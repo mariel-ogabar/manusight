@@ -68,7 +68,7 @@
                     </button>
                 </div>
         
-                <!-- Sidebar User Info (Thinner box padding, original font size) -->
+                <!-- Sidebar User Info -->
                 <div class="px-6 py-3 border-b border-white/15">
                     <div class="flex items-center gap-3">
                         <div class="w-10 h-10 rounded-full bg-white/10 border border-white/20 flex items-center justify-center font-bold text-sm uppercase">
@@ -99,7 +99,7 @@
                     </div>
                 </div>
         
-                <!-- Navigation (Dynamic inclusion based on role) -->
+                <!-- Navigation -->
                 <nav class="flex-1 px-4 py-4 space-y-1.5 overflow-y-auto flex flex-col">
                     @if(Auth::check())
                         @php $currentUser = Auth::user(); @endphp
@@ -120,7 +120,7 @@
                     @endif
                 </nav>
         
-                <!-- Logout (Thinner box padding, original font size) -->
+                <!-- Logout -->
                 <div class="px-4 py-3 border-t border-white/15">
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
@@ -141,7 +141,7 @@
                 <!-- Top Navigation -->
                 <header class="bg-white border-b border-gray-200 sticky top-0 z-30 h-14 flex items-center justify-between px-4 sm:px-6">
                     
-                    <!-- Left: Menu & Mobile Logo with tighter gap -->
+                    <!-- Left: Menu & Mobile Logo -->
                     <div class="flex items-center gap-3 sm:gap-4">
                         <button id="openSidebar" class="text-gray-500 hover:text-gray-800 p-2 rounded-lg transition-colors duration-200 focus:outline-none cursor-pointer">
                             <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -155,7 +155,7 @@
                         </div>
                     </div>
 
-                    <!-- Right: Author Navigation, Date, Notifications, Profile -->
+                    <!-- Right: Notifications & Profile -->
                     <div class="flex items-center gap-4 sm:gap-6 ml-auto">
 
                         <div class="hidden md:block text-sm text-gray-500 font-medium">
@@ -175,14 +175,14 @@
                             </button>
 
                             <!-- Notification Dropdown -->
-                            <div id="notificationDropdown" class="hidden absolute right-0 mt-4 w-72 sm:w-[400px] bg-white rounded-xl shadow-xl border border-gray-100 overflow-hidden z-50 transform origin-top-right transition-all">
+                            <div id="notificationDropdown" class="hidden absolute right-0 mt-4 w-72 sm:w-[420px] bg-white rounded-xl shadow-xl border border-gray-100 overflow-hidden z-50 transform origin-top-right transition-all">
 
-                                <div class="flex justify-between items-center px-5 py-4 border-b border-gray-100">
+                                <div class="flex justify-between items-center px-5 py-3.5 border-b border-gray-100">
                                     <div class="flex items-center gap-2">
-                                        <h2 class="font-bold text-gray-800">Notifications</h2>
+                                        <h2 class="font-bold text-gray-800 text-sm">Notifications</h2>
 
                                         @if($unreadCount > 0)
-                                            <span class="text-red-500 text-xs font-semibold bg-red-50 px-2 py-0.5 rounded-full">
+                                            <span class="text-red-500 text-[11px] font-semibold bg-red-50 px-2 py-0.5 rounded-full">
                                                 {{ $unreadCount }} new
                                             </span>
                                         @endif
@@ -199,7 +199,7 @@
                                     @endif
                                 </div>
 
-                                <div class="max-h-[350px] overflow-y-auto custom-scrollbar">
+                                <div class="max-h-[380px] overflow-y-auto custom-scrollbar">
                                     @forelse($dropdownNotifications as $notification)
                                         @php
                                             $isUnread = $notification->unread();
@@ -207,34 +207,34 @@
 
                                         <a
                                             href="{{ route('notifications.redirect', $notification->id) }}"
-                                            class="block px-5 py-4 hover:bg-gray-50 border-b border-gray-50 last:border-0 transition {{ $isUnread ? '' : 'opacity-70' }}"
+                                            class="block px-5 py-3 hover:bg-gray-50 border-b border-gray-50 last:border-0 transition {{ $isUnread ? '' : 'opacity-70' }}"
                                         >
-                                            <div class="flex gap-4">
-                                                <div class="w-2 h-2 mt-1.5 rounded-full {{ $isUnread ? 'bg-blue-500' : 'bg-gray-300' }} flex-shrink-0"></div>
+                                            <div class="flex gap-3">
+                                                <div class="w-2 h-2 mt-1 rounded-full {{ $isUnread ? 'bg-blue-500' : 'bg-gray-300' }} flex-shrink-0"></div>
 
                                                 <div>
-                                                    <h3 class="font-semibold text-sm text-gray-800">
+                                                    <h3 class="font-semibold text-xs text-gray-800">
                                                         {{ $notification->data['title'] ?? 'New Update' }}
                                                     </h3>
 
-                                                    <p class="text-sm text-gray-500 mt-1 line-clamp-1">
+                                                    <p class="text-xs text-gray-500 mt-0.5 line-clamp-1">
                                                         {{ $notification->data['message'] ?? 'You have a new update.' }}
                                                     </p>
 
-                                                    <span class="text-xs text-gray-400 mt-2 block">
+                                                    <span class="text-[11px] text-gray-400 mt-1 block">
                                                         {{ $notification->created_at->diffForHumans() }}
                                                     </span>
                                                 </div>
                                             </div>
                                         </a>
                                     @empty
-                                        <div class="px-5 py-8 text-center text-gray-500 text-sm">
+                                        <div class="px-5 py-8 text-center text-gray-500 text-xs">
                                             No recent notifications.
                                         </div>
                                     @endforelse
                                 </div>
 
-                                <div class="border-t border-gray-100 p-3 text-center bg-gray-50/50">
+                                <div class="border-t border-gray-100 p-2.5 text-center bg-gray-50/50">
                                     <a
                                         href="{{ route('notifications.index') ?? '#' }}"
                                         class="text-xs font-semibold text-blue-600 hover:text-blue-800"

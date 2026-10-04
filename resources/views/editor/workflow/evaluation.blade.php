@@ -58,6 +58,17 @@
                 <input type="hidden" name="feedback_stage" value="editor_recommendation">
                 <input type="hidden" name="round" value="{{ $round }}">
 
+                @if ($errors->any())
+                    <div class="p-4 bg-red-50 border border-red-200 rounded-2xl text-red-700 text-xs font-medium space-y-1">
+                        <p class="font-bold">Please fix the following errors before proceeding:</p>
+                        <ul class="list-disc list-inside space-y-0.5">
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
                 <!-- EQUAL SPLIT COLUMNS LAYOUT (50/50 Width) -->
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
                    

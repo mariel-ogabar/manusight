@@ -32,7 +32,7 @@
                                   ->where('reviewer_id', auth()->id())
                                   ->where('round', $currentRound)
                                   ->exists();
-                                  
+                                 
     $hasReachedReview = session('reached_review_' . $manuscript->id . '_round_' . $currentRound, false) || $hasDraft;
 
     $maxAllowedIndex = 0;
@@ -46,9 +46,9 @@
         }
     }
 
-    if (in_array($reviewStatus, ['review_submitted', 'completed']) || ($reviewStatus === 'in_progress' && $hasReachedReview)) {
+    if (in_array($reviewStatus, ['review_submitted', 'reviewsubmitted', 'completed']) || ($reviewStatus === 'in_progress' && $hasReachedReview)) {
         $activeCurrentStage = 'review';
-    } elseif ($reviewStatus === 'in_progress' && !$hasReachedReview) {
+    } elseif (($reviewStatus === 'in_progress' || $reviewStatus === 'inprogress') && !$hasReachedReview) {
         $activeCurrentStage = 'guidelines';
     } else {
         $activeCurrentStage = 'invitation';
@@ -57,7 +57,7 @@
 
 <!-- Manuscript Header & Metadata matching your exact layout -->
 <div class="bg-white p-6 shadow sm:rounded-2xl border border-gray-200 mb-6 relative flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
-    
+   
     <!-- Left Side: Title and Metadata -->
     <div class="space-y-3">
         <div class="space-y-2">
@@ -86,8 +86,19 @@
         </div>
     </div>
 
-    <!-- Right Side: Timeline Estimation Modal Component -->
-    <div class="flex-shrink-0">
+    <!-- Right Side: View Details Button, Modal, and Timeline Estimation Modal Component -->
+    <div class="flex items-center gap-3 flex-wrap">
+        <button type="button"
+                onclick="document.getElementById('manuscript-modal-{{ $manuscript->id }}').classList.remove('hidden')"
+                class="px-3 py-1.5 text-xs font-semibold text-[#11244E] bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition shadow-xs cursor-pointer inline-flex items-center gap-1.5">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            View Details
+        </button>
+
+        <x-manuscript-details-modal :manuscript="$manuscript" />
+
         <x-timeline-estimation-modal :manuscript="$manuscript" />
     </div>
 </div>

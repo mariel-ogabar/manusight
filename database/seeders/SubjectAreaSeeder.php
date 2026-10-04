@@ -13,16 +13,11 @@ class SubjectAreaSeeder extends Seeder
     public function run(): void
     {
         $subjectAreas = [
-            'Accountancy',
-            'Social Sciences',
-            'Business and Management',
-            'Science and Technology',
-            'Engineering',
-            'Mathematics',
-            'Humanities',
-            'Home Economics',
-            'Information and Communications Technology',
-            'Industrial Arts',
+            'Education',
+            'Business, Management & Accountancy',
+            'Nursing & Health Sciences',
+            'Science & Technology',
+            'Social Sciences & Humanities',
         ];
 
         foreach ($subjectAreas as $area) {

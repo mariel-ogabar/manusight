@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 
+use App\Http\Controllers\AlertController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ManuscriptAnnotationController;
 
@@ -15,16 +16,23 @@ use App\Http\Controllers\PublicationDirector\PublicationIssueController;
 use App\Http\Controllers\Admin\StaffInvitationController;
 use App\Http\Controllers\Admin\EicDashboardController;
 use App\Http\Controllers\Eic\JournalController as EicJournalController;
+use App\Http\Controllers\Eic\TimelineController as EicTimelineController;
+use App\Http\Controllers\ExtensionRequestController;
+use App\Http\Controllers\NeedsAttentionController;
+use App\Http\Controllers\ScheduleChangeRequestController;
 use App\Http\Controllers\Author\JournalController as AuthorJournalController;
 use App\Http\Controllers\JournalStaffController;
 use App\Http\Controllers\Twg\TwgController;
-use App\Http\Controllers\Twg\IssueController; 
+use App\Http\Controllers\Twg\IssueController;
+
 use App\Http\Controllers\Twg\PublicationIssueLayoutController;
 
 use App\Http\Controllers\Author\AuthorWorkflowController;
 use App\Http\Controllers\Author\ManuscriptController;
 
 use App\Http\Controllers\Editor\EditorController;
+
+use App\Http\Controllers\CertificateController;
 
 use App\Http\Controllers\ReviewerController;
 use App\Http\Controllers\PublicController;
@@ -50,7 +58,8 @@ Route::name('public.')->group(function () {
     Route::get('/published-files/{file}', [PublicController::class, 'download'])->name('files.download');
 });
 
-Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function () {    
+Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function () {
+
     Route::get('/dashboard', function () {
         $user = Auth::user();
 
@@ -81,7 +90,10 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
         return redirect('/');
     })->name('dashboard');
 
-   // AUTHOR ROUTES
+    // NEEDS ATTENTION: counts on every dashboard link here; scoped to the signed-in user.
+    Route::get('/needs-attention', [NeedsAttentionController::class, 'index'])->name('needs-attention.index');
+
+    // AUTHOR ROUTES
 
     // Route to show the submission form
     Route::middleware(['role:author'])->group(function () {
@@ -143,9 +155,11 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
         Route::put('/staff/{user}', [StaffInvitationController::class, 'update'])->name('staff.update');
         Route::put('/staff/{user}/activate', [StaffInvitationController::class, 'activate'])->name('staff.activate');
         Route::put('/staff/{user}/deactivate', [StaffInvitationController::class, 'deactivate'])->name('staff.deactivate');
+        Route::post('/staff/{user}/resend-invite', [StaffInvitationController::class, 'resendInvite'])->name('staff.resend-invite');
         Route::delete('/staff/{user}', [StaffInvitationController::class, 'destroy'])->name('staff.destroy');
 
         Route::resource('subject-areas', SubjectAreaController::class)->except(['create', 'show', 'edit']);
+
         // Journal Staff Roster (editors + reviewers eligible for assignment)
         // PD can manage any journal's roster — see JournalPolicy::manageStaff().
         Route::get('/journals/{journal}/staff/manage', [JournalStaffController::class, 'index'])->name('journals.staff.manage');
@@ -174,16 +188,20 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
         Route::get('/manuscripts/{manuscript}/publication-details', [PublicationIssueController::class, 'editMetadata'])->name('manuscripts.publication-details.edit');
         Route::put('/manuscripts/{manuscript}/publication-details', [PublicationIssueController::class, 'updateMetadata'])->name('manuscripts.publication-details.update');
         Route::get('/publication-issues/{issue}/manage', [PublicationIssueController::class, 'manage'])->name('publication-issues.manage');
-});
+    });
 
 
-    // EIC ROUTES 
-    Route::middleware(['role:eic'])->prefix('eic')->name('eic.')->group(function ()  {
+    // EIC ROUTES
+
+    Route::middleware(['role:eic'])->prefix('eic')->name('eic.')->group(function () {
 
         // EIC Dashboard
         Route::get('/dashboard', [EicDashboardController::class, 'index'])->name('dashboard');
+
         // EIC REPORTS
-        Route::get('/reports', function () {return view('eic.reports');})->name('reports');
+        Route::get('/reports', function () {
+            return view('eic.reports');
+        })->name('reports');
 
         // EIC JOURNAL SETTINGS
         Route::get('/journals', [EicJournalController::class, 'index'])
@@ -218,6 +236,32 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
         Route::post('/manuscripts/{manuscript}/assign-editor', [EicDashboardController::class, 'assignEditor'])->name('manuscripts.assign-editor');
         Route::post('/manuscripts/{manuscript}/final-decision', [EicDashboardController::class, 'submitFinalDecision'])->name('manuscripts.final-decision');
         Route::post('/manuscripts/{manuscript}/endorse', [EicDashboardController::class, 'submitEndorsement'])->name('manuscripts.endorse');
+
+        // TIMELINE: the EIC controls the scheduled timeline. Role middleware is not
+        // enough on its own; TimelineController also requires journal->eic_id === auth id.
+        Route::prefix('/manuscripts/{manuscript}/timeline')->name('manuscripts.timeline.')->group(function () {
+            Route::get('/{stage}/preview', [EicTimelineController::class, 'preview'])->name('preview');
+            Route::post('/{stage}/adjust', [EicTimelineController::class, 'adjust'])->name('adjust');
+            Route::post('/{stage}/lock', [EicTimelineController::class, 'lock'])->name('lock');
+            Route::post('/{stage}/unlock', [EicTimelineController::class, 'unlock'])->name('unlock');
+            Route::post('/{stage}/apply-ml', [EicTimelineController::class, 'applyMl'])->name('apply-ml');
+            Route::post('/{stage}/keep', [EicTimelineController::class, 'keep'])->name('keep');
+
+            Route::post('/requests/{changeRequest}/approve', [EicTimelineController::class, 'approveRequest'])->name('requests.approve');
+            Route::post('/requests/{changeRequest}/decline', [EicTimelineController::class, 'declineRequest'])->name('requests.decline');
+        });
+    });
+
+
+    // SCHEDULE CHANGE REQUESTS: request only. The controller also checks which stages the user works on.
+    Route::middleware(['role:editor|twg_coordinator|publication_director'])->group(function () {
+        Route::post('/manuscripts/{manuscript}/schedule-requests', [ScheduleChangeRequestController::class, 'store'])->name('schedule-requests.store');
+    });
+
+
+    // EXTENSION REQUESTS: authors (Revision) and reviewers (Peer Review). The controller checks the stage.
+    Route::middleware(['role:author|reviewer'])->group(function () {
+        Route::post('/manuscripts/{manuscript}/extension-requests', [ExtensionRequestController::class, 'store'])->name('extension-requests.store');
     });
 
 
@@ -231,7 +275,8 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
         Route::get('/attachments/{attachment}/preview', [ReviewerController::class, 'previewAttachment'])->name('attachment.preview');
         Route::delete('/attachments/{attachment}', [ReviewerController::class, 'destroyAttachment'])->name('attachment.destroy');
     });
-    
+
+
     // EDITOR ROUTES
     Route::middleware(['role:editor'])->prefix('editor')->name('editor.')->group(function () {
         Route::get('/dashboard', [EditorController::class, 'index'])->name('dashboard');
@@ -242,16 +287,18 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
         Route::post('/manuscripts/{manuscript}/assign-reviewers', [EditorController::class, 'assignReviewers'])->name('manuscripts.assign-reviewers');
         Route::post('/manuscripts/{manuscript}/reviewers/{reviewer}/cancel', [EditorController::class, 'cancelReviewer'])->name('manuscripts.cancel-reviewer');
         Route::post('/manuscripts/{manuscript}/reviewers/{reviewer}/deadline', [EditorController::class, 'updateReviewerDeadline'])->name('manuscripts.update-reviewer-deadline');
+        Route::post('/manuscripts/{manuscript}/reviewers/{reviewer}/remind', [EditorController::class, 'remindReviewer'])->name('manuscripts.remind-reviewer');
         Route::get('/manuscripts/{manuscript}/evaluation', [EditorController::class, 'showEvaluation'])->name('manuscripts.evaluation');
         Route::post('/manuscripts/{manuscript}/recommendation', [EditorController::class, 'storeRecommendation'])->name('manuscripts.recommendation');
         Route::post('/manuscripts/{manuscript}/post-revision', [EditorController::class, 'storePostRevisionAction'])->name('manuscripts.post-revision');
         Route::post('/manuscripts/{manuscript}/workflow/new-review-round', [EditorController::class, 'startNextReviewRound'])->name('manuscripts.new-review-round');
-        
+
         // Added: Text comparison route for manuscript revisions
         Route::get('/manuscripts/{manuscript}/compare-revision', [EditorController::class, 'compareRevision'])->name('manuscripts.compare');
     });
 
-   // TWG ROUTES
+
+    // TWG ROUTES
     Route::middleware(['role:twg_coordinator|twg_member'])->prefix('twg')->name('twg.')->group(function () {
         Route::get('/dashboard', [TwgController::class, 'index'])->name('dashboard');
         Route::get('/manuscripts', [TwgController::class, 'index'])->name('manuscripts.index');
@@ -260,7 +307,7 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
             ->name('manuscripts.stage');
         Route::get('/taskqueue', [TwgController::class, 'taskQueue'])->name('taskqueue');
         Route::get('/taskqueue/journals/{journal}', [TwgController::class, 'taskQueueJournal'])->name('taskqueue.journal');
-    
+
         Route::post('/manuscripts/{manuscript}/assign-roles', [TwgController::class, 'assignRoles'])
             ->name('manuscripts.assign-roles');
         Route::post('/manuscripts/{manuscript}/copyediting-review', [TwgController::class, 'submitCopyeditingReview'])
@@ -297,22 +344,25 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
     Route::post('/notifications/markAllAsRead', [NotificationController::class, 'markAllAsRead'])->name('notifications.read-all');
     Route::get('/notifications/{id}/redirect', [NotificationController::class, 'readAndRedirect'])->name('notifications.redirect');
 
-    
+    // Timeline alert lifecycle (per recipient; only the owner of the row may act)
+    Route::post('/alerts/{recipient}/read', [AlertController::class, 'read'])->name('alerts.read');
+    Route::post('/alerts/{recipient}/acknowledge', [AlertController::class, 'acknowledge'])->name('alerts.acknowledge');
+    Route::post('/alerts/{recipient}/resolve', [AlertController::class, 'resolve'])->name('alerts.resolve');
 
 
-// 1. Manuscript Files Stream (Author uploads)
+    // 1. Manuscript Files Stream (Author uploads)
     Route::get('/manuscripts/files/{file}/stream', function ($fileId) {
-        $manuscriptFile = \App\Models\ManuscriptFile::find($fileId) 
+        $manuscriptFile = \App\Models\ManuscriptFile::find($fileId)
             ?? \App\Models\ManuscriptFile::where('file_path', 'like', "%{$fileId}%")->first()
             ?? \App\Models\ManuscriptFile::where('pdf_preview_path', 'like', "%{$fileId}%")->first();
-        
+
         if (!$manuscriptFile) {
             abort(404, 'Manuscript file not found.');
         }
 
         // Suriin ang file_path o i-fallback sa pdf_preview_path kung alin ang valid sa disk
         $path = $manuscriptFile->file_path ? str_replace('\\', '/', $manuscriptFile->file_path) : null;
-        
+
         if (!$path || !Storage::disk('public')->exists($path)) {
             $fallbackPath = $manuscriptFile->pdf_preview_path ? str_replace('\\', '/', $manuscriptFile->pdf_preview_path) : null;
             if ($fallbackPath && Storage::disk('public')->exists($fallbackPath)) {
@@ -323,7 +373,7 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
         if (!$path || !Storage::disk('public')->exists($path)) {
             abort(404, 'File does not exist on disk.');
         }
-        
+
         return response()->file(Storage::disk('public')->path($path), [
             'Content-Disposition' => 'inline; filename="' . ($manuscriptFile->original_name ?: basename($path)) . '"'
         ]);
@@ -334,7 +384,7 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
         $attachment = \App\Models\ReviewAttachment::findOrFail($attachmentId);
         $path = $attachment->file_path ?? $attachment->pdf_preview_path;
         $path = $path ? str_replace('\\', '/', $path) : null;
-        
+
         if (!$path || !Storage::disk('public')->exists($path)) {
             $fallbackPath = $attachment->pdf_preview_path ? str_replace('\\', '/', $attachment->pdf_preview_path) : null;
             if ($fallbackPath && Storage::disk('public')->exists($fallbackPath)) {
@@ -345,7 +395,7 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
         if (!$path || !Storage::disk('public')->exists($path)) {
             abort(404, 'Reviewer attachment not found on disk.');
         }
-        
+
         return response()->file(Storage::disk('public')->path($path), [
             'Content-Disposition' => 'inline; filename="' . ($attachment->original_name ?: basename($path)) . '"'
         ]);
@@ -355,7 +405,7 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
     Route::get('/editorial-feedbacks/{feedback}/stream', function ($feedbackId) {
         $feedback = \App\Models\EditorialFeedback::where('id', $feedbackId)->first()
             ?? \App\Models\EditorialFeedback::where('manuscript_id', $feedbackId)->latest()->first();
-        
+
         if (!$feedback) {
             abort(404, 'Feedback record not found.');
         }
@@ -397,12 +447,24 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
     // ANNOTATION & PREVIEW ROUTES (Nasa ibaba na dapat ito)
     Route::get('/manuscripts/{manuscript}/files/{file}/preview', [ManuscriptAnnotationController::class, 'preview'])->name('manuscripts.preview');
     Route::get('/manuscripts/{manuscript}/annotate/{file}',[ManuscriptAnnotationController::class, 'show'])->name('manuscripts.annotate');
+
+    // CERTIFICATE ROUTE
+    Route::get('/manuscripts/{manuscript}/certificates', [CertificateController::class, 'index'])
+        ->name('manuscripts.certificates.index');
+
+    Route::get('/manuscripts/{manuscript}/certificates/publication', [CertificateController::class, 'generateCertificate'])
+        ->name('manuscripts.certificate');
+
     // INLINE TEXT EDITOR ROUTES (Author, Editor, Copyeditor)
     Route::get('/manuscripts/{manuscript}/files/{file}/editor', [ManuscriptAnnotationController::class, 'editor'])->name('manuscripts.editor');
     Route::post('/manuscripts/{manuscript}/files/{file}/editor', [ManuscriptAnnotationController::class, 'saveEditor'])->name('manuscripts.editor.save');
-    Route::get('/{manuscript}/annotations',[ManuscriptAnnotationController::class,'index'])->name('annotations.index');
-    Route::post('/manuscripts/{manuscript}/files/{file}/annotations',[ManuscriptAnnotationController::class, 'store'])->name('annotations.store');
+    Route::get('/{manuscript}/annotations', [ManuscriptAnnotationController::class, 'index'])->name('annotations.index');
+    Route::post('/manuscripts/{manuscript}/files/{file}/annotations', [ManuscriptAnnotationController::class, 'store'])->name('annotations.store');
     Route::delete('/annotations/{annotation}', [ManuscriptAnnotationController::class, 'destroy']);
+
+    // MULA SA STASH: Update route para sa files
+    Route::post('/files/{file}/update', [ManuscriptAnnotationController::class, 'update'])
+        ->name('files.update');
 
 });
 
