@@ -14,11 +14,10 @@ class SubjectAreaSeeder extends Seeder
     {
         $subjectAreas = [
             'Education',
-            'Business',
-            'Science and Technology',
-            'Engineering',
-            'Health',
-            'Humanities',
+            'Business, Management & Accountancy',
+            'Nursing & Health Sciences',
+            'Science & Technology',
+            'Social Sciences & Humanities',
         ];
 
         foreach ($subjectAreas as $area) {

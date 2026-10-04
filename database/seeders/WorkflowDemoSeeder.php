@@ -291,7 +291,7 @@ class WorkflowDemoSeeder extends Seeder
             'We define the required inputs and outputs for the TWG Endorsement stage of the editorial workflow, including handoff conditions to production.',
             ['editorial workflow', 'systems analysis'],
             'peer_review',
-            'Business'
+            'Business, Management & Accountancy'
         );
 
         $this->selectManuscriptFile($manuscript);
@@ -355,7 +355,7 @@ class WorkflowDemoSeeder extends Seeder
             'We describe a role-scoped dashboard design granting Copyeditor and Typesetter sub-roles visibility limited to their assigned production stage.',
             ['access control', 'dashboard design', 'production workflow'],
             'peer_review',
-            'Business'
+            'Business, Management & Accountancy'
         );
 
         $this->selectManuscriptFile($manuscript);
@@ -540,7 +540,7 @@ class WorkflowDemoSeeder extends Seeder
             'Weighted Scoring for Reviewer Expertise, Availability, and Workload',
             'We detail a weighted scoring formula (Expertise 50%, Availability 30%, Workload Capacity 20%) used to rank candidate reviewers for a given manuscript.',
             ['reviewer recommendation', 'weighted scoring'],
-            'Business'
+            'Business, Management & Accountancy'
         );
 
         $this->feedback($manuscript, $this->eic, 'twg', null, 'endorse', 'Endorsed for production.');
@@ -655,7 +655,7 @@ class WorkflowDemoSeeder extends Seeder
             'Digital Health Records and Teleconsultation Adoption in Rural Health Units',
             'We assess provider readiness and operational infrastructure barriers in rural clinical telemedicine adoption.',
             ['telemedicine', 'digital health', 'health informatics'],
-            'Health'
+            'Nursing & Health Sciences'
         );
 
         $this->feedback($manuscript, $this->eic, 'twg', null, 'endorse', 'Endorsed for production.');
@@ -768,7 +768,7 @@ class WorkflowDemoSeeder extends Seeder
             'This paper examines evolving copyright, creative agency, and authorship attribution within regional digital art practices.',
             ['digital art', 'authorship', 'cultural studies'],
             'peer_review',
-            'Humanities'
+            'Social Sciences & Humanities'
         );
         $manuscript->update([
             'assigned_editor_id' => $this->editor->id,
