@@ -113,7 +113,7 @@ class PeerReviewRecalcTriggerTest extends TestCase
     {
         Http::fake([
             '*/predict-peer-review-recalc' => Http::response([
-                'predicted_days' => 11.25,
+                'predicted_duration_days' => 11.25,
                 'model_version' => MlPrediction::RF2_RECALC_MODEL_VERSION,
             ], 200),
         ]);
@@ -161,7 +161,7 @@ class PeerReviewRecalcTriggerTest extends TestCase
     {
         Http::fake([
             '*/predict-peer-review-recalc' => Http::response([
-                'predicted_days' => 11.25,
+                'predicted_duration_days' => 11.25,
                 'model_version' => MlPrediction::RF2_RECALC_MODEL_VERSION,
             ], 200),
         ]);
@@ -230,7 +230,7 @@ class PeerReviewRecalcTriggerTest extends TestCase
     {
         Http::fake([
             '*/predict-peer-review-recalc' => Http::response([
-                'predicted_days' => 11.25,
+                'predicted_duration_days' => 11.25,
                 'model_version' => MlPrediction::RF2_RECALC_MODEL_VERSION,
             ], 200),
         ]);
