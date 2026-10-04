@@ -15,8 +15,14 @@
             $backUrl = route('editor.manuscripts.stage', [$manuscript->id, $manuscript->stage ?? 'reviewer-assignment']);
         } elseif ($user->hasRole('author')) {
             $backUrl = route('author.manuscripts.stage', [$manuscript->id, $manuscript->stage]);
-        } else {
+        } elseif ($user->hasAnyRole(['twg_coordinator', 'twg_member'])) {
+            $backUrl = route('twg.manuscripts.stage', $manuscript->id);
+        } elseif ($user->hasRole('publication_director')) {
+            $backUrl = route('publication-director.manuscripts.publication-details.edit', $manuscript->id);
+        } elseif ($user->hasRole('eic')) {
             $backUrl = route('eic.manuscripts.stage', [$manuscript->id, $manuscript->stage]);
+        } else {
+            $backUrl = route('dashboard');
         }
         
         $fileAnnotations = $annotations ?? collect();
