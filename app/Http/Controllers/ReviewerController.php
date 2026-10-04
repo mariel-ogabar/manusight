@@ -128,7 +128,7 @@ class ReviewerController extends Controller
                       ->where('round_assigned', $currentReviewRound);
             },
             'user',
-            'mlPredictions'
+            'mlPredictions', 'stageSchedules'
         ]);
 
         $review = Review::where('manuscript_id', $manuscript->id)
@@ -167,6 +167,8 @@ class ReviewerController extends Controller
                 'status' => $status,
                 'response_date' => now(),
             ]);
+
+        rescue(fn () => app(\App\Services\Monitoring\StageMonitor::class)->refreshSafely($manuscript));
 
         if ($request->decision === 'accept') {
             return redirect()->route('reviewer.manuscripts.show', [$manuscript, 'guidelines', 'round' => $targetRound])
@@ -227,7 +229,9 @@ class ReviewerController extends Controller
                     'status' => 'review_submitted',
                     'completed_at' => now(),
                 ]);
-            
+
+            rescue(fn () => app(\App\Services\Monitoring\StageMonitor::class)->refreshSafely($manuscript));
+
             return redirect()->route('reviewer.dashboard')
                             ->with('success', 'Review successfully submitted to the editor.');
         }

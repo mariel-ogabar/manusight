@@ -43,11 +43,13 @@ class MlExportController extends Controller
         ],
         'rf4-early' => [
             'stage' => 'production',
+            'requires_started_at' => 'production_started_at',
             'type' => 'flat',
             'top_level' => ['subject_area', 'page_count'],
         ],
         'rf4-recalc' => [
             'stage' => 'production',
+            'requires_started_at' => 'production_started_at',
             'type' => 'recalc',
             'top_level' => ['subject_area', 'page_count'],
             'nested' => [
@@ -57,11 +59,13 @@ class MlExportController extends Controller
         ],
         'rf5-early' => [
             'stage' => 'publication',
+            'requires_started_at' => 'publication_started_at',
             'type' => 'flat',
             'top_level' => ['subject_area', 'page_count'],
         ],
         'rf5-recalc' => [
             'stage' => 'publication',
+            'requires_started_at' => 'publication_started_at',
             'type' => 'recalc',
             'top_level' => ['subject_area', 'page_count'],
             'nested' => ['issue_volume_backlog', 'editorial_indexing_staff_workload'],
@@ -88,6 +92,15 @@ class MlExportController extends Controller
             $query->where('model_version', 'like', '%early%');
         } else {
             $query->where('model_version', 'like', '%recalc%');
+        }
+
+        // RF-4 / RF-5 targets changed meaning when the production and publication
+        // start columns were added (the timeline feature): older rows were measured
+        // from created_at / updated_at. Only rows whose manuscript recorded the
+        // matching start column were measured the new way, so only those are exported.
+        if (isset($manifest['requires_started_at'])) {
+            $column = $manifest['requires_started_at'];
+            $query->whereHas('manuscript', fn ($manuscript) => $manuscript->whereNotNull($column));
         }
 
         $rows = $query->cursor()->map(function (MlPrediction $prediction) use ($manifest) {

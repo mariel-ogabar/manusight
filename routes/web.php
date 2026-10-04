@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 
+use App\Http\Controllers\AlertController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ManuscriptAnnotationController;
 
@@ -15,6 +16,10 @@ use App\Http\Controllers\PublicationDirector\PublicationIssueController;
 use App\Http\Controllers\Admin\StaffInvitationController;
 use App\Http\Controllers\Admin\EicDashboardController;
 use App\Http\Controllers\Eic\JournalController as EicJournalController;
+use App\Http\Controllers\Eic\TimelineController as EicTimelineController;
+use App\Http\Controllers\ExtensionRequestController;
+use App\Http\Controllers\NeedsAttentionController;
+use App\Http\Controllers\ScheduleChangeRequestController;
 use App\Http\Controllers\Author\JournalController as AuthorJournalController;
 use App\Http\Controllers\JournalStaffController;
 use App\Http\Controllers\Twg\TwgController;
@@ -84,6 +89,9 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
 
         return redirect('/');
     })->name('dashboard');
+
+    // NEEDS ATTENTION: counts on every dashboard link here; scoped to the signed-in user.
+    Route::get('/needs-attention', [NeedsAttentionController::class, 'index'])->name('needs-attention.index');
 
     // AUTHOR ROUTES
 
@@ -228,6 +236,32 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
         Route::post('/manuscripts/{manuscript}/assign-editor', [EicDashboardController::class, 'assignEditor'])->name('manuscripts.assign-editor');
         Route::post('/manuscripts/{manuscript}/final-decision', [EicDashboardController::class, 'submitFinalDecision'])->name('manuscripts.final-decision');
         Route::post('/manuscripts/{manuscript}/endorse', [EicDashboardController::class, 'submitEndorsement'])->name('manuscripts.endorse');
+
+        // TIMELINE: the EIC controls the scheduled timeline. Role middleware is not
+        // enough on its own; TimelineController also requires journal->eic_id === auth id.
+        Route::prefix('/manuscripts/{manuscript}/timeline')->name('manuscripts.timeline.')->group(function () {
+            Route::get('/{stage}/preview', [EicTimelineController::class, 'preview'])->name('preview');
+            Route::post('/{stage}/adjust', [EicTimelineController::class, 'adjust'])->name('adjust');
+            Route::post('/{stage}/lock', [EicTimelineController::class, 'lock'])->name('lock');
+            Route::post('/{stage}/unlock', [EicTimelineController::class, 'unlock'])->name('unlock');
+            Route::post('/{stage}/apply-ml', [EicTimelineController::class, 'applyMl'])->name('apply-ml');
+            Route::post('/{stage}/keep', [EicTimelineController::class, 'keep'])->name('keep');
+
+            Route::post('/requests/{changeRequest}/approve', [EicTimelineController::class, 'approveRequest'])->name('requests.approve');
+            Route::post('/requests/{changeRequest}/decline', [EicTimelineController::class, 'declineRequest'])->name('requests.decline');
+        });
+    });
+
+
+    // SCHEDULE CHANGE REQUESTS: request only. The controller also checks which stages the user works on.
+    Route::middleware(['role:editor|twg_coordinator|publication_director'])->group(function () {
+        Route::post('/manuscripts/{manuscript}/schedule-requests', [ScheduleChangeRequestController::class, 'store'])->name('schedule-requests.store');
+    });
+
+
+    // EXTENSION REQUESTS: authors (Revision) and reviewers (Peer Review). The controller checks the stage.
+    Route::middleware(['role:author|reviewer'])->group(function () {
+        Route::post('/manuscripts/{manuscript}/extension-requests', [ExtensionRequestController::class, 'store'])->name('extension-requests.store');
     });
 
 
@@ -253,6 +287,7 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
         Route::post('/manuscripts/{manuscript}/assign-reviewers', [EditorController::class, 'assignReviewers'])->name('manuscripts.assign-reviewers');
         Route::post('/manuscripts/{manuscript}/reviewers/{reviewer}/cancel', [EditorController::class, 'cancelReviewer'])->name('manuscripts.cancel-reviewer');
         Route::post('/manuscripts/{manuscript}/reviewers/{reviewer}/deadline', [EditorController::class, 'updateReviewerDeadline'])->name('manuscripts.update-reviewer-deadline');
+        Route::post('/manuscripts/{manuscript}/reviewers/{reviewer}/remind', [EditorController::class, 'remindReviewer'])->name('manuscripts.remind-reviewer');
         Route::get('/manuscripts/{manuscript}/evaluation', [EditorController::class, 'showEvaluation'])->name('manuscripts.evaluation');
         Route::post('/manuscripts/{manuscript}/recommendation', [EditorController::class, 'storeRecommendation'])->name('manuscripts.recommendation');
         Route::post('/manuscripts/{manuscript}/post-revision', [EditorController::class, 'storePostRevisionAction'])->name('manuscripts.post-revision');
@@ -308,6 +343,11 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
     Route::post('/notifications/markAllAsRead', [NotificationController::class, 'markAllAsRead'])->name('notifications.read-all');
     Route::get('/notifications/{id}/redirect', [NotificationController::class, 'readAndRedirect'])->name('notifications.redirect');
+
+    // Timeline alert lifecycle (per recipient; only the owner of the row may act)
+    Route::post('/alerts/{recipient}/read', [AlertController::class, 'read'])->name('alerts.read');
+    Route::post('/alerts/{recipient}/acknowledge', [AlertController::class, 'acknowledge'])->name('alerts.acknowledge');
+    Route::post('/alerts/{recipient}/resolve', [AlertController::class, 'resolve'])->name('alerts.resolve');
 
 
     // 1. Manuscript Files Stream (Author uploads)

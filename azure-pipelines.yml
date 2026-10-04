@@ -6,16 +6,16 @@ trigger:
 
 variables:
   # Azure Resource Manager connection created during pipeline creation
-  azureSubscription: '4f4e7573-0792-4cf6-9934-d348183700fe'
+  azureSubscription: 'Manusight-Dev-Connection'
 
   # Web app name
-  webAppName: 'manusight-app'
+  webAppName: 'ManuSight-app-dev'
 
   # Agent VM image name
   vmImageName: 'ubuntu-latest'
 
   # Environment name
-  environmentName: 'manusight-app'
+  environmentName: 'ManuSight-app-dev'
 
   # Root folder containing composer.json and package.json
   rootFolder: $(System.DefaultWorkingDirectory)
@@ -30,7 +30,7 @@ stages:
   displayName: Build stage
 
   variables:
-    phpVersion: '8.2'
+    phpVersion: '8.5'
 
   jobs:
   - job: BuildJob
@@ -194,9 +194,9 @@ stages:
           steps:
 
           - task: AzureWebApp@1
-            displayName: 'Deploy Azure Web App : manusight-app'
+            displayName: 'Deploy Azure Web App : ManuSight-app-dev'
             inputs:
               azureSubscription: $(azureSubscription)
-              appName: $(webAppName)
+              appName: 'ManuSight-app-dev'
               appType: webAppLinux
               package: '$(Pipeline.Workspace)/drop/$(Build.BuildId).zip'

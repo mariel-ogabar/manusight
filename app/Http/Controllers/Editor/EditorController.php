@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Editor;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -78,7 +79,7 @@ class EditorController extends Controller
             'keywords',
             'reviews.reviewer',
             'reviews.attachments',
-            'mlPredictions'
+            'mlPredictions', 'stageSchedules'
         ]);
 
         $currentRound = $manuscript->current_round ?? 1;
@@ -587,6 +588,47 @@ class EditorController extends Controller
 
         return redirect()->route('editor.manuscripts.stage', [$manuscript, $redirectRoute])
                          ->with('success', 'Recommendation successfully submitted to the Editor-in-Chief.');
+    }
+
+    /**
+     * "Send Reminder" for an invited reviewer who has not answered. Rate-limited
+     * per (manuscript, reviewer) by timeline.reminder_cooldown_hours.
+     */
+    public function remindReviewer(Request $request, Manuscript $manuscript, User $reviewer)
+    {
+        abort_unless(
+            $manuscript->assigned_editor_id === Auth::id() || Auth::user()->hasRole('publication_director'),
+            403,
+            'Only the assigned editor can remind a reviewer.'
+        );
+
+        $round = (int) ($request->input('round') ?: ($manuscript->current_round ?? 1));
+
+        $pivot = DB::table('manuscript_reviewer')
+            ->where('manuscript_id', $manuscript->id)
+            ->where('reviewer_id', $reviewer->id)
+            ->where('round', $round)
+            ->first();
+
+        if (! $pivot || $pivot->status !== 'invited') {
+            return back()->with('error', 'This reviewer has no pending invitation to remind.');
+        }
+
+        $hours = max(1, (int) config('timeline.reminder_cooldown_hours', 24));
+        $key   = "reviewer-reminder:{$manuscript->id}:{$reviewer->id}:{$round}";
+
+        if (! Cache::add($key, now()->toIso8601String(), now()->addHours($hours))) {
+            return back()->with('error', "A reminder was already sent to {$reviewer->name} in the last {$hours} hours.");
+        }
+
+        $due = $pivot->response_due_date ? \Carbon\Carbon::parse($pivot->response_due_date)->format('F d, Y') : 'the response due date';
+
+        $reviewer->notify(new ManuscriptNotification(
+            "Reminder: please respond to the review invitation for manuscript {$manuscript->reference_no} ({$manuscript->title}). Response was due {$due}.",
+            route('reviewer.manuscripts.show', $manuscript->id)
+        ));
+
+        return back()->with('success', "Reminder sent to {$reviewer->name}.");
     }
 
     public function updateReviewerDeadline(Request $request, Manuscript $manuscript, User $reviewer)

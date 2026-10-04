@@ -131,6 +131,9 @@
         </div>
     </div>
 
+    <!-- Needs Attention (role-scoped) -->
+    <x-needs-attention />
+
     <!-- Statistics Cards Section -->
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mt-5">
         

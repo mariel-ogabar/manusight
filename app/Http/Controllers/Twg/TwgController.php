@@ -413,7 +413,7 @@ class TwgController extends Controller
             'assignedProofreader',
             'issues',
             'publicationIssue',
-            'mlPredictions',
+            'mlPredictions', 'stageSchedules'
         ]);
 
         $eicNote = $manuscript->feedbacks
