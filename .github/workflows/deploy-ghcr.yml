@@ -3,7 +3,7 @@ name: Build and Push to GHCR
 on:
   push:
     branches:
-      - merge/all-open-prs
+      - develop
 
 jobs:
   build-and-push:
