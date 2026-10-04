@@ -118,7 +118,6 @@ HTML;
             : collect();
 
         foreach ($journalsData as $jData) {
-            // Isasama lamang ang mga columns na talagang umiiral sa database table
             $filteredData = [];
             foreach ($jData as $col => $val) {
                 if (in_array($col, $journalColumns)) {

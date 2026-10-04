@@ -125,7 +125,7 @@ class ReviewerSeeder extends Seeder
                 'availability'     => 'Available',
                 'max_papers'       => 4,
                 'current_workload' => 0,
-                'subject_areas'    => ['Health', 'Information and Communications Technology'],
+                'subject_areas'    => ['Nursing & Health Sciences', 'Information and Communications Technology'],
                 'keywords'         => ['telemedicine', 'health informatics', 'digital health records', 'primary care', 'clinical data'],
             ],
 
@@ -170,7 +170,7 @@ class ReviewerSeeder extends Seeder
                 'keywords'         => ['renewable energy', 'embedded systems', 'signal processing', 'power systems'],
             ],
 
-            // Business & Accountancy Candidates
+            // Business, Management & Accountancy
             [
                 'first_name'       => 'Arlene',
                 'last_name'        => 'Reyes',
@@ -286,7 +286,6 @@ class ReviewerSeeder extends Seeder
                 $user->assignRole($reviewerRole);
             }
 
-            // I-attach sa Journal Staff para searchable sa recommendation panel
             if ($journal && Schema::hasTable('journal_staff')) {
                 DB::table('journal_staff')->updateOrInsert(
                     ['journal_id' => $journal->id, 'user_id' => $user->id, 'role' => 'reviewer'],
