@@ -1,80 +1,84 @@
 <x-guest-layout>
-
-<style>
-    body, html {
-        margin: 0;
-        padding: 0;
-        width: 100%;
-        height: 100%;
-    }
-
-    @keyframes moveGradient {
-        0% {
-            background-position: 0% 50%;
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
         }
-        50% {
-            background-position: 100% 50%;
+
+        @keyframes moveGradient {
+            0% {
+                background-position: 0% 50%;
+            }
+            50% {
+                background-position: 100% 50%;
+            }
+            100% {
+                background-position: 0% 50%;
+            }
         }
-        100% {
-            background-position: 0% 50%;
+
+        .animated-bg {
+            background: 
+                linear-gradient(-45deg, 
+                    rgba(255, 255, 255, 0.92) 0%, 
+                    rgba(230, 240, 250, 0.25) 15%, 
+                    rgba(255, 255, 255, 0.88) 30%, 
+                    rgba(210, 225, 245, 0.3) 45%, 
+                    rgba(255, 255, 255, 0.92) 60%, 
+                    rgba(235, 245, 250, 0.25) 75%, 
+                    rgba(255, 255, 255, 0.88) 90%, 
+                    rgba(220, 230, 245, 0.3) 100%
+                ),
+                url('{{ asset('images/background.jpg') }}');
+            background-size: 500% 500%, cover;
+            background-position: 0% 50%, center;
+            background-repeat: no-repeat, no-repeat;
         }
-    }
 
-    .animated-bg {
-        background: 
-            linear-gradient(-45deg, 
-                rgba(255, 255, 255, 0.92) 0%, 
-                rgba(230, 240, 250, 0.25) 15%, 
-                rgba(255, 255, 255, 0.88) 30%, 
-                rgba(210, 225, 245, 0.3) 45%, 
-                rgba(255, 255, 255, 0.92) 60%, 
-                rgba(235, 245, 250, 0.25) 75%, 
-                rgba(255, 255, 255, 0.88) 90%, 
-                rgba(220, 230, 245, 0.3) 100%
-            ),
-            url('{{ asset('images/background.jpg') }}');
-        background-size: 500% 500%, cover;
-        background-position: 0% 50%, center;
-        background-repeat: no-repeat, no-repeat;
-        animation: moveGradient 13s ease infinite;
-    }
+        @media (min-width: 768px) {
+            .animated-bg {
+                animation: moveGradient 13s ease infinite;
+            }
+        }
 
-    input[type="email"],
-    input[type="password"],
-    input[type="text"] {
-        background-color: rgba(255, 255, 255, 0.15) !important;
-        backdrop-filter: blur(8px) !important;
-        color: #111827 !important;
-        border: 1px solid rgba(255, 255, 255, 0.3) !important;
-        padding: 0.75rem 1rem !important;
-        font-size: 0.875rem !important;
-        width: 100% !important;
-        box-sizing: border-box !important;
-    }
+        input[type="email"],
+        input[type="password"],
+        input[type="text"] {
+            background-color: rgba(255, 255, 255, 0.15) !important;
+            backdrop-filter: blur(8px) !important;
+            color: #111827 !important;
+            border: 1px solid rgba(255, 255, 255, 0.3) !important;
+            padding: 0.75rem 1rem !important;
+            font-size: 0.875rem !important;
+            width: 100% !important;
+            box-sizing: border-box !important;
+        }
 
-    input[type="email"]:focus,
-    input[type="password"]:focus,
-    input[type="text"]:focus {
-        background-color: rgba(255, 255, 255, 0.3) !important;
-        border-color: rgba(255, 255, 255, 0.6) !important;
-        box-shadow: none !important;
-        outline: none !important;
-    }
+        input[type="email"]:focus,
+        input[type="password"]:focus,
+        input[type="text"]:focus {
+            background-color: rgba(255, 255, 255, 0.3) !important;
+            border-color: rgba(255, 255, 255, 0.6) !important;
+            box-shadow: none !important;
+            outline: none !important;
+        }
 
-    input:-webkit-autofill,
-    input:-webkit-autofill:hover, 
-    input:-webkit-autofill:focus, 
-    input:-webkit-autofill:active {
-        -webkit-box-shadow: 0 0 0 1000px rgba(255, 255, 255, 0.2) inset !important;
-        -webkit-text-fill-color: #111827 !important;
-        transition: background-color 5000s ease-in-out 0s;
-    }
-</style>
+        input:-webkit-autofill,
+        input:-webkit-autofill:hover, 
+        input:-webkit-autofill:focus, 
+        input:-webkit-autofill:active {
+            -webkit-box-shadow: 0 0 0 1000px rgba(255, 255, 255, 0.2) inset !important;
+            -webkit-text-fill-color: #111827 !important;
+            transition: background-color 5000s ease-in-out 0s;
+        }
+    </style>
 
     <div class="fixed inset-0 w-screen h-screen flex items-center justify-center px-4 animated-bg m-0 p-0">
-        
+
         <div class="max-w-4xl w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center justify-center">
-            
+
             <div class="lg:col-span-5 flex flex-col items-center text-center p-8">
                 <img
                     src="{{ asset('images/logo.png') }}"
@@ -91,9 +95,9 @@
             </div>
 
             <div class="lg:col-span-7 flex justify-center lg:justify-start w-full relative">
-                
+
                 <div class="absolute -inset-4 rounded-[40px] bg-black/15 blur-2xl pointer-events-none"></div>
-                
+
                 <div class="relative backdrop-blur-md bg-white/50 rounded-3xl border border-white/60 p-6 sm:p-8 shadow-[0_25px_60px_rgba(0,0,0,0.2)] w-full max-w-[440px]">
 
                     <x-auth-session-status
