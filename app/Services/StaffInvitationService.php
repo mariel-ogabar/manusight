@@ -61,4 +61,15 @@ class StaffInvitationService
 
         return $user;
     }
+
+    /**
+     * Sends a fresh invitation email (new password-setup token) to an
+     * existing, not-yet-activated user.
+     */
+    public function resendInvite(User $user): void
+    {
+        $token = Password::getRepository()->create($user);
+
+        Mail::to($user->email)->send(new StaffInvitationMail($user, $token));
+    }
 }

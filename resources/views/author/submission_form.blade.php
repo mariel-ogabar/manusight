@@ -126,9 +126,9 @@
                                 <div>
                                     <h4 class="font-bold text-gray-900 mb-0.5">Required Files</h4>
                                     <ul class="list-disc pl-4 space-y-0.5">
-                                        <li><strong class="text-gray-900">Manuscript File</strong> — IMRAD-formatted, .DOC or .DOCX, max 25 MB</li>
-                                        <li><strong class="text-gray-900">Cover Letter</strong> (optional) — brief summary and intent, .DOC/.DOCX/.PDF</li>
-                                        <li><strong class="text-gray-900">Supplementary Files</strong> (optional) — raw data, figures, or appendices, max 50 MB</li>
+                                        <li><strong class="text-gray-900">Manuscript File</strong> — IMRAD-formatted, .DOC or .DOCX, max 10 MB</li>
+                                        <li><strong class="text-gray-900">Cover Letter</strong> (optional) — brief summary and intent, .DOC/.DOCX/.PDF, max 10 MB</li>
+                                        <li><strong class="text-gray-900">Supplementary Files</strong> (optional) — raw data, figures, or appendices, max 10 MB</li>
                                     </ul>
                                 </div>
                             </div>
@@ -391,19 +391,22 @@
                         </div>
                         
                         <div class="space-y-4">
+                            <!-- Manuscript File (DOC/DOCX only, 25 MB limit) -->
                             <div>
                                 <label class="block text-xs font-medium text-gray-700 mb-1.5">Manuscript File <span class="text-red-500">*</span></label>
                                 <div class="file-dropzone border border-dashed border-gray-300 hover:border-black rounded-xl p-5 text-center transition relative overflow-hidden group cursor-pointer" style="border-spacing: 0; border-dasharray: 4 24;" id="dropzone-manuscript">
-                                    <input type="file" name="manuscript_file" id="file-manuscript" accept=".doc,.docx,.pdf" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10 file-input" required>
+                                    <input type="file" name="manuscript_file" id="file-manuscript" accept=".doc,.docx" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10 file-input" required>
                                     <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-gray-400 group-hover:text-black mx-auto mb-2 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
                                     </svg>
                                     <p class="text-xs font-medium text-gray-900 mb-0.5 file-name-display">Upload Manuscript File</p>
-                                    <p class="text-[11px] text-gray-500 mb-3">DOC or DOCX &bull; max 25 MB</p>
+                                    <p class="text-[11px] text-gray-500 mb-3">DOC or DOCX only &bull; max 25 MB</p>
                                     <span class="bg-[#11244E] text-white px-3 py-1.5 rounded-lg text-xs font-semibold pointer-events-none">Choose File</span>
                                 </div>
+                                <p id="error-manuscript" class="text-xs text-red-600 font-semibold mt-1.5 hidden"></p>
                             </div>
 
+                            <!-- Cover Letter (DOC, DOCX, PDF — 10 MB limit) -->
                             <div>
                                 <label class="block text-xs font-medium text-gray-700 mb-1.5">Cover Letter (optional)</label>
                                 <div class="file-dropzone border border-dashed border-gray-300 hover:border-black rounded-xl p-5 text-center transition relative overflow-hidden group cursor-pointer" style="border-spacing: 0; border-dasharray: 4 24;" id="dropzone-cover">
@@ -412,11 +415,13 @@
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
                                     </svg>
                                     <p class="text-xs font-medium text-gray-900 mb-0.5 file-name-display">Upload Cover Letter</p>
-                                    <p class="text-[11px] text-gray-500 mb-3">DOC, DOCX, or PDF &bull; max 5 MB</p>
+                                    <p class="text-[11px] text-gray-500 mb-3">DOC, DOCX, or PDF &bull; max 10 MB</p>
                                     <span class="bg-[#11244E] text-white px-3 py-1.5 rounded-lg text-xs font-semibold pointer-events-none">Choose File</span>
                                 </div>
+                                <p id="error-cover" class="text-xs text-red-600 font-semibold mt-1.5 hidden"></p>
                             </div>
 
+                            <!-- Supplementary Files (DOC, DOCX, PDF, ZIP — 50 MB limit) -->
                             <div>
                                 <label class="block text-xs font-medium text-gray-700 mb-1.5">Supplementary Files (optional)</label>
                                 <div class="file-dropzone border border-dashed border-gray-300 hover:border-black rounded-xl p-5 text-center transition relative overflow-hidden group cursor-pointer" style="border-spacing: 0; border-dasharray: 4 24;" id="dropzone-supp">
@@ -428,6 +433,14 @@
                                     <p class="text-[11px] text-gray-500 mb-3">DOC, DOCX, PDF or ZIP &bull; max 50 MB</p>
                                     <span class="bg-[#11244E] text-white px-3 py-1.5 rounded-lg text-xs font-semibold pointer-events-none">Choose File</span>
                                 </div>
+                                <p id="error-supp" class="text-xs text-red-600 font-semibold mt-1.5 hidden"></p>
+                            </div>
+
+                            <div class="pt-1">
+                                <button type="button" id="openGuideModal" class="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-800 transition focus:outline-none">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
+                                    View Complete Submission Guide &gt;
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -521,6 +534,89 @@
                 </div>
 
             </form>
+        </div>
+    </div>
+
+    <!-- UNIFIED SUBMISSION GUIDE MODAL -->
+    <div id="guideModal" class="fixed inset-0 z-[99] flex items-center justify-center bg-black/50 backdrop-blur-sm pt-16 pb-4 px-4 overflow-y-auto hidden">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[85vh] flex flex-col overflow-hidden animate-fade-in my-auto text-xs">
+            
+            <div class="flex items-center justify-between px-5 py-4 border-b border-gray-100 flex-shrink-0 bg-white">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-blue-50 text-[#11244E] flex items-center justify-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-sm text-[#11244E]">Unified Submission Guide</h3>
+                        <p class="text-[10px] text-gray-500">Everything you need to know before submitting</p>
+                    </div>
+                </div>
+                <button type="button" id="closeGuideModal" class="text-gray-400 hover:text-gray-600 p-1 rounded-lg hover:bg-gray-100 transition">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                </button>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-4 text-gray-600">
+                <div class="flex gap-3">
+                    <div class="w-6 h-6 rounded-full bg-[#11244E] text-white flex items-center justify-center font-bold text-[10px] flex-shrink-0 mt-0.5">1</div>
+                    <div>
+                        <h4 class="font-bold text-gray-900 mb-0.5 text-xs">IMRAD Structure</h4>
+                        <p class="leading-relaxed text-[11px]">Your manuscript must follow the IMRAD format: <strong class="text-gray-900">Introduction</strong> (background and objectives), <strong class="text-gray-900">Methods</strong> (study design and procedures), <strong class="text-gray-900">Results</strong> (findings with data), and <strong class="text-gray-900">Discussion</strong> (interpretation and conclusions). Ensure each section is clearly labeled and logically developed.</p>
+                    </div>
+                </div>
+                <div class="flex gap-3">
+                    <div class="w-6 h-6 rounded-full bg-[#11244E] text-white flex items-center justify-center font-bold text-[10px] flex-shrink-0 mt-0.5">2</div>
+                    <div>
+                        <h4 class="font-bold text-gray-900 mb-0.5 text-xs">Formatting Requirements</h4>
+                        <ul class="list-disc pl-4 space-y-0.5 text-[11px]">
+                            <li>Font: Times New Roman, 12pt, double-spaced</li>
+                            <li>Margins: 1 inch on all sides</li>
+                            <li>Abstract: 150–250 words</li>
+                            <li>Keywords: 3–5 terms, comma-separated</li>
+                            <li>Page numbers on all pages (bottom center)</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="flex gap-3">
+                    <div class="w-6 h-6 rounded-full bg-[#11244E] text-white flex items-center justify-center font-bold text-[10px] flex-shrink-0 mt-0.5">3</div>
+                    <div>
+                        <h4 class="font-bold text-gray-900 mb-0.5 text-xs">Referencing Style</h4>
+                        <p class="leading-relaxed text-[11px]">Use <strong class="text-gray-900">APA 7th Edition</strong> for all citations and references. In-text citations must match the reference list. Include DOI links where available. Avoid citation of retracted works.</p>
+                    </div>
+                </div>
+                <div class="flex gap-3">
+                    <div class="w-6 h-6 rounded-full bg-[#11244E] text-white flex items-center justify-center font-bold text-[10px] flex-shrink-0 mt-0.5">4</div>
+                    <div>
+                        <h4 class="font-bold text-gray-900 mb-0.5 text-xs">Required Files</h4>
+                        <ul class="list-disc pl-4 space-y-0.5 text-[11px]">
+                            <li><strong class="text-gray-900">Manuscript File</strong> — IMRAD-formatted, .DOC or .DOCX, max 10 MB</li>
+                            <li><strong class="text-gray-900">Cover Letter</strong> (optional) — brief summary and intent, .DOC/.DOCX/.PDF, max 10 MB</li>
+                            <li><strong class="text-gray-900">Supplementary Files</strong> (optional) — raw data, figures, or appendices, max 10 MB</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="flex gap-3">
+                    <div class="w-6 h-6 rounded-full bg-[#11244E] text-white flex items-center justify-center font-bold text-[10px] flex-shrink-0 mt-0.5">5</div>
+                    <div>
+                        <h4 class="font-bold text-gray-900 mb-0.5 text-xs">Plagiarism Policy</h4>
+                        <p class="leading-relaxed text-[11px]">All submitted manuscripts are screened for originality. A similarity index of <strong class="text-gray-900">20% or below</strong> is acceptable. Manuscripts exceeding this threshold will be returned to the author before peer review. Self-plagiarism and redundant publication are strictly prohibited.</p>
+                    </div>
+                </div>
+                <div class="flex gap-3">
+                    <div class="w-6 h-6 rounded-full bg-[#11244E] text-white flex items-center justify-center font-bold text-[10px] flex-shrink-0 mt-0.5">6</div>
+                    <div>
+                        <h4 class="font-bold text-gray-900 mb-0.5 text-xs">Review Process</h4>
+                        <p class="leading-relaxed text-[11px]">Submitted manuscripts undergo a <strong class="text-gray-900">double-blind peer review</strong>. Authors and reviewers remain anonymous throughout. The process includes initial editorial screening, external peer review, and final editorial decision. Expected turnaround is 4–8 weeks from submission.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-5 py-3 bg-gray-50 border-t border-gray-100 flex justify-end flex-shrink-0">
+                <button type="button" id="closeGuideBtn" class="px-5 py-2 bg-[#11244E] text-white rounded-xl text-xs font-bold hover:bg-[#1E386B] transition shadow-sm">
+                    Got it
+                </button>
+            </div>
+
         </div>
     </div>
 
@@ -753,28 +849,95 @@
                 });
             }
 
-            // File Dropzone State Manager
+            // File Upload Validation: 10 MB Max Size + DOC/DOCX Format Check
+            const MAX_SIZE_MB = 10;
+            const MAX_SIZE_BYTES = MAX_SIZE_MB * 1024 * 1024; // 10 MB
+
             ['manuscript', 'cover', 'supp'].forEach(type => {
                 const input = document.getElementById(`file-${type}`);
                 const dropzone = document.getElementById(`dropzone-${type}`);
-                
-                if (dropzone) {
-                    const display = dropzone.querySelector('.file-name-display');
-                    if (input && display) {
-                        input.addEventListener('change', (e) => {
-                            if (e.target.files.length > 0) {
-                                display.textContent = e.target.files[0].name;
-                                display.classList.add('text-[#11244E]', 'font-bold');
-                                dropzone.classList.remove('border-dashed', 'border-gray-300', 'hover:border-black');
-                                dropzone.classList.add('border-solid', 'border-black');
-                            } else {
+                const display = dropzone.querySelector('.file-name-display');
+                const errorBox = document.getElementById(`error-${type}`);
+
+                const defaultLabels = {
+                    manuscript: 'Upload Manuscript File',
+                    cover: 'Upload Cover Letter',
+                    supp: 'Upload Supplementary Files'
+                };
+
+                if (input && display) {
+                    input.addEventListener('change', (e) => {
+                        if (e.target.files.length > 0) {
+                            const file = e.target.files[0];
+                            const fileExt = file.name.split('.').pop().toLowerCase();
+
+                            // 1. Format check para sa Manuscript: DOC o DOCX lamang
+                            if (type === 'manuscript' && !['doc', 'docx'].includes(fileExt)) {
+                                if (errorBox) {
+                                    errorBox.textContent = 'Invalid format. Only Word documents (.doc, .docx) are allowed for in-browser editing.';
+                                    errorBox.classList.remove('hidden');
+                                }
+                                input.value = '';
+                                display.textContent = defaultLabels[type];
+                                display.classList.remove('text-[#11244E]', 'font-bold');
                                 dropzone.classList.remove('border-solid', 'border-black');
-                                dropzone.classList.add('border-dashed', 'border-gray-300', 'hover:border-black');
+                                dropzone.classList.add('border-dashed', 'border-gray-300');
+                                return;
                             }
-                        });
-                    }
+
+                            // 2. File size check: Maximum 10 MB
+                            if (file.size > MAX_SIZE_BYTES) {
+                                if (errorBox) {
+                                    errorBox.textContent = `Maximum file size: ${MAX_SIZE_MB} MB. Please select a smaller file.`;
+                                    errorBox.classList.remove('hidden');
+                                }
+                                input.value = '';
+                                display.textContent = defaultLabels[type];
+                                display.classList.remove('text-[#11244E]', 'font-bold');
+                                dropzone.classList.remove('border-solid', 'border-black');
+                                dropzone.classList.add('border-dashed', 'border-gray-300');
+                                return;
+                            }
+
+                            // 3. Kapag Valid ang File
+                            if (errorBox) {
+                                errorBox.textContent = '';
+                                errorBox.classList.add('hidden');
+                            }
+                            display.textContent = file.name;
+                            display.classList.add('text-[#11244E]', 'font-bold');
+                            dropzone.classList.remove('border-dashed', 'border-gray-300', 'hover:border-black');
+                            dropzone.classList.add('border-solid', 'border-black');
+                        } else {
+                            if (errorBox) {
+                                errorBox.textContent = '';
+                                errorBox.classList.add('hidden');
+                            }
+                            dropzone.classList.remove('border-solid', 'border-black');
+                            dropzone.classList.add('border-dashed', 'border-gray-300', 'hover:border-black');
+                        }
+                    });
                 }
             });
+
+            // Guide Modal Toggle Logic
+            const guideModal = document.getElementById('guideModal');
+            const openGuideModal = document.getElementById('openGuideModal');
+            const closeGuideModal = document.getElementById('closeGuideModal');
+            const closeGuideBtn = document.getElementById('closeGuideBtn');
+
+            function toggleGuideModal() {
+                guideModal.classList.toggle('hidden');
+            }
+
+            if (openGuideModal) openGuideModal.addEventListener('click', toggleGuideModal);
+            if (closeGuideModal) closeGuideModal.addEventListener('click', toggleGuideModal);
+            if (closeGuideBtn) closeGuideBtn.addEventListener('click', toggleGuideModal);
+            if (guideModal) {
+                guideModal.addEventListener('click', (e) => {
+                    if (e.target === guideModal) toggleGuideModal();
+                });
+            }
 
             // Agreement Verification and State Locking Mechanism
             const agreementChecks = document.querySelectorAll('.agreement-check');
@@ -787,7 +950,7 @@
                 let allChecked = true;
                 agreementChecks.forEach(cb => { if (!cb.checked) allChecked = false; });
                 
-                if (saveAgreementIdExists = saveAgreementBtn) {
+                if (saveAgreementBtn) {
                     if (allChecked) {
                         saveAgreementBtn.disabled = false;
                         saveAgreementBtn.classList.remove('opacity-50', 'cursor-not-allowed');

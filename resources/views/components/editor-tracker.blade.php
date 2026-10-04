@@ -18,11 +18,9 @@
     $isCompletedPastRound = $viewingRound < $currentActiveRound;
     $isAcceptedForProduction = in_array($manuscript->stage, ['twg_endorsement', 'production', 'publication']);
 
-    // 🟢 KUNG NA-ACCEPT NA PARA SA PRODUCTION: I-unlock nang buo ang lahat ng steps
     if ($isAcceptedForProduction) {
         $maxAllowedIndex = 2;
     }
-    // 🟢 KUNG PAST ROUND NA: Suriin ang narating ng round na iyon
     elseif ($isCompletedPastRound) {
         $roundHasReviewers = $manuscript->reviewers()->wherePivot('round', $viewingRound)->exists();
         $roundHasReviews = DB::table('reviews')->where('manuscript_id', $manuscript->id)->where('round', $viewingRound)->where('is_submitted', true)->exists();
@@ -36,7 +34,6 @@
             $maxAllowedIndex = 0;
         }
     }
-    // 🟢 KUNG KASALUKUYANG ACTIVE ROUND: Normal strict rules
     else {
         $hasReviewers = $manuscript->reviewers()->wherePivot('round', $currentActiveRound)->exists();
        
@@ -64,10 +61,8 @@
     }
 @endphp
 
-<!-- Manuscript Header & Metadata na may Timeline Estimation Modal -->
 <div class="bg-white p-6 shadow sm:rounded-2xl border border-gray-200 mb-6 relative flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
    
-    <!-- Left Side: Title and Metadata -->
     <div class="space-y-3">
         <div class="space-y-2">
             <h1 class="text-xl font-bold tracking-tight text-gray-900">{{ $manuscript->title ?? 'Untitled Manuscript' }}</h1>
@@ -101,13 +96,22 @@
         </div>
     </div>
 
-    <!-- Right Side: Timeline Estimation Modal Component -->
-    <div class="flex-shrink-0">
+    <div class="flex items-center gap-3 flex-wrap">
+        <button type="button"
+                onclick="document.getElementById('manuscript-modal-{{ $manuscript->id }}').classList.remove('hidden')"
+                class="px-3 py-1.5 text-xs font-semibold text-[#11244E] bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition shadow-xs cursor-pointer inline-flex items-center gap-1.5">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            View Details
+        </button>
+
+        <x-manuscript-details-modal :manuscript="$manuscript" />
+
         <x-timeline-estimation-modal :manuscript="$manuscript" />
     </div>
 </div>
 
-<!-- Stepper Navigation -->
 <div class="py-2">
     <div class="flex items-center justify-between max-w-3xl mx-auto">
         @foreach($stages as $key => $label)

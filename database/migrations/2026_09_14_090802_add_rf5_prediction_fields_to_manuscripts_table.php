@@ -12,7 +12,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('manuscripts', function (Blueprint $table) {
-            //
+            $table->decimal('predicted_publication_days', 5, 2)->nullable()->after('actual_production_days');
+            $table->decimal('actual_publication_days', 5, 2)->nullable()->after('predicted_publication_days');
         });
     }
 

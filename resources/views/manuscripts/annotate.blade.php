@@ -7,6 +7,7 @@
             : ($mainFile ? route('files.stream', ['file' => $mainFile->id, 'filename' => $fileNameForUrl]) : '');
 
         $fileName = $mainFile ? ($mainFile->original_name ?? basename($mainFile->file_path)) : 'Document Preview';
+        
         $user = auth()->user();
         if ($user->hasRole('reviewer')) {
             $backUrl = route('reviewer.manuscripts.show', $manuscript->id);

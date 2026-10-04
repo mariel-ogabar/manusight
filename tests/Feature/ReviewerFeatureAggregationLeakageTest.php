@@ -107,7 +107,7 @@ class ReviewerFeatureAggregationLeakageTest extends TestCase
     {
         Http::fake([
             '*/predict-peer-review-recalc' => Http::response([
-                'predicted_days' => 12.0,
+                'predicted_duration_days' => 12.0,
                 'model_version' => MlPrediction::RF2_RECALC_MODEL_VERSION,
             ], 200),
         ]);
@@ -230,7 +230,7 @@ class ReviewerFeatureAggregationLeakageTest extends TestCase
     {
         Http::fake([
             '*/predict-peer-review-recalc' => Http::response([
-                'predicted_days' => 10.0,
+                'predicted_duration_days' => 10.0,
                 'model_version' => MlPrediction::RF2_RECALC_MODEL_VERSION,
             ], 200),
         ]);

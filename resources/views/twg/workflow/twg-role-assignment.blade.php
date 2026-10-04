@@ -118,6 +118,17 @@
 
                             @csrf
 
+                            @if ($errors->any())
+                                <div class="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium space-y-1">
+                                    <p class="font-bold">Please fix the following errors:</p>
+                                    <ul class="list-disc list-inside space-y-0.5">
+                                        @foreach ($errors->all() as $error)
+                                            <li>{{ $error }}</li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            @endif
+
                             <p class="text-xs text-gray-500 -mt-1">
                                 Select one Copyeditor, one Typesetter, and an optional Proofreader below. A member can be selected for multiple roles.
                             </p>

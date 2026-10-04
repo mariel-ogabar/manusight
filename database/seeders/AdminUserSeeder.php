@@ -17,6 +17,7 @@ class AdminUserSeeder extends Seeder
                 'first_name' => 'Admin',
                 'last_name' => 'User',
                 'password' => Hash::make('Admin123!'),
+                'email_verified_at' => now(),
                 // Line below is removed/commented out based on backend dev's instruction!
                 // 'is_password_reset_required' => false,
             ]

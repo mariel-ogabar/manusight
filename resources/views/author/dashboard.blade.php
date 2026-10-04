@@ -2,34 +2,33 @@
 
 @php
     $user = auth()->user();
-    
-    // Retrieve manuscripts for the authenticated author with relations
+
+    // Manuscripts for the authenticated author, with relations
     $query = $user->manuscripts()->with(['journal', 'feedbacks'])->latest();
-    
-    // Handle search filter for title or reference number
+
+    // Search by journal name (matches the placeholder in the search box)
     if (request('search')) {
         $search = request('search');
-        $query->where(function($q) use ($search) {
-            $q->where('title', 'like', "%{$search}%")
-              ->orWhere('reference_no', 'like', "%{$search}%");
+        $query->whereHas('journal', function ($q) use ($search) {
+            $q->where('title', 'like', "%{$search}%");
         });
     }
 
-    // Handle stage filter
+    // Optional stage filter (kept in case you re-add the dropdown)
     if (request('stage')) {
         $query->where('stage', request('stage'));
     }
 
     $userManuscripts = $query->get();
-    
-    // Calculate counts for statistical summary cards
-    $allUserManuscripts = $user->manuscripts();
-    $totalCount = $allUserManuscripts->count();
-    $underReviewCount = (clone $allUserManuscripts)->whereIn('stage', ['initial_assessment', 'peer_review', 'revision'])->count();
-    $productionCount = (clone $allUserManuscripts)->where('stage', 'production')->count();
-    $publishedCount = (clone $allUserManuscripts)->where('stage', 'publication')->count();
 
-    // Group manuscripts by journal to display the "My Manuscripts by Journal" grid view
+    // Counts for the summary cards
+    $allUserManuscripts = $user->manuscripts();
+    $totalCount       = $allUserManuscripts->count();
+    $underReviewCount = (clone $allUserManuscripts)->whereIn('stage', ['initial_assessment', 'peer_review', 'revision'])->count();
+    $productionCount  = (clone $allUserManuscripts)->whereIn('stage', ['production', 'twg_endorsement'])->count();
+    $publishedCount   = (clone $allUserManuscripts)->where('stage', 'publication')->count();
+
+    // Group by journal so each journal's manuscripts stay separate
     $authorJournals = $userManuscripts->groupBy('journal_id');
 @endphp
 
@@ -56,10 +55,10 @@
 
 <!-- Main Container -->
 <div class="max-w-[1200px] mx-auto w-full py-6 px-4 sm:px-6 lg:px-8 font-sans text-xs space-y-6">
-    
+
     <!-- Welcome Banner Section with Animated Gradient -->
     <div class="relative animated-darker-right-gradient rounded-2xl py-5 px-6 text-white shadow-xs overflow-hidden flex items-center justify-between border-b-2 border-blue-900/40">
-        
+
         <!-- Left Content: Welcome Text and Portal Info -->
         <div class="relative z-10">
             <p class="text-blue-200 text-[10px] font-bold uppercase tracking-wider mb-0.5">Author Portal</p>
@@ -118,9 +117,12 @@
         </div>
     </div>
 
+    <!-- Needs Attention (role-scoped) -->
+    <x-needs-attention />
+
     <!-- Statistics Cards Section -->
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        
+
         <!-- Statistic Card 1: Total Manuscripts -->
         <div class="bg-white rounded-2xl shadow-xs border border-gray-200 py-3 px-4 flex items-center gap-4">
             <div class="text-blue-600 flex items-center justify-center flex-shrink-0">
@@ -183,8 +185,8 @@
 
         <!-- Search & Filter Controls -->
         <form method="GET" action="{{ route('dashboard') }}" class="flex flex-col sm:flex-row sm:items-center gap-3">
-            
-            <!-- Search Input Field (Ginawang mas mahaba gamit ang sm:w-96) -->
+
+            <!-- Search Input Field -->
             <div class="relative w-full sm:w-96">
                 <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -193,8 +195,6 @@
                 </div>
                 <input type="text" name="search" value="{{ request('search') }}" placeholder="Search by journal name..." class="w-full bg-white border border-gray-200 text-gray-900 text-xs rounded-xl pl-9 pr-3 py-2 focus:ring-1 focus:ring-[#11244E] focus:border-[#11244E] shadow-xs outline-none transition">
             </div>
-            
-            <!-- (Tinanggal na ang Stage Filter Dropdown UI dito) -->
 
         </form>
 
@@ -206,10 +206,10 @@
         @else
             <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 @foreach($authorJournals as $journalId => $manuscriptsInJournal)
-                    @php 
+                    @php
                         $journal = $manuscriptsInJournal->first()->journal;
-                        $inReviewCnt = $manuscriptsInJournal->whereIn('stage', ['initial_assessment', 'peer_review', 'revision'])->count();
-                        $productionCnt = $manuscriptsInJournal->where('stage', 'production')->count();
+                        $inReviewCnt  = $manuscriptsInJournal->whereIn('stage', ['initial_assessment', 'peer_review', 'revision'])->count();
+                        $productionCnt = $manuscriptsInJournal->whereIn('stage', ['production', 'twg_endorsement'])->count();
                         $publishedCnt = $manuscriptsInJournal->where('stage', 'publication')->count();
                     @endphp
 
@@ -286,7 +286,7 @@
 @if(session('success'))
     <div class="fixed inset-0 z-[100] flex items-center justify-center bg-white/90 backdrop-blur-sm p-4">
         <div class="bg-white rounded-2xl shadow-2xl border border-gray-100 p-8 max-w-sm w-full text-center animate-fade-in-up">
-            
+
             <div class="w-16 h-16 bg-green-50 rounded-full flex items-center justify-center mx-auto mb-4">
                 <div class="w-11 h-11 bg-green-100 rounded-full flex items-center justify-center">
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">

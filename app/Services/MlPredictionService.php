@@ -8,7 +8,6 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
-use App\Models\Manuscript;
 
 class MlPredictionService
 {
@@ -51,21 +50,22 @@ class MlPredictionService
      *
      * If no baseline row exists yet for this stage (e.g. very early in the
      * system's life, before enough manuscripts have closed that stage),
-     * the row is left completely untouched — same fail-safe posture as
-     * every other branch in this service — rather than writing a 0 or a
-     * guessed value that would look like a real estimate to the author.
+     * the row is left completely untouched and false is returned, so the
+     * caller can fall through to calling the model (even a synthetic-only
+     * one) instead of leaving the estimate blank. Returns true only when a
+     * baseline was actually written.
      */
-    private function applyHistoricalBaseline(MlPrediction $prediction, string $stage): void
+    private function applyHistoricalBaseline(MlPrediction $prediction, string $stage): bool
     {
         $baseline = HistoricalBaseline::where('stage', $stage)->first();
 
         if (! $baseline || $baseline->mean_days === null || $baseline->sample_size < 1) {
-            Log::info('MlPredictionService: no historical baseline available yet for this stage — leaving prediction row untouched.', [
+            Log::info('MlPredictionService: no historical baseline available yet for this stage — falling through to the model.', [
                 'ml_prediction_id' => $prediction->id,
                 'stage' => $stage,
             ]);
 
-            return;
+            return false;
         }
 
         $prediction->update([
@@ -73,6 +73,8 @@ class MlPredictionService
             'model_version' => 'historical_baseline_v1',
             'predicted_at' => now(),
         ]);
+
+        return true;
     }
 
     /**
@@ -134,8 +136,8 @@ class MlPredictionService
      */
     public function predictProductionEarly(MlPrediction $prediction): void
     {
-        if (! $this->isEarlyModelReady('rf4_early')) {
-            $this->applyHistoricalBaseline($prediction, 'production');
+        if (! $this->isEarlyModelReady('rf4_early')
+            && $this->applyHistoricalBaseline($prediction, 'production')) {
             return;
         }
 
@@ -246,8 +248,8 @@ class MlPredictionService
      */
     public function predictPeerReviewEarly(MlPrediction $prediction): void
     {
-        if (! $this->isEarlyModelReady('rf2_early')) {
-            $this->applyHistoricalBaseline($prediction, 'peer_review');
+        if (! $this->isEarlyModelReady('rf2_early')
+            && $this->applyHistoricalBaseline($prediction, 'peer_review')) {
             return;
         }
 
@@ -311,8 +313,8 @@ class MlPredictionService
      */
     public function predictRevisionEarly(MlPrediction $prediction): void
     {
-        if (! $this->isEarlyModelReady('rf3_early')) {
-            $this->applyHistoricalBaseline($prediction, 'revision');
+        if (! $this->isEarlyModelReady('rf3_early')
+            && $this->applyHistoricalBaseline($prediction, 'revision')) {
             return;
         }
 
@@ -518,8 +520,8 @@ class MlPredictionService
      */
     public function predictPublicationEarly(MlPrediction $prediction): void
     {
-        if (! $this->isEarlyModelReady('rf5_early')) {
-            $this->applyHistoricalBaseline($prediction, 'publication');
+        if (! $this->isEarlyModelReady('rf5_early')
+            && $this->applyHistoricalBaseline($prediction, 'publication')) {
             return;
         }
 

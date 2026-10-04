@@ -68,6 +68,40 @@ class StaffInvitationController extends Controller
             ->with('success', 'Staff member invited and email sent successfully!');
     }
 
+    /**
+     * Resend the invitation email (with a fresh password-setup link)
+     * to a staff member who has not yet set their password.
+     */
+    public function resendInvite(User $user)
+    {
+        // Only staff roles can be re-invited
+        if (!$user->hasAnyRole(self::STAFF_ROLES)) {
+            return back()->withErrors([
+                'email' => 'This user is not an editorial workflow staff member.',
+            ]);
+        }
+
+        // Already activated — nothing to resend
+        if (!empty($user->password)) {
+            return back()->withErrors([
+                'email' => "{$user->email} has already activated their account.",
+            ]);
+        }
+
+        // Deactivated accounts should not receive new invitations
+        if ($user->hasPermissionTo('deactivated')) {
+            return back()->withErrors([
+                'email' => "{$user->email} is deactivated. Activate the account first before resending an invite.",
+            ]);
+        }
+
+        $this->invitations->resendInvite($user);
+
+        return redirect()
+            ->route('publication-director.staff.index')
+            ->with('success', "Invitation resent to {$user->email}.");
+    }
+
     public function update(Request $request, User $user)
     {
         $request->validate([
@@ -103,28 +137,12 @@ class StaffInvitationController extends Controller
             ->with('success', 'User account activated successfully.');
     }
 
+    /**
+     * Permanent delete is disabled to prevent breaking manuscript and review history.
+     */
     public function destroy(User $user)
     {
-        // 1. Safeguard: Bawal burahin ang sariling account
-        if (auth()->id() === $user->id) {
-            return back()->with('error', 'You cannot delete your own account.');
-        }
-
-        // 2. Safeguard: Bawal burahin kung active EIC o TWG Coordinator ng Journal
-        if ($user->journalsAsEic()->exists()) {
-            return back()->with('error', 'Cannot delete this user because they are actively assigned as EIC to a journal.');
-        }
-
-        if ($user->journalsAsTwgCoordinator()->exists()) {
-            return back()->with('error', 'Cannot delete this user because they are actively assigned as TWG Coordinator to a journal.');
-        }
-
-        // 3. I-delete ang account (Soft Delete)
-        $user->delete();
-
-        return redirect()
-            ->route('publication-director.staff.index')
-            ->with('success', 'User account deleted successfully.');
+        return back()->with('error', 'User deletion is disabled to preserve historical manuscript and review audit trails. Please use "Deactivate" instead.');
     }
 
     public function showSetupForm(Request $request)

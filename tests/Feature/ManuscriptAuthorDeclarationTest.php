@@ -275,7 +275,7 @@ class ManuscriptAuthorDeclarationTest extends TestCase
 
         $response = $this->actingAs($this->author)->post(route('manuscripts.store'), [
             'journal_id' => $this->journal->id,
-            'title' => 'No Acknowledgement Paper',
+            'title' => 'Paper Without Footnotes',
             'abstract' => 'Test abstract.',
             'ai_declaration' => 'No AI tools were used.',
             // 'acknowledgement' intentionally omitted.
@@ -287,7 +287,7 @@ class ManuscriptAuthorDeclarationTest extends TestCase
 
         $response->assertSessionHas('success');
 
-        $manuscript = Manuscript::where('title', 'No Acknowledgement Paper')->firstOrFail();
+        $manuscript = Manuscript::where('title', 'Paper Without Footnotes')->firstOrFail();
         $this->assertNull($manuscript->acknowledgement);
 
         $manuscript->update([

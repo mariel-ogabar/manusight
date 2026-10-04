@@ -77,20 +77,22 @@
             </div>
         </div>
 
-        <div class="bg-white rounded-b-2xl shadow-xl overflow-hidden p-6 min-h-[80vh] border border-gray-200 flex justify-center">
-            <!-- KASO 1: DOCX/DOC FILE -->
+            <!-- CASE 1: DOCX/DOC FILE (STRICTLY READ-ONLY PREVIEW) -->
             @if(in_array($fileExtension, ['docx', 'doc']))
-                <div id="app" class="w-full h-[75vh]">
-                    <docx-viewer file-url="{{ $previewPdfUrl }}" />
+                <div id="app" class="w-full h-[75vh] docx-preview-clean">
+                    <docx-viewer 
+                        file-url="{{ $previewPdfUrl }}"
+                        :read-only="true"
+                    />
                 </div>
 
-            <!-- KASO 2: EDITED HTML FILE (Mula sa Text Editor) -->
+            <!-- CASE 2: EDITED HTML FILE (Mula sa Text Editor) -->
             @elseif(in_array($fileExtension, ['html', 'htm']))
                 <div class="w-full h-[75vh] bg-white rounded-xl overflow-auto border border-gray-200 p-8 text-gray-900 leading-relaxed shadow-inner max-w-4xl mx-auto prose prose-indigo">
                     {!! Storage::disk('public')->get($mainFile->file_path) !!}
                 </div>
 
-            <!-- KASO 3: PDF AT IBA PANG FORMATS -->
+            <!-- CASE 3: PDF AT IBA PANG FORMATS -->
             @else
                 <div class="w-full h-[75vh] bg-white rounded-lg overflow-hidden border border-gray-200 relative flex flex-col">
                     <div class="flex items-center justify-end gap-2 px-4 py-2 bg-gray-50 border-b border-gray-200 text-sm z-10">
@@ -144,4 +146,22 @@
 
         @vite(['resources/js/app.js'])
     </div>
+
+<style>
+    .docx-editor div[style*="--doc-z-overlay"],
+    .docx-editor span[style*="padding: 2px 6px"],
+    .docx-editor span[style*="min-width: 0px"],
+
+    .docx-editor .docx-menubar,
+    .docx-editor [role="menubar"],
+    .docx-editor [class*="toolbar"],
+    .docx-editor [class*="menubar"],
+    .docx-editor [class*="ruler"],
+
+    .docx-editor [class*="warning"],
+    .docx-editor [class*="notice"],
+    .docx-editor [class*="banner"] {
+        display: none !important;
+    }
+</style>
 </x-app-layout>
