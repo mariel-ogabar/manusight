@@ -681,9 +681,14 @@ class TwgController extends Controller
             'typesetting_note'        => 'nullable|string|max:2000',
             'proofreading_note'       => 'nullable|string|max:2000',
         ], [
+            'assigned_copyeditor_id.required' => 'Please select a copyeditor for this manuscript.',
             'assigned_copyeditor_id.in'  => 'Selected copyeditor is not on this journal\'s TWG roster.',
+            'assigned_typesetter_id.required' => 'Please select a typesetter for this manuscript.',
             'assigned_typesetter_id.in'  => 'Selected typesetter is not on this journal\'s TWG roster.',
             'assigned_proofreader_id.in' => 'Selected proofreader is not on this journal\'s TWG roster.',
+            'copyediting_note.max'        => 'Copyediting notes must not exceed 2000 characters.',
+            'typesetting_note.max'        => 'Typesetting notes must not exceed 2000 characters.',
+            'proofreading_note.max'       => 'Proofreading notes must not exceed 2000 characters.',
         ]);
 
         if (!is_null($manuscript->assigned_copyeditor_id)) {

@@ -391,7 +391,7 @@
                         </div>
                         
                         <div class="space-y-4">
-                            <!-- Manuscript File (DOC/DOCX only, 10 MB limit) -->
+                            <!-- Manuscript File (DOC/DOCX only, 25 MB limit) -->
                             <div>
                                 <label class="block text-xs font-medium text-gray-700 mb-1.5">Manuscript File <span class="text-red-500">*</span></label>
                                 <div class="file-dropzone border border-dashed border-gray-300 hover:border-black rounded-xl p-5 text-center transition relative overflow-hidden group cursor-pointer" style="border-spacing: 0; border-dasharray: 4 24;" id="dropzone-manuscript">
@@ -421,7 +421,7 @@
                                 <p id="error-cover" class="text-xs text-red-600 font-semibold mt-1.5 hidden"></p>
                             </div>
 
-                            <!-- Supplementary Files (DOC, DOCX, PDF, ZIP — 10 MB limit) -->
+                            <!-- Supplementary Files (DOC, DOCX, PDF, ZIP — 50 MB limit) -->
                             <div>
                                 <label class="block text-xs font-medium text-gray-700 mb-1.5">Supplementary Files (optional)</label>
                                 <div class="file-dropzone border border-dashed border-gray-300 hover:border-black rounded-xl p-5 text-center transition relative overflow-hidden group cursor-pointer" style="border-spacing: 0; border-dasharray: 4 24;" id="dropzone-supp">
