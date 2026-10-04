@@ -56,10 +56,10 @@
 
 <!-- Main Container -->
 <div class="max-w-[1200px] mx-auto w-full py-6 px-4 sm:px-6 lg:px-8 font-sans text-xs space-y-6">
-   
+    
     <!-- Welcome Banner Section with Animated Gradient -->
-    <div class="relative animated-darker-right-gradient rounded-2xl py-5 px-6 text-white shadow-xs overflow-hidden flex items-center justify-between border-b-2 border-blue-900/40">
-       
+    <div class="relative animated-darker-right-gradient rounded-2xl py-5 px-6 text-white shadow-xs overflow-hidden flex items-center border-b-2 border-blue-900/40">
+        
         <!-- Left Content: Welcome Text and Portal Info -->
         <div class="relative z-10">
             <p class="text-blue-200 text-[10px] font-bold uppercase tracking-wider mb-0.5">Editor Portal</p>
@@ -68,59 +68,11 @@
                 Manage assigned manuscripts, coordinate peer review, and submit editorial recommendations.
             </p>
         </div>
-
-        <!-- Books Graphic Illustration -->
-        <div class="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none z-10">
-            <svg class="w-72 h-24 opacity-95" viewBox="-75 -8 260 115" xmlns="http://www.w3.org/2000/svg">
-                <!-- Book 1 -->
-                <g transform="translate(-17, 78)">
-                    <rect x="0" y="0" width="72" height="22" rx="3" fill="#e2e8f0" />
-                    <line x1="16" y1="3" x2="16" y2="19" stroke="#071026" stroke-width="2.5" stroke-linecap="round" />
-                    <line x1="52" y1="3" x2="52" y2="19" stroke="#071026" stroke-width="2.5" stroke-linecap="round" />
-                </g>
-                <!-- Book 2 -->
-                <g transform="translate(67, 100) rotate(-18)">
-                    <rect x="0" y="-85" width="22" height="85" rx="3" fill="#f8fafc" />
-                    <line x1="4" y1="-65" x2="18" y2="-65" stroke="#071026" stroke-width="2.5" stroke-linecap="round" />
-                    <line x1="4" y1="-20" x2="18" y2="-20" stroke="#071026" stroke-width="2.5" stroke-linecap="round" />
-                </g>
-                <!-- Book 3 -->
-                <g transform="translate(90, 2)">
-                    <rect x="0" y="0" width="26" height="98" rx="3" fill="#e2e8f0" />
-                    <line x1="4" y1="18" x2="22" y2="18" stroke="#071026" stroke-width="2.5" stroke-linecap="round" />
-                    <line x1="4" y1="82" x2="22" y2="82" stroke="#071026" stroke-width="2.5" stroke-linecap="round" />
-                </g>
-                <!-- Book 4 -->
-                <g transform="translate(119, 14)">
-                    <rect x="0" y="0" width="14" height="86" rx="3" fill="#cbd5e1" />
-                    <line x1="2" y1="16" x2="12" y2="16" stroke="#071026" stroke-width="2" stroke-linecap="round" />
-                    <line x1="2" y1="72" x2="12" y2="72" stroke="#071026" stroke-width="2" stroke-linecap="round" />
-                </g>
-                <!-- Book 5 -->
-                <g transform="translate(136, 6)">
-                    <rect x="0" y="0" width="20" height="94" rx="3" fill="#f8fafc" />
-                    <line x1="3" y1="18" x2="17" y2="18" stroke="#071026" stroke-width="2.5" stroke-linecap="round" />
-                    <line x1="3" y1="78" x2="17" y2="78" stroke="#071026" stroke-width="2.5" stroke-linecap="round" />
-                </g>
-                <!-- Book 6 -->
-                <g transform="translate(159, 18)">
-                    <rect x="0" y="0" width="16" height="82" rx="3" fill="#e2e8f0" />
-                    <line x1="3" y1="15" x2="13" y2="15" stroke="#071026" stroke-width="2" stroke-linecap="round" />
-                    <line x1="3" y1="68" x2="13" y2="68" stroke="#071026" stroke-width="2" stroke-linecap="round" />
-                </g>
-                <!-- Book 7 -->
-                <g transform="translate(178, 4)">
-                    <rect x="0" y="0" width="25" height="96" rx="3" fill="#cbd5e1" />
-                    <line x1="4" y1="18" x2="21" y2="18" stroke="#071026" stroke-width="2.5" stroke-linecap="round" />
-                    <line x1="4" y1="80" x2="21" y2="80" stroke="#071026" stroke-width="2.5" stroke-linecap="round" />
-                </g>
-            </svg>
-        </div>
     </div>
 
     <!-- Statistics Cards Section -->
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-       
+        
         <!-- Statistic Card 1: Total Assigned -->
         <div class="bg-white rounded-2xl shadow-xs border border-gray-200 py-3 px-4 flex items-center gap-4">
             <div class="text-blue-600 flex items-center justify-center flex-shrink-0">
