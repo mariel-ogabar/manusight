@@ -142,8 +142,7 @@
                 <!-- LEFT -->
                 <div class="lg:col-span-2 space-y-6">
 
-                    <!-- MANUSCRIPT FILE(S) -->
-                    @if(!$copyeditedFile)
+                    <!-- MANUSCRIPT FILE (always shown - this is the file passed to the Copyeditor) -->
                     <div class="bg-white p-6 shadow-xs rounded-2xl border border-gray-200 border-l-4 border-l-[#11244E] space-y-4">
                         <div class="border-b border-gray-100 pb-3">
                             <h3 class="text-lg font-bold text-gray-900">
@@ -155,7 +154,7 @@
                         </div>
 
                         <div class="space-y-3">
-                            @forelse($productionFiles as $file)
+                            @forelse(($copyeditingSourceFile ? collect([$copyeditingSourceFile]) : collect()) as $file)
                                 <div class="p-4 border border-gray-200 rounded-xl flex items-center justify-between bg-gray-50/50">
                                     <div class="flex items-center space-x-3">
                                         <div class="text-[#11244E] p-1">
@@ -201,11 +200,18 @@
                             @endforelse
                         </div>
                     </div>
-                    @endif
 
 
                     <!-- COPYEDITOR: UPLOAD & MARK AS READY -->
-                    @if($isAssignedCopyeditor && ($manuscript->production_stage ?? '') === 'copyediting_review' && $copyeditingSubstage === 'awaiting_copyeditor')
+                    {{-- Amber notice: why the pass-on form is hidden --}}
+                    @if(!$copyeditingFormState['visible'] && $copyeditingFormState['reason'])
+                        <div class="flex items-start gap-3 px-4 py-3 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs font-medium">
+                            <span class="mt-0.5">⚠️</span>
+                            <span>{{ $copyeditingFormState['reason'] }}</span>
+                        </div>
+                    @endif
+
+                    @if($copyeditingFormState['visible'])
                         <div class="bg-white p-6 shadow-xs rounded-2xl border border-gray-200 border-l-4 border-l-[#11244E] space-y-4">
 
                             <div class="border-b border-gray-100 pb-3">

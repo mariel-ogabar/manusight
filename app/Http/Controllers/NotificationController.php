@@ -84,7 +84,17 @@ class NotificationController extends Controller
 
                 // D. Redirection para sa TWG Coordinator
                 if ($isTwg) {
-                    return redirect()->route('twg.manuscripts.stage', ['manuscript' => $manuscript->id, 'stage' => $dbStage]);
+                    // $dbStage is the manuscript's overall stage ('production'), which is
+                    // not a TWG workflow stage. Honour the stage in the notification URL
+                    // (e.g. .../workflow/typesetting_layout_review); otherwise use the
+                    // manuscript's current production stage.
+                    $twgStages = array_keys(\App\Http\Controllers\Twg\TwgController::STAGES);
+                    $urlStage = preg_match('#/workflow/([a-z_]+)#', $url, $sm) ? $sm[1] : null;
+                    $twgStage = in_array($urlStage, $twgStages, true)
+                        ? $urlStage
+                        : (in_array($manuscript->production_stage, $twgStages, true) ? $manuscript->production_stage : 'twg_role_assignment');
+
+                    return redirect()->route('twg.manuscripts.stage', ['manuscript' => $manuscript->id, 'stage' => $twgStage]);
                 }
 
                 // E. Default para sa Author

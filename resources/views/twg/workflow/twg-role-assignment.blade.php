@@ -71,7 +71,7 @@
                                         <div>
                                             <div class="flex items-center space-x-2">
                                                 <a href="{{ route('manuscripts.preview', [$manuscript->id, $file->id]) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 text-xs hover:underline">
-                                                    {{ $file->originalname ?: basename($file->file_path) }}
+                                                    {{ $file->original_name ?: basename($file->file_path) }}
                                                 </a>
                                                 <span class="px-2 py-0.5 text-[10px] font-bold bg-gray-200 text-gray-700 rounded uppercase">{{ str_replace('_', ' ', $file->file_type) }}</span>
                                             </div>
@@ -333,11 +333,11 @@
                             @endif
                         @else
                             @php
-                                $isCopyeditor = Auth::id() ===$manuscript->assignedCopyeditor?->id;
-                                $isTypesetter = Auth::id() ===$manuscript->assignedTypesetter?->id;
-                                $isProofreader = Auth::id() ===$manuscript->assignedProofreader?->id;
+                                $isCopyeditor = $manuscript->assigned_copyeditor_id !== null && (int) Auth::id() === (int) $manuscript->assigned_copyeditor_id;
+                                $isTypesetter = $manuscript->assigned_typesetter_id !== null && (int) Auth::id() === (int) $manuscript->assigned_typesetter_id;
+                                $isProofreader = $manuscript->assigned_proofreader_id !== null && (int) Auth::id() === (int) $manuscript->assigned_proofreader_id;
 
-                                $myRoleTitle =$isCopyeditor ? 'Copyeditor' : ($isTypesetter ? 'Typesetter' : ($isProofreader ? 'Proofreader' : 'TWG Member'));
+                                $myRoleTitle = $isCopyeditor ? 'Copyeditor' : ($isTypesetter ? 'Typesetter' : ($isProofreader ? 'Proofreader' : 'TWG Member'));
                                 $myNote = $isCopyeditor ? $copyeditingNote : ($isTypesetter ? $typesettingNote : null);
                             @endphp
 
