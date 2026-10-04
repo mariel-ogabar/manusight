@@ -162,13 +162,16 @@ class TimelineModalScheduleTest extends TestCase
     {
         $this->row('peer_review')->update(['ml_estimated_duration' => 11, 'previous_ml_estimated_duration' => 14, 'ml_update_pending' => true]);
 
+        // 11 days is shorter than the 14-day schedule, so this is the "updated estimate" variant.
         $this->render($this->eic)
-            ->assertSee('Updated ML estimate available for Peer Review')
+            ->assertSee('UPDATED ML ESTIMATE')
+            ->assertSee('changed from 14 to 11 days')
             ->assertSee('Apply ML update')
-            ->assertSee('Keep current schedule');
+            ->assertSee('Keep current schedule')
+            ->assertSee('Adjust');
 
-        $this->render($this->editor)->assertDontSee('Updated ML estimate available')->assertDontSee('Apply ML update');
-        $this->render($this->author)->assertDontSee('Updated ML estimate available');
+        $this->render($this->editor)->assertDontSee('UPDATED ML ESTIMATE')->assertDontSee('Apply ML update');
+        $this->render($this->author)->assertDontSee('UPDATED ML ESTIMATE');
     }
 
     public function test_badges_for_adjusted_shifted_locked_skipped_and_overdue(): void

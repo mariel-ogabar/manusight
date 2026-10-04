@@ -125,7 +125,22 @@
     $scheduleRows = collect();
     if ($useSchedule) {
         $today = now()->startOfDay();
-        $scheduleRows = collect($mlStages)->map(function ($label, $key) use ($schedules, $currentDbStage, $alertsByStage, $firstEnds, $today, $requestable, $pendingByStage) {
+
+        // Status badge, countdown and blocked reason come from the monitoring layer. The live
+        // evaluation (the explanation) is only computed when a stage actually needs one.
+        $presenter   = app(\App\Services\Monitoring\StageStatusPresenter::class);
+        $evaluations = [];
+        $needsReason = $schedules->contains(fn ($s) => ! $s->actual_end_date && ! $s->is_skipped
+            && in_array($s->status, ['blocked', 'awaiting_action', 'at_risk', 'overdue', 'approaching_deadline'], true));
+        if ($needsReason) {
+            try {
+                $evaluations = app(\App\Services\Monitoring\StageStatusEvaluator::class)->evaluateAll($manuscript);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        $scheduleRows = collect($mlStages)->map(function ($label, $key) use ($schedules, $currentDbStage, $alertsByStage, $firstEnds, $today, $requestable, $pendingByStage, $presenter, $evaluations) {
             $s = $schedules->get($key);
             if (! $s) {
                 return null;
@@ -164,6 +179,8 @@
                 'shift'       => $shift,
                 'alert'       => $alertText,
                 'ml_pending'  => (bool) $s->ml_update_pending,
+                'ml_card'     => $presenter->mlCard($s),
+                'monitor'     => $presenter->present($s, $evaluations[$key] ?? null, $today),
                 'requestable' => in_array($key, $requestable, true) && $status !== 'completed' && $status !== 'skipped',
                 'request_pending' => $pendingByStage->get($key)?->proposed_duration,
                 'editable'    => $status !== 'completed' && $status !== 'skipped' && ! $s->is_locked,
@@ -293,7 +310,7 @@ window.timelineSchedule = function (cfg) {
 @endonce
 @endif
 
-<div x-data="{ {{ $modalScope }}: false @if($canManage), ...timelineSchedule(@js($scheduleCfg)) @endif @if($canRequest), ...timelineRequest(@js($requestCfg)) @endif }" class="inline-block">
+<div x-data="{ {{ $modalScope }}: false, details: {} @if($canManage), ...timelineSchedule(@js($scheduleCfg)) @endif @if($canRequest), ...timelineRequest(@js($requestCfg)) @endif }" class="inline-block">
 
     <button type="button" @click="{{ $modalScope }} = true" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-100 transition shadow-xs group cursor-pointer">
         <svg class="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
