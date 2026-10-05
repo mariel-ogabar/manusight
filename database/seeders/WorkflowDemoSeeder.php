@@ -479,7 +479,7 @@ class WorkflowDemoSeeder extends Seeder
             'Static Routing and HSRP Failover for Multi-Building Campus Networks',
             'We present a static routing and HSRP-based failover design validated in a multi-VLAN, multi-building campus network simulation.',
             ['HSRP', 'static routing', 'network design'],
-            'twg_endorsement',
+            'Production',
             'Engineering'
         );
 
@@ -870,7 +870,7 @@ class WorkflowDemoSeeder extends Seeder
             'Duplicate-Submission Detection Using TF-IDF Similarity Thresholds',
             'We evaluate TF-IDF cosine similarity thresholds for flagging likely duplicate or near-duplicate manuscript submissions prior to editorial assignment.',
             ['duplicate detection', 'TF-IDF', 'text similarity'],
-            'twg_endorsement',
+            'Production',
             'Science and Technology'
         );
 
