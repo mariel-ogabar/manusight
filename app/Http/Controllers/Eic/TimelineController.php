@@ -80,6 +80,22 @@ class TimelineController extends Controller
     }
 
     /**
+     * Manuscripts submitted before the timeline existed (or whose schedule rows were never
+     * created) have no stage schedule, so the modal only shows the ML table. This creates the
+     * rows (no dates in manual mode) so the EIC can set each stage's dates. Idempotent.
+     */
+    public function initializeSchedule(Request $request, Manuscript $manuscript): JsonResponse|RedirectResponse
+    {
+        $this->authorizeEic($manuscript);
+
+        return $this->run($request, 'Schedule set up. Open Timeline Estimation and use "Set dates" on each stage.', function () use ($manuscript) {
+            $this->scheduler->initialize($manuscript);
+
+            return null;
+        });
+    }
+
+    /**
      * Manual scheduling: the EIC picks the start and end date of a stage on a
      * calendar. Saves exactly those two dates; no other stage moves.
      */

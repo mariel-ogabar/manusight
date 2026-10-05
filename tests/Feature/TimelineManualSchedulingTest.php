@@ -146,6 +146,23 @@ class TimelineManualSchedulingTest extends TestCase
         $this->assertSame('2026-10-25', $this->row('peer_review')->scheduled_end_date->toDateString());
     }
 
+    public function test_eic_can_set_up_a_schedule_for_a_manuscript_that_has_none(): void
+    {
+        StageSchedule::where('manuscript_id', $this->manuscript->id)->delete();
+        $url = route('eic.manuscripts.timeline.initialize', $this->manuscript);
+
+        $this->actingAs($this->otherEic)->postJson($url)->assertForbidden();
+        $this->assertSame(0, StageSchedule::where('manuscript_id', $this->manuscript->id)->count());
+
+        $this->actingAs($this->eic)->postJson($url)->assertOk();
+        $this->assertSame(5, StageSchedule::where('manuscript_id', $this->manuscript->id)->count());
+        $this->assertNull($this->row('peer_review')->scheduled_start_date);
+
+        // Idempotent: a second call keeps the same rows.
+        $this->actingAs($this->eic)->postJson($url)->assertOk();
+        $this->assertSame(5, StageSchedule::where('manuscript_id', $this->manuscript->id)->count());
+    }
+
     public function test_dates_endpoint_authorization_and_validation(): void
     {
         $url = route('eic.manuscripts.timeline.dates', [$this->manuscript, 'initial_assessment']);
