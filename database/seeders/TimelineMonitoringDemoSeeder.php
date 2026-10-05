@@ -40,14 +40,23 @@ class TimelineMonitoringDemoSeeder extends Seeder
     public function run(TimelineScheduler $scheduler, AlertEngine $engine, AlertService $alerts): void
     {
         // Workflow hooks raise alerts while the data is built; keep every one of them silent.
-        $previous = config('timeline.notify');
+        $previous     = config('timeline.notify');
+        $previousMode = config('timeline.scheduling_mode');
         config(['timeline.notify' => false]);
 
+        // The scenarios replay completed stages and expect later dates to follow them, so the
+        // seed data is built with the automatic layout. The EIC can still edit it by calendar.
+        config(['timeline.scheduling_mode' => 'auto']);
+
         try {
+            // Re-running replaces the previous scenarios (they are dated relative to today, so a
+            // refresh keeps them live) instead of adding 7 more manuscripts every time.
+            Manuscript::where('reference_no', 'like', 'JTM-DEMO-%')->get()->each->delete();
+
             $this->build($scheduler, $engine);
             $alerts->adoptPending();
         } finally {
-            config(['timeline.notify' => $previous]);
+            config(['timeline.notify' => $previous, 'timeline.scheduling_mode' => $previousMode]);
         }
     }
 
