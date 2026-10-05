@@ -17,7 +17,7 @@ variables:
 stages:
 
 # ============================================================
-# BUILD STAGE (Gumagawa at Nagpapadala ng Docker Image)
+# BUILD STAGE 
 # ============================================================
 - stage: Build
   displayName: 'Build and Push Container'
@@ -32,7 +32,7 @@ stages:
       displayName: 'Build and Push Docker Image to GHCR'
       inputs:
         containerRegistry: $(dockerRegistryConnection)
-        repository: 'manusight'
+        repository: 'mariel-ogabar/manusight'
         command: 'buildAndPush'
         Dockerfile: '$(Build.SourcesDirectory)/Dockerfile'
         tags: |
