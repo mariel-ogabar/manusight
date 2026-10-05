@@ -63,6 +63,14 @@ return [
     // out on the next run, oldest first, so a first run on old data cannot flood.
     'max_notifications_per_run' => (int) env('TIMELINE_MAX_NOTIFICATIONS_PER_RUN', 50),
 
+    // How stage dates are produced.
+    //   manual (default)  the EIC picks each stage's start and end date on a calendar.
+    //                     Nothing is laid out automatically and nothing cascades; the ML
+    //                     estimate is only a suggestion. A stage with no dates is "Not scheduled".
+    //   auto              legacy behaviour: all stages are laid out back to back from the
+    //                     submission date and later stages shift when an earlier one changes.
+    'scheduling_mode' => env('TIMELINE_SCHEDULING_MODE', 'manual'),
+
     // Monitor schedule: 'hourly' (default) or 'daily'. Used by the Phase 3 command.
     'monitor_frequency' => env('TIMELINE_MONITOR_FREQUENCY', 'hourly'),
 ];

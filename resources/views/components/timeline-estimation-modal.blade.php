@@ -160,6 +160,16 @@
                 }
             }
 
+            // Manual scheduling: the nearest dated stage before/after bounds what the EIC may pick.
+            $manualMode = \App\Services\TimelineScheduler::isManual();
+            $prevDated  = $schedules->filter(fn ($p) => $p->position < $s->position && ! $p->is_skipped && ($p->actual_end_date ?? $p->scheduled_end_date))
+                ->sortByDesc('position')->first();
+            $nextDated  = $schedules->filter(fn ($p) => $p->position > $s->position && ! $p->is_skipped && ! $p->actual_end_date && $p->scheduled_start_date)
+                ->sortBy('position')->first();
+            $minStart   = $prevDated ? ($prevDated->actual_end_date ?? $prevDated->scheduled_end_date)->copy()->addDay()->toDateString() : null;
+            $maxEnd     = $nextDated ? $nextDated->scheduled_start_date->copy()->subDay()->toDateString() : null;
+            $datesSet   = (bool) ($s->scheduled_start_date && $s->scheduled_end_date);
+
             $firstEnd = $firstEnds->get($key)?->previous_end;
             $shift    = ($firstEnd && $s->scheduled_end_date && ! $s->is_manually_adjusted && $status !== 'completed')
                 ? (int) $firstEnd->diffInDays($s->scheduled_end_date, false) : 0;
@@ -172,8 +182,14 @@
                 'previous_ml' => $s->previous_ml_estimated_duration !== null ? (float) $s->previous_ml_estimated_duration : null,
                 'scheduled'   => $s->scheduled_duration,
                 'actual'      => $s->actual_duration !== null ? (float) $s->actual_duration : null,
-                'dates'       => ($s->scheduled_start_date && $s->scheduled_end_date)
+                'dates'       => $datesSet
                     ? $s->scheduled_start_date->format('M j') . ' – ' . $s->scheduled_end_date->format('M j') : '—',
+                'dates_set'   => $datesSet,
+                'manual'      => $manualMode,
+                'start_iso'   => $s->scheduled_start_date?->toDateString(),
+                'end_iso'     => $s->scheduled_end_date?->toDateString(),
+                'min_start'   => $minStart,
+                'max_end'     => $maxEnd,
                 'adjusted'    => (bool) $s->is_manually_adjusted,
                 'locked'      => (bool) $s->is_locked,
                 'shift'       => $shift,
@@ -204,13 +220,17 @@
 
     $scheduleCfg = $canManage ? [
         'csrf' => csrf_token(),
-        'urls' => collect(['preview', 'adjust', 'lock', 'unlock', 'apply-ml', 'keep'])
+        'manual' => \App\Services\TimelineScheduler::isManual(),
+        'urls' => collect(['preview', 'adjust', 'dates', 'lock', 'unlock', 'apply-ml', 'keep'])
             ->mapWithKeys(fn ($a) => [$a => route('eic.manuscripts.timeline.' . $a, [$manuscript, '__STAGE__'])])
             ->all() + [
                 'approve' => route('eic.manuscripts.timeline.requests.approve', [$manuscript, '__REQ__']),
                 'decline' => route('eic.manuscripts.timeline.requests.decline', [$manuscript, '__REQ__']),
             ],
-        'rows' => $scheduleRows->map(fn ($r) => ['label' => $r['label'], 'ml' => $r['ml'], 'duration' => $r['scheduled']])->all(),
+        'rows' => $scheduleRows->map(fn ($r) => [
+            'label' => $r['label'], 'ml' => $r['ml'], 'duration' => $r['scheduled'],
+            'start' => $r['start_iso'], 'end' => $r['end_iso'], 'min' => $r['min_start'], 'max' => $r['max_end'],
+        ])->all(),
     ] : null;
 @endphp
 
@@ -252,7 +272,25 @@ window.timelineSchedule = function (cfg) {
         fmt(d) { return d ? new Date(d + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—'; },
         url(name, stage) { return cfg.urls[name].replace('__STAGE__', stage).replace('__REQ__', stage); },
         conflictLabels() { return this.conflict ? this.conflict.data.conflicts.map(c => cfg.rows[c.stage].label).join(' and ') : ''; },
-        open(stage) { const r = cfg.rows[stage]; this.adjust = { stage, label: r.label, ml: r.ml, duration: r.duration, endDate: '', reason: '' }; this.preview = null; this.conflict = null; this.error = ''; },
+        open(stage) {
+            const r = cfg.rows[stage];
+            this.adjust = { stage, label: r.label, ml: r.ml, duration: r.duration, endDate: '', reason: '', start: r.start || '', end: r.end || '', min: r.min || '', max: r.max || '' };
+            this.preview = null; this.conflict = null; this.error = '';
+        },
+        addDays(iso, n) { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); },
+        days() {
+            const a = this.adjust; if (!a || !a.start || !a.end) return null;
+            const n = Math.round((new Date(a.end + 'T00:00:00Z') - new Date(a.start + 'T00:00:00Z')) / 86400000) + 1;
+            return n >= 1 ? n : null;
+        },
+        onStartChange() { const a = this.adjust; if (a.start && a.end && a.end < a.start) a.end = a.start; },
+        useMl() { const a = this.adjust; if (!a || !a.start || !a.ml) return; a.end = this.addDays(a.start, Math.max(1, Math.round(a.ml)) - 1); },
+        async submitDates() {
+            const a = this.adjust; if (!a) return;
+            if (!a.start || !a.end) { this.error = 'Pick both a start date and an end date.'; return; }
+            if (a.end < a.start) { this.error = 'The end date cannot be before the start date.'; return; }
+            this.handle(await this.call(this.url('dates', a.stage), 'POST', { start_date: a.start, end_date: a.end, reason: a.reason || null }), null);
+        },
         close() { this.adjust = null; this.preview = null; this.conflict = null; this.error = ''; },
         async call(url, method, body) {
             this.busy = true; this.error = '';

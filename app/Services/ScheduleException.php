@@ -51,6 +51,16 @@ class ScheduleException extends DomainException
         return new self('The duration and end date do not match.');
     }
 
+    public static function startsBeforePreviousEnds(string $stage, string $previousStage, string $previousEnd): self
+    {
+        return new self(ucwords(str_replace('_', ' ', $stage)) . ' cannot start before ' . ucwords(str_replace('_', ' ', $previousStage)) . " ends ({$previousEnd}). Pick a later start date.");
+    }
+
+    public static function endsAfterNextStarts(string $stage, string $nextStage, string $nextStart): self
+    {
+        return new self(ucwords(str_replace('_', ' ', $stage)) . ' cannot end on or after the day ' . ucwords(str_replace('_', ' ', $nextStage)) . " starts ({$nextStart}). Move that stage first or pick an earlier end date.");
+    }
+
     public static function noPendingMlUpdate(string $stage): self
     {
         return new self("There is no pending ML update for the {$stage} stage.");
