@@ -81,7 +81,7 @@ class ManuscriptAnnotationController extends Controller
     public function update(Request $request, ManuscriptFile $file)
     {
         $content = $request->getContent();
-  
+
         if (empty($content)) {
             return response()->json([
                 'message' => 'No document data received.'
@@ -99,6 +99,25 @@ class ManuscriptAnnotationController extends Controller
         $manuscript = $file->manuscript;
         $user = Auth::user();
 
+        $recentFile = ManuscriptFile::where('manuscript_id', $file->manuscript_id)
+            ->where('created_at', '>=', now()->subSeconds(3))
+            ->latest('id')
+            ->first();
+
+        if ($recentFile) {
+            Storage::disk('public')->put($recentFile->file_path, $content);
+            if ($manuscript) {
+                $manuscript->update(['file_path' => $recentFile->file_path]);
+            }
+            return response()->json([
+                'success'     => true,
+                'message'     => 'File updated successfully!',
+                'new_file_id' => $recentFile->id,
+                'version'     => $recentFile->version,
+                'file_name'   => $recentFile->original_name,
+            ]);
+        }
+
         $nextVersion = ($file->version ?? 1) + 1;
 
         $customName = $request->query('custom_name');
@@ -115,21 +134,26 @@ class ManuscriptAnnotationController extends Controller
         $newStoragePath = 'manuscripts/' . $file->manuscript_id . '/files/' . uniqid() . '_v' . $nextVersion . '.docx';
         Storage::disk('public')->put($newStoragePath, $content);
 
-        $newFile = ManuscriptFile::create([
-            'manuscript_id' => $file->manuscript_id,
-            'file_type'     => 'revision', // <--- PUMAPASOK SA REVISION FILES!
-            'file_path'     => $newStoragePath,
-            'original_name' => $newOriginalName,
-            'version'       => $nextVersion,
-            'is_selected'   => true,
-            'uploaded_by'   => $user?->id ?? $file->uploaded_by,
-        ]);
-
         ManuscriptFile::where('manuscript_id', $file->manuscript_id)
-            ->where('id', '!=', $newFile->id)
+            ->where('file_type', $file->file_type ?? 'manuscript')
             ->update(['is_selected' => false]);
 
+        $newFile = ManuscriptFile::create([
+            'manuscript_id'  => $file->manuscript_id,
+            'file_type'      => $file->file_type ?? 'manuscript',
+            'file_path'      => $newStoragePath,
+            'original_name'  => $newOriginalName,
+            'version'        => $nextVersion,
+            'round_assigned' => $file->round_assigned ?? $manuscript?->current_round ?? 1,
+            'is_selected'    => true,
+            'uploaded_by'    => $user?->id ?? $file->uploaded_by,
+        ]);
+
         if ($manuscript) {
+            $manuscript->update([
+                'file_path' => $newStoragePath,
+            ]);
+
             $manuscript->feedbacks()->create([
                 'user_id'        => $user?->id ?? 1,
                 'role_type'      => $user && $user->hasRole('author') ? 'author' : ($user && $user->hasRole('editor') ? 'editor' : 'twg'),
@@ -141,7 +165,7 @@ class ManuscriptAnnotationController extends Controller
 
         return response()->json([
             'success'     => true,
-            'message'     => 'Document saved successfully as Version ' . $nextVersion . ' (Revision File)!',
+            'message'     => 'Document saved successfully as Version ' . $nextVersion . '!',
             'new_file_id' => $newFile->id,
             'version'     => $nextVersion,
             'file_name'   => $newOriginalName,
@@ -296,21 +320,49 @@ class ManuscriptAnnotationController extends Controller
             'docx_file' => 'required|file|max:30720',
         ]);
 
-        $nextVersion = ($mainFile->version ?? 1) + 1;
         $uploadedFile = $request->file('docx_file');
-        
+
+        $recentFile = ManuscriptFile::where('manuscript_id', $manuscript->id)
+            ->where('created_at', '>=', now()->subSeconds(3))
+            ->latest('id')
+            ->first();
+
+        if ($recentFile) {
+            $storagePath = $uploadedFile->storeAs('manuscripts/edited', basename($recentFile->file_path), 'public');
+            $manuscript->update(['file_path' => $recentFile->file_path]);
+
+            return response()->json([
+                'success'      => true,
+                'message'      => 'Manuscript content updated successfully!',
+                'new_file_id'  => $recentFile->id,
+                'version'      => $recentFile->version,
+                'redirect_url' => route('manuscripts.editor', [$manuscript->id, $recentFile->id]),
+            ]);
+        }
+
+        $nextVersion = ($mainFile->version ?? 1) + 1;
         $baseName = pathinfo($mainFile->original_name ?: 'manuscript.docx', PATHINFO_FILENAME);
         $cleanName = preg_replace('/\s*\(v\d+\)$/i', '', $baseName);
         $newOriginalName = $cleanName . ' (v' . $nextVersion . ').docx';
 
         $storagePath = $uploadedFile->store('manuscripts/edited', 'public');
 
+        $manuscript->files()
+            ->where('file_type', $mainFile->file_type ?? 'manuscript')
+            ->update(['is_selected' => false]);
+
         $newFile = $manuscript->files()->create([
-            'file_type'     => $mainFile->file_type ?? 'manuscript',
-            'file_path'     => $storagePath,
-            'original_name' => $newOriginalName,
-            'version'       => $nextVersion,
-            'is_selected'   => true,
+            'file_type'      => $mainFile->file_type ?? 'manuscript',
+            'file_path'      => $storagePath,
+            'original_name'  => $newOriginalName,
+            'version'        => $nextVersion,
+            'round_assigned' => $mainFile->round_assigned ?? $manuscript->current_round ?? 1,
+            'is_selected'    => true,
+            'uploaded_by'    => $user->id,
+        ]);
+
+        $manuscript->update([
+            'file_path' => $storagePath,
         ]);
 
         $manuscript->feedbacks()->create([
@@ -322,17 +374,13 @@ class ManuscriptAnnotationController extends Controller
         ]);
 
         return response()->json([
-            'success' => true,
-            'message' => 'Manuscript content saved as .docx successfully!',
-            'new_file_id' => $newFile->id,
-            'version' => $nextVersion,
+            'success'      => true,
+            'message'      => 'Manuscript content saved as .docx successfully!',
+            'new_file_id'  => $newFile->id,
+            'version'      => $nextVersion,
             'redirect_url' => route('manuscripts.editor', [$manuscript->id, $newFile->id]),
         ]);
     }
-
-    /**
-     * Save an annotation for one specific file.
-     */
     public function store(Request $request, int $manuscriptId, int $fileId): JsonResponse 
     {
         $manuscript = Manuscript::findOrFail($manuscriptId);
