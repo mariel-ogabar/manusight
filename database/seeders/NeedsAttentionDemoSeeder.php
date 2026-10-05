@@ -50,6 +50,24 @@ class NeedsAttentionDemoSeeder extends Seeder
     private int $subjectAreaId;
     private int $n = 0;
 
+    /**
+     * Scenario label (what the demo is showing) => the proper manuscript title shown in lists.
+     * The label is kept in the subtitle (shown under the title in the manuscripts list) and the abstract.
+     */
+    private const TITLES = [
+        'Peer review 8 days overdue'                   => 'A Comparative Study of Transformer Models for Low-Resource Language Translation',
+        'Revision overdue (author)'                    => 'Federated Learning for Privacy-Preserving Analysis of Health Records',
+        'Peer review at risk: 2 days left'             => 'Edge Computing Architectures for Real-Time Traffic Monitoring',
+        'Peer review at risk: reviews behind schedule' => 'Anomaly Detection in Network Traffic Using Graph Neural Networks',
+        'Peer review due in 3 days'                    => 'Adoption of Cloud-Native Microservices in Government Information Systems',
+        'Awaiting EIC initial assessment'              => 'Usability Evaluation of Mobile Banking Applications Among Older Adults',
+        'Awaiting editor assignment'                   => 'Blockchain-Based Credential Verification for Higher Education Institutions',
+        'Awaiting reviewer assignment'                 => 'Machine Learning Approaches to Predicting Software Defect Density',
+        'Silent reviewer'                              => 'Explainable AI for Credit Risk Assessment in Microfinance',
+        'Blocked: author agreement pending'            => 'A Lightweight Intrusion Detection Framework for IoT Sensor Networks',
+        'Blocked: waiting for TWG endorsement'         => 'Digital Twin Frameworks for Smart Campus Energy Management',
+    ];
+
     public function run(TimelineScheduler $scheduler, StageMonitor $monitor, AlertEngine $engine, AlertService $alerts): void
     {
         $previousNotify = config('timeline.notify');
@@ -219,14 +237,14 @@ class NeedsAttentionDemoSeeder extends Seeder
 
     // ------------------------------------------------------------------
 
-    private function manuscript(string $title, string $stage, ?int $editorId): Manuscript
+    private function manuscript(string $scenario, string $stage, ?int $editorId): Manuscript
     {
         $this->n++;
 
         $m = Manuscript::create([
             'user_id' => $this->author->id, 'journal_id' => $this->journal->id,
             'reference_no' => 'ARJIT-NA-' . str_pad((string) $this->n, 3, '0', STR_PAD_LEFT) . '-' . uniqid(),
-            'title' => $title, 'abstract' => 'Needs Attention demo scenario.', 'subject_area_id' => $this->subjectAreaId,
+            'title' => self::TITLES[$scenario] ?? $scenario, 'subtitle' => $scenario, 'abstract' => "Needs Attention demo scenario: {$scenario}.", 'subject_area_id' => $this->subjectAreaId,
             'page_count' => 10, 'stage' => $stage, 'assigned_editor_id' => $editorId,
         ]);
 
