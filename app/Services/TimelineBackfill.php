@@ -57,6 +57,12 @@ class TimelineBackfill
             'needs_review' => [], 'stages_completed' => 0, 'stages_skipped' => 0, 'dry_run' => $dryRun,
         ];
 
+        // The replay below relies on dates cascading from each completed stage, so it always
+        // uses the automatic layout, whatever timeline.scheduling_mode is. Rebuilt history is
+        // not a schedule the EIC chose; the EIC can still edit every stage afterwards.
+        $previousMode = config('timeline.scheduling_mode');
+        config(['timeline.scheduling_mode' => 'auto']);
+
         // A dry run does the real work inside a transaction and rolls it back,
         // so the report is exactly what a real run would produce and nothing is saved.
         DB::beginTransaction();
@@ -70,6 +76,8 @@ class TimelineBackfill
         } catch (\Throwable $e) {
             DB::rollBack();
             throw $e;
+        } finally {
+            config(['timeline.scheduling_mode' => $previousMode]);
         }
 
         $dryRun ? DB::rollBack() : DB::commit();

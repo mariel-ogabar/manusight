@@ -143,13 +143,6 @@ HTML;
                         ['created_at' => now(), 'updated_at' => now()]
                     );
                 }
-
-                foreach ($reviewers as $rev) {
-                    DB::table('journal_staff')->updateOrInsert(
-                        ['journal_id' => $journal->id, 'user_id' => $rev->id, 'role' => 'reviewer'],
-                        ['created_at' => now(), 'updated_at' => now()]
-                    );
-                }
             }
         }
     }

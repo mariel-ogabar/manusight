@@ -38,7 +38,8 @@
     @if($showInternal)
         <td class="px-4 py-3 text-center align-top text-gray-700">{{ $row['ml'] !== null ? number_format($row['ml'], 1) . ' days' : '—' }}</td>
     @endif
-    <td class="px-4 py-3 text-center align-top font-semibold text-gray-900">{{ $row['scheduled'] !== null && $row['status'] !== 'skipped' ? $row['scheduled'] . ' days' : '—' }}</td>
+    @php $unscheduled = ($row['manual'] ?? false) && ! ($row['dates_set'] ?? true) && ! in_array($row['status'], ['completed', 'skipped'], true); @endphp
+    <td class="px-4 py-3 text-center align-top font-semibold text-gray-900">{{ $row['scheduled'] !== null && $row['status'] !== 'skipped' && ! $unscheduled ? $row['scheduled'] . ' days' : '—' }}</td>
     <td class="px-4 py-3 text-center align-top text-gray-700">
         @if($row['actual'] !== null)
             {{ number_format($row['actual'], 1) }} days
@@ -48,7 +49,16 @@
             <span class="text-gray-400">—</span>
         @endif
     </td>
-    <td class="px-4 py-3 text-center align-top font-mono text-gray-600">{{ $row['status'] === 'skipped' ? '—' : $row['dates'] }}</td>
+    <td class="px-4 py-3 text-center align-top font-mono text-gray-600">
+        @if($unscheduled)
+            <span class="font-sans italic text-gray-400">Not scheduled</span>
+            @if($canManage && $row['editable'])
+                <button type="button" @click="open('{{ $stageKey }}')" class="block mx-auto mt-1 font-sans px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-[#11244E] text-white hover:bg-[#0c1a3a] cursor-pointer" data-set-dates>Set dates</button>
+            @endif
+        @else
+            {{ $row['status'] === 'skipped' ? '—' : $row['dates'] }}
+        @endif
+    </td>
     @if($canManage || $showActions)
         <td class="px-4 py-3 align-top">
             <div class="flex items-center justify-end gap-1">

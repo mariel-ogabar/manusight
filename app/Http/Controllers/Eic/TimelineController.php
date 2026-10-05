@@ -79,6 +79,29 @@ class TimelineController extends Controller
         ));
     }
 
+    /**
+     * Manual scheduling: the EIC picks the start and end date of a stage on a
+     * calendar. Saves exactly those two dates; no other stage moves.
+     */
+    public function setDates(Request $request, Manuscript $manuscript, string $stage): JsonResponse|RedirectResponse
+    {
+        $this->authorizeEic($manuscript);
+        $data = $this->validateStage($request, $stage, [
+            'start_date' => ['required', 'date'],
+            'end_date'   => ['required', 'date', 'after_or_equal:start_date'],
+            'reason'     => ['nullable', 'string', 'max:255'],
+        ]);
+
+        return $this->run($request, 'Schedule saved.', fn () => $this->scheduler->setDates(
+            $manuscript,
+            $stage,
+            CarbonImmutable::parse($data['start_date']),
+            CarbonImmutable::parse($data['end_date']),
+            Auth::user(),
+            $data['reason'] ?? null,
+        ));
+    }
+
     public function applyMl(Request $request, Manuscript $manuscript, string $stage): JsonResponse|RedirectResponse
     {
         $this->authorizeEic($manuscript);
