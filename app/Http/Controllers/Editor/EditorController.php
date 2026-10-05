@@ -456,9 +456,11 @@ class EditorController extends Controller
                     'subject_area' => $manuscript->subjectArea->name ?? $manuscript->subject_area,
                     'page_count' => $manuscript->page_count ?? 1,
                     'reviewer_count' => $perReviewer->count(),
-                    'reviewer_workload' => round($perReviewer->avg('workload'), 2),
-                    'reviewer_avg_duration' => $perReviewer->pluck('avg_review_duration')->filter(fn ($v) => ! is_null($v))->avg(),
-                    'reviewer_response_rate' => $perReviewer->pluck('response_rate')->filter(fn ($v) => ! is_null($v))->avg(),
+                    'reviewer_workload' => round((float) ($perReviewer->avg('workload') ?? 0), 2),
+                    // New reviewers have no history yet, so ->avg() on an empty set returns null and
+                    // FastAPI rejects it with a 422. Fall back to the training-data means (15 days / 0.77).
+                    'reviewer_avg_duration' => (float) ($perReviewer->pluck('avg_review_duration')->filter(fn ($v) => ! is_null($v))->avg() ?? 15.0),
+                    'reviewer_response_rate' => (float) ($perReviewer->pluck('response_rate')->filter(fn ($v) => ! is_null($v))->avg() ?? 0.77),
                     'reviewer_subject_match_ratio' => round($perReviewer->pluck('subject_match')->filter()->count() / max($perReviewer->count(), 1), 2),
                 ]);
             }
