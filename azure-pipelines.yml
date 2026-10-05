@@ -6,7 +6,7 @@ trigger:
 
 variables:
   # Azure Resource Manager connection created during pipeline creation
-  azureSubscription: 'Manusight-Dev-Connection'
+  azureSubscription: 'Manusight-Dev-Connection-New'
 
   # Web app name
   webAppName: 'ManuSight-app-dev'
