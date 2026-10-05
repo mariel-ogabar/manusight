@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Manuscript;
+use App\Models\User;
 use App\Services\Monitoring\NeedsAttentionQuery;
 use App\Services\Monitoring\StageStatusEvaluator;
 use App\Services\Monitoring\StageStatusPresenter;
@@ -30,6 +32,7 @@ class NeedsAttentionController extends Controller
         // Why each stage is on the list (blocked reason, what is late or at risk, who must act).
         // Same evaluator + presenter as the Timeline Estimation modal; read-only.
         $reasons     = [];
+        $links       = [];
         $evaluations = [];
         foreach ($items as $row) {
             try {
@@ -38,6 +41,7 @@ class NeedsAttentionController extends Controller
                     continue;
                 }
 
+                $links[$manuscript->id] ??= $this->manuscriptUrl($user, $manuscript);
                 $evaluations[$manuscript->id] ??= $evaluator->evaluateAll($manuscript->loadMissing('stageSchedules'));
                 $facts = $presenter->present($row, $evaluations[$manuscript->id][$row->stage] ?? null);
 
@@ -59,6 +63,7 @@ class NeedsAttentionController extends Controller
                     'manuscript_id' => $row->manuscript_id,
                     'reference_no'  => $row->manuscript?->reference_no,
                     'title'         => $row->manuscript?->title,
+                    'url'           => $links[$row->manuscript_id] ?? null,
                     'stage'         => $row->stage,
                     'status'        => $row->status,
                     'reason'        => implode('; ', $reasons[$row->id]['lines'] ?? []) ?: null,
@@ -67,6 +72,32 @@ class NeedsAttentionController extends Controller
             ]);
         }
 
-        return view('needs-attention.index', compact('counts', 'items', 'category', 'reasons'));
+        return view('needs-attention.index', compact('counts', 'items', 'category', 'reasons', 'links'));
+    }
+
+    /**
+     * The workflow page of this manuscript for the role the user holds on it. No stage is passed,
+     * so each workflow controller opens the manuscript's current stage. Null when the user has no
+     * manuscript page of their own (e.g. publication director), so the title stays plain text.
+     */
+    private function manuscriptUrl(User $user, Manuscript $manuscript): ?string
+    {
+        $manuscript->loadMissing('journal');
+        $id = (int) $user->id;
+
+        return match (true) {
+            $user->hasRole('eic') && (int) $manuscript->journal?->eic_id === $id
+                => route('eic.manuscripts.stage', $manuscript),
+            $user->hasRole('editor') && (int) $manuscript->assigned_editor_id === $id
+                => route('editor.manuscripts.stage', $manuscript),
+            $user->hasRole('twg_coordinator') && (int) $manuscript->journal?->twg_coordinator_id === $id,
+            $user->hasRole('twg_member') && in_array($id, [(int) $manuscript->assigned_copyeditor_id, (int) $manuscript->assigned_typesetter_id], true)
+                => route('twg.manuscripts.stage', $manuscript),
+            $user->hasRole('reviewer') && $manuscript->reviewers()->where('users.id', $id)->exists()
+                => route('reviewer.manuscripts.show', $manuscript),
+            $user->hasRole('author') && (int) $manuscript->user_id === $id
+                => route('author.manuscripts.stage', $manuscript),
+            default => null,
+        };
     }
 }

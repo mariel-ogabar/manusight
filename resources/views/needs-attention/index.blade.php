@@ -46,7 +46,12 @@
                         <tr>
                             <td class="px-4 py-2">
                                 <div class="font-mono text-gray-500">{{ $row->manuscript?->reference_no }}</div>
-                                <div class="font-semibold text-gray-800">{{ \Illuminate\Support\Str::limit($row->manuscript?->title, 70) }}</div>
+                                @php $href = $links[$row->manuscript_id] ?? null; @endphp
+                                @if ($href)
+                                    <a href="{{ $href }}" class="font-semibold text-blue-700 hover:underline">{{ \Illuminate\Support\Str::limit($row->manuscript?->title, 70) }}</a>
+                                @else
+                                    <div class="font-semibold text-gray-800">{{ \Illuminate\Support\Str::limit($row->manuscript?->title, 70) }}</div>
+                                @endif
                             </td>
                             <td class="px-4 py-2">{{ ucwords(str_replace('_', ' ', $row->stage)) }}</td>
                             <td class="px-4 py-2">
