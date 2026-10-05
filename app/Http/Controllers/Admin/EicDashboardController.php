@@ -167,7 +167,7 @@ class EicDashboardController extends Controller
             foreach ($selectedFiles as $file) {
                 $extension = strtolower(pathinfo($file->file_path, PATHINFO_EXTENSION));
                 
-                if (in_array($extension, ['docx', 'doc']) && empty($file->pdf_preview_path)) {
+                if (in_array($extension, ['docx', 'doc']) && (empty($file->pdf_preview_path) || str_ends_with(strtolower($file->pdf_preview_path), '.docx') || str_ends_with(strtolower($file->pdf_preview_path), '.doc'))) {
                     $convertedPath = $this->convertToPdf($file->file_path, 'manuscripts/previews');
                     $file->update(['pdf_preview_path' => $convertedPath]);
                 }
@@ -310,7 +310,7 @@ class EicDashboardController extends Controller
             $selectedFiles = $manuscript->files()->whereIn('id', $request->input('selected_file_ids'))->get();
             foreach ($selectedFiles as $file) {
                 $extension = strtolower(pathinfo($file->file_path, PATHINFO_EXTENSION));
-                if (in_array($extension, ['docx', 'doc']) && empty($file->pdf_preview_path)) {
+                if (in_array($extension, ['docx', 'doc']) && (empty($file->pdf_preview_path) || str_ends_with(strtolower($file->pdf_preview_path), '.docx') || str_ends_with(strtolower($file->pdf_preview_path), '.doc'))) {
                     $convertedPath = $this->convertToPdf($file->file_path, 'manuscripts/previews');
                     $file->update(['pdf_preview_path' => $convertedPath]);
                 }
