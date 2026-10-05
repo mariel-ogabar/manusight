@@ -2,56 +2,61 @@
 
 namespace App\Traits;
 
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
+use ZipArchive;
 
 trait ConvertsDocumentsToPdf
 {
-    public function convertToPdf(string $filePath, $outputDirectory = 'manuscripts/previews')
+    public function convertToPdf($docxPath, $destinationFolder = 'manuscripts/previews')
     {
-        $extension = strtolower(pathinfo($filePath, PATHINFO_EXTENSION));
-        
-        if ($extension === 'pdf') {
-            return $filePath;
-        }
+        $fullPath = Storage::disk('public')->path($docxPath);
+        $textHtml = "<p>Unable to parse document text.</p>";
 
-        $pdfPreviewPath = null;
+        $zip = new ZipArchive;
+        if ($zip->open($fullPath) === TRUE) {
+            $xmlContent = $zip->getFromName('word/document.xml');
+            $zip->close();
 
-        if (in_array($extension, ['docx', 'doc'])) {
-            $filenameWithoutExt = pathinfo($filePath, PATHINFO_FILENAME);
-            $uniqueString = Str::random(10);
-            $pdfFileName = $filenameWithoutExt . '-' . $uniqueString . '.pdf';
-            
-            $outputDir = Storage::disk('public')->path($outputDirectory);
-            
-            if (!file_exists($outputDir)) {
-                mkdir($outputDir, 0777, true);
-            }
-
-            $cleanRelativePath = ltrim(str_replace('public/', '', $filePath), '/');
-            $inputFullPath = Storage::disk('public')->path($cleanRelativePath);
-
-            $sofficePath = env('LIBREOFFICE_PATH', '/usr/bin/soffice');
-
-            if (file_exists($sofficePath)) {
-                @exec("$sofficePath --headless --convert-to pdf " . escapeshellarg($inputFullPath) . " --outdir " . escapeshellarg($outputDir));
+            if ($xmlContent) {
+                $dom = new \DOMDocument();
+                $dom->loadXML($xmlContent);
+                $paragraphs = $dom->getElementsByTagName('p');
                 
-                $defaultConvertedName = $filenameWithoutExt . '.pdf';
-                $defaultGeneratedPath = $outputDir . '/' . $defaultConvertedName;
-                $targetUniquePath = $outputDir . '/' . $pdfFileName;
+                // Idinagdag natin ang CSS para sa justify, font-family, font-size, at margins
+                $textHtml = "<html><head><style>
+                    body {
+                        font-family: 'Times New Roman', Times, serif;
+                        font-size: 12pt;
+                        line-height: 1.5;
+                        color: #000;
+                        padding: 40px;
+                        text-align: justify;
+                    }
+                    p {
+                        margin-bottom: 12pt;
+                        text-align: justify;
+                    }
+                    h1, h2, h3 {
+                        text-align: center;
+                        font-weight: bold;
+                    }
+                </style></head><body>";
 
-                if (file_exists($defaultGeneratedPath)) {
-                    rename($defaultGeneratedPath, $targetUniquePath);
+                foreach ($paragraphs as $p) {
+                    $textHtml .= "<p>" . htmlspecialchars($p->nodeValue) . "</p>";
                 }
-
-                $relativePdfPath = $outputDirectory . '/' . $pdfFileName;
-
-                if (Storage::disk('public')->exists($relativePdfPath)) {
-                    $pdfPreviewPath = $relativePdfPath;
-                }
+                $textHtml .= "</body></html>";
             }
         }
 
-        return $pdfPreviewPath ?? $filePath;
+        $pdf = Pdf::loadHtml($textHtml);
+        
+        $filename = pathinfo($docxPath, PATHINFO_FILENAME) . '-' . uniqid() . '.pdf';
+        $destination = $destinationFolder . '/' . $filename;
+
+        Storage::disk('public')->put($destination, $pdf->output());
+
+        return $destination;
     }
 }
