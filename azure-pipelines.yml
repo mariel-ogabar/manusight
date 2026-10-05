@@ -1,32 +1,25 @@
-# PHP as Linux Web App on Azure
+# PHP as Linux Web App on Azure with Portable Headless LibreOffice
 
 trigger:
 - main
 
 variables:
-  azureSubscription: 'Manusight-Dev-Connection-New'
-
+  azureSubscription: 'Manusight-Dev-Connection'
   webAppName: 'ManuSight-app-dev'
-
-  # Agent VM image name
   vmImageName: 'ubuntu-latest'
-
-  # Environment name
   environmentName: 'ManuSight-app-dev'
-
-  # Root folder containing composer.json and package.json
   rootFolder: $(System.DefaultWorkingDirectory)
 
 stages:
 
 # ============================================================
-# BUILD STAGE 
+# BUILD STAGE
 # ============================================================
 - stage: Build
   displayName: Build stage
 
   variables:
-    phpVersion: '8.5' 
+    phpVersion: '8.2'
 
   jobs:
   - job: BuildJob
@@ -41,6 +34,22 @@ stages:
         php -version
       workingDirectory: $(rootFolder)
       displayName: 'Use PHP version $(phpVersion)'
+
+    - script: |
+        echo "========================================"
+        echo "Downloading Headless LibreOffice for Linux..."
+        echo "========================================"
+        mkdir -p $(rootFolder)/libreoffice_binary
+        cd $(rootFolder)/libreoffice_binary
+        
+        wget https://documentfoundation.org
+        
+        echo "Extracting packages..."
+        tar -xzf LibreOffice_24.2.2_Linux_x86-64_deb.tar.gz --strip-components=1
+        rm LibreOffice_24.2.2_Linux_x86-64_deb.tar.gz
+        
+        echo "Extraction completed successfully."
+      displayName: 'Download and Extract Headless LibreOffice'
 
     # Composer Install
     - script: |
@@ -79,9 +88,8 @@ stages:
       displayName: 'Upload package'
       artifact: drop
 
-
 # ============================================================
-# DEPLOY STAGE 
+# DEPLOY STAGE
 # ============================================================
 - stage: Deploy
   displayName: 'Deploy Web App'
@@ -96,8 +104,6 @@ stages:
       runOnce:
         deploy:
           steps:
-          
-          # Native Code Deployment Task
           - task: AzureWebApp@1
             displayName: 'Deploy Azure Web App : ManuSight-app-dev'
             inputs:
