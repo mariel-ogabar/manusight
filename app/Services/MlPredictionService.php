@@ -39,11 +39,25 @@ class MlPredictionService
     private function isEarlyModelReady(string $registryModelName): bool
     {
         try {
-            $status = Cache::remember('ml_models_status', now()->addMinutes(5), function () {
+            $status = Cache::get('ml_models_status');
+
+            if (! is_array($status) || $status === []) {
                 $response = $this->httpClient()->get(rtrim(config('services.ml_service.url'), '/') . '/models/status');
 
-                return $response->successful() ? $response->json() : [];
-            });
+                if (! $response->successful() || ! is_array($response->json()) || $response->json() === []) {
+                    // Do NOT cache a failure: a brief ML outage must not mark
+                    // every early model NOT_READY for the next 5 minutes.
+                    Log::warning('MlPredictionService: /models/status returned no usable data — treating as NOT_READY.', [
+                        'model' => $registryModelName,
+                        'status' => $response->status(),
+                    ]);
+
+                    return false;
+                }
+
+                $status = $response->json();
+                Cache::put('ml_models_status', $status, now()->addMinutes(5));
+            }
 
             return ($status[$registryModelName]['status'] ?? null) === 'READY';
         } catch (Throwable $e) {
