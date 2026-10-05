@@ -280,6 +280,11 @@ class MlPredictionService
         $features = $prediction->input_features ?? [];
 
         try {
+            Log::info('ML CONNECTION DEBUG', [
+                'url' => config('services.ml_service.url'),
+                'timeout' => config('services.ml_service.timeout'),
+            ]);
+
             $response = $this->httpClient()->post(rtrim(config('services.ml_service.url'), '/') . '/predict-peer-review-early', [
                 'subject_area' => $features['subject_area'] ?? null,
                 'page_count' => $features['page_count'] ?? null,
