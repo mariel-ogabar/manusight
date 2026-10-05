@@ -31,6 +31,17 @@
         <form action="{{ route('reviewer.review', $manuscript) }}" method="POST" id="reviewForm" class="space-y-6">
             @csrf
 
+            <div id="errorBannerContainer" class="{{ $errors->any() ? '' : 'hidden' }} p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium space-y-1">
+                <p class="font-bold">Please fix the following errors before proceeding:</p>
+                <ul id="errorList" class="list-disc list-inside space-y-0.5">
+                    @if ($errors->any())
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    @endif
+                </ul>
+            </div>
+
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
                 <!-- LEFT COLUMN: Files & Comments Form -->
@@ -45,6 +56,9 @@
                        
                         <div class="space-y-3">
                             @foreach($manuscript->files as $file)
+                                @php
+                                    $hasAnnotations = method_exists($file, 'annotations') ? $file->annotations()->exists() : false;
+                                @endphp
                                 <div class="p-4 border border-gray-200 rounded-xl flex items-center justify-between bg-white hover:bg-gray-50 transition">
                                     <div class="flex items-center space-x-3">
                                         <div class="text-indigo-600">
@@ -56,6 +70,12 @@
                                                 <span class="px-2 py-0.5 text-[9px] font-bold bg-gray-200 text-gray-700 rounded uppercase tracking-wider">
                                                     {{ str_replace('_', ' ', $file->file_type) }}
                                                 </span>
+
+                                                @if($hasAnnotations)
+                                                    <span class="px-2 py-0.5 text-[9px] font-bold bg-emerald-100 text-emerald-800 rounded uppercase tracking-wider">
+                                                        Annotated
+                                                    </span>
+                                                @endif
                                             </div>
                                         </div>
                                     </div>
@@ -126,10 +146,32 @@
                         </div>
                     </div>
 
+                    <div id="deleteAttachmentModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs">
+                        <div class="bg-white rounded-2xl shadow-2xl border border-gray-100 p-6 w-full max-w-sm space-y-4 animate-in fade-in zoom-in duration-150">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center text-red-600 font-bold text-lg">
+                                    !
+                                </div>
+                                <div>
+                                    <h4 class="font-bold text-gray-900 text-sm">Delete Attachment</h4>
+                                    <p class="text-xs text-gray-500">Are you sure you want to delete this file? This action cannot be undone.</p>
+                                </div>
+                            </div>
+                            <div class="flex justify-end gap-2 pt-2">
+                                <button type="button" onclick="closeAttachmentDeleteModal()" class="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-semibold transition cursor-pointer">
+                                    Cancel
+                                </button>
+                                <button type="button" id="confirmDeleteAttachmentBtn" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer">
+                                    Delete
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Comments to Editor -->
                     <div class="bg-white rounded-2xl border border-gray-200/80 shadow-xs p-6 space-y-3 border-l-4 border-l-[#11244E]">
                         <div class="border-b pb-3 space-y-1">
-                            <h3 class="text-base font-bold text-gray-900">Comments to Editor (Confidential)</h3>
+                            <h3 class="text-base font-bold text-gray-900">Comments to Editor (Confidential)*</h3>
                             <p class="text-xs text-gray-500">Provide private remarks and confidential assessments intended solely for the editor.</p>
                         </div>
                         <textarea name="comments_to_editor" rows="4" {{ $isSubmitted ? 'disabled' : '' }} class="w-full text-xs rounded-xl border-gray-300 shadow-xs focus:ring-[#11244E] focus:border-[#11244E] {{ $isSubmitted ? 'bg-gray-100 text-gray-500 cursor-not-allowed' : '' }}" placeholder="Type confidential comments for the editor here...">{{ old('comments_to_editor', $review->comments_to_editor ?? '') }}</textarea>
@@ -138,7 +180,7 @@
                     <!-- Comments to Author and Editor -->
                     <div class="bg-white rounded-2xl border border-gray-200/80 shadow-xs p-6 space-y-3 border-l-4 border-l-[#11244E]">
                         <div class="border-b pb-3 space-y-1">
-                            <h3 class="text-base font-bold text-gray-900">Comments to Author and Editor</h3>
+                            <h3 class="text-base font-bold text-gray-900">Comments to Author and Editor*</h3>
                             <p class="text-xs text-gray-500">Provide constructive evaluations and feedback that will be shared with both the author and the editor.</p>
                         </div>
                         <textarea name="comments_to_author_and_editor" rows="6" {{ $isSubmitted ? 'disabled' : '' }} class="w-full text-xs rounded-xl border-gray-300 shadow-xs focus:ring-[#11244E] focus:border-[#11244E] {{ $isSubmitted ? 'bg-gray-100 text-gray-500 cursor-not-allowed' : '' }}" placeholder="Type constructive feedback for the author here...">{{ old('comments_to_author_and_editor', $review->comments_to_author_and_editor ?? '') }}</textarea>
@@ -150,7 +192,7 @@
                 <div class="space-y-6">
                     <div class="bg-white rounded-2xl border border-gray-200/80 shadow-xs p-6 space-y-4 sticky top-6">
                         <div class="border-b pb-3 space-y-1">
-                            <h3 class="text-base font-bold text-gray-900">Recommendation</h3>
+                            <h3 class="text-base font-bold text-gray-900">Recommendation*</h3>
                             <p class="text-xs text-gray-500">Provide your final evaluation decision.</p>
                         </div>
                        
@@ -212,24 +254,67 @@
 
         fetch("{{ route('reviewer.attachment.store', $manuscript->id) }}", {
             method: 'POST',
-            body: formData
+            body: formData,
+            headers: {
+                'Accept': 'application/json'
+            }
         })
-        .then(response => response.json())
+        .then(async response => {
+            if (!response.ok) {
+                const errData = await response.json();
+                let errorMessages = [];
+                if (errData.errors) {
+                    errorMessages = Object.values(errData.errors).flat();
+                } else if (errData.message) {
+                    errorMessages.push(errData.message);
+                } else {
+                    errorMessages.push('An error occurred during file upload.');
+                }
+                
+
+                const errorList = document.getElementById('errorList');
+                const errorContainer = document.getElementById('errorBannerContainer');
+                
+                errorList.innerHTML = '';
+                errorMessages.forEach(msg => {
+                    const li = document.createElement('li');
+                    li.textContent = msg;
+                    errorList.appendChild(li);
+                });
+                
+                errorContainer.classList.remove('hidden');
+                errorContainer.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                throw new Error('Validation failed');
+            }
+            return response.json();
+        })
         .then(data => {
             if (data.success) {
                 location.reload();
-            } else {
-                alert('Upload failed.');
             }
         })
         .catch(error => {
             console.error('Error:', error);
-            alert('An error occurred during file upload.');
         });
     }
 
+    let attachmentToDeleteUrl = null;
+
     function deleteAttachment(deleteUrl) {
-        if (!confirm('Delete this attachment?')) return;
+        attachmentToDeleteUrl = deleteUrl;
+        document.getElementById("deleteAttachmentModal").classList.remove("hidden");
+    }
+
+    function closeAttachmentDeleteModal() {
+        attachmentToDeleteUrl = null;
+        document.getElementById("deleteAttachmentModal").classList.add("hidden");
+    }
+
+    document.getElementById("confirmDeleteAttachmentBtn").addEventListener("click", function () {
+        if (!attachmentToDeleteUrl) return;
+
+        let deleteUrl = attachmentToDeleteUrl;
+        closeAttachmentDeleteModal();
 
         let formData = new FormData();
         formData.append('_token', '{{ csrf_token() }}');
@@ -254,5 +339,5 @@
             console.error('Error:', error);
             alert('An error occurred while deleting the file.');
         });
-    }
+    });
 </script>

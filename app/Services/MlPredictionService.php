@@ -11,6 +11,20 @@ use Throwable;
 
 class MlPredictionService
 {
+
+    private function httpClient()
+    {
+        $token = config('services.ml_service.admin_token');
+        
+        $client = Http::timeout(config('services.ml_service.timeout', 3));
+
+        if (!empty($token)) {
+            $client->withHeaders(['X-ML-Admin-Token' => $token]);
+        }
+
+        return $client;
+    }
+
     /**
      * Step B5 — readiness-check + baseline-fallback, Early models only
      * (section 7 scope: RF1 and the four *Recalc methods are untouched).
@@ -26,8 +40,7 @@ class MlPredictionService
     {
         try {
             $status = Cache::remember('ml_models_status', now()->addMinutes(5), function () {
-                $response = Http::timeout(config('services.ml_service.timeout', 3))
-                    ->get(rtrim(config('services.ml_service.url'), '/') . '/models/status');
+                $response = $this->httpClient()->get(rtrim(config('services.ml_service.url'), '/') . '/models/status');
 
                 return $response->successful() ? $response->json() : [];
             });
@@ -50,21 +63,22 @@ class MlPredictionService
      *
      * If no baseline row exists yet for this stage (e.g. very early in the
      * system's life, before enough manuscripts have closed that stage),
-     * the row is left completely untouched — same fail-safe posture as
-     * every other branch in this service — rather than writing a 0 or a
-     * guessed value that would look like a real estimate to the author.
+     * the row is left completely untouched and false is returned, so the
+     * caller can fall through to calling the model (even a synthetic-only
+     * one) instead of leaving the estimate blank. Returns true only when a
+     * baseline was actually written.
      */
-    private function applyHistoricalBaseline(MlPrediction $prediction, string $stage): void
+    private function applyHistoricalBaseline(MlPrediction $prediction, string $stage): bool
     {
         $baseline = HistoricalBaseline::where('stage', $stage)->first();
 
         if (! $baseline || $baseline->mean_days === null || $baseline->sample_size < 1) {
-            Log::info('MlPredictionService: no historical baseline available yet for this stage — leaving prediction row untouched.', [
+            Log::info('MlPredictionService: no historical baseline available yet for this stage — falling through to the model.', [
                 'ml_prediction_id' => $prediction->id,
                 'stage' => $stage,
             ]);
 
-            return;
+            return false;
         }
 
         $prediction->update([
@@ -72,6 +86,8 @@ class MlPredictionService
             'model_version' => 'historical_baseline_v1',
             'predicted_at' => now(),
         ]);
+
+        return true;
     }
 
     /**
@@ -86,12 +102,11 @@ class MlPredictionService
         $features = $prediction->input_features ?? [];
 
         try {
-            $response = Http::timeout(config('services.ml_service.timeout', 3))
-                ->post(rtrim(config('services.ml_service.url'), '/') . '/predict', [
-                    'subject_area' => $features['subject_area'] ?? null,
-                    'eic_workload' => $features['eic_workload'] ?? 0,
-                    'avg_eic_duration' => $features['avg_eic_duration'] ?? null,
-                ]);
+            $response = $this->httpClient()->post(rtrim(config('services.ml_service.url'), '/') . '/predict', [
+                'subject_area' => $features['subject_area'] ?? null,
+                'eic_workload' => $features['eic_workload'] ?? 0,
+                'avg_eic_duration' => $features['avg_eic_duration'] ?? null,
+            ]);
 
             if (! $response->successful()) {
                 Log::warning('MlPredictionService: /predict returned a non-2xx response.', [
@@ -133,19 +148,18 @@ class MlPredictionService
      */
     public function predictProductionEarly(MlPrediction $prediction): void
     {
-        if (! $this->isEarlyModelReady('rf4_early')) {
-            $this->applyHistoricalBaseline($prediction, 'production');
+        if (! $this->isEarlyModelReady('rf4_early')
+            && $this->applyHistoricalBaseline($prediction, 'production')) {
             return;
         }
 
         $features = $prediction->input_features ?? [];
 
         try {
-            $response = Http::timeout(config('services.ml_service.timeout', 3))
-                ->post(rtrim(config('services.ml_service.url'), '/') . '/predict-production-early', [
-                    'subject_area' => $features['subject_area'] ?? null,
-                    'page_count' => $features['page_count'] ?? null,
-                ]);
+            $response = $this->httpClient()->post(rtrim(config('services.ml_service.url'), '/') . '/predict-production-early', [
+                'subject_area' => $features['subject_area'] ?? null,
+                'page_count' => $features['page_count'] ?? null,
+            ]);
 
             if (! $response->successful()) {
                 Log::warning('MlPredictionService: /predict-production-early returned a non-2xx response.', [
@@ -197,8 +211,7 @@ class MlPredictionService
         );
 
         try {
-            $response = Http::timeout(config('services.ml_service.timeout', 3))
-                ->post(rtrim(config('services.ml_service.url'), '/') . '/predict-production-recalc', $productionFeatures);
+            $response = $this->httpClient()->post(rtrim(config('services.ml_service.url'), '/') . '/predict-production-recalc', $productionFeatures);
 
             if (! $response->successful()) {
                 Log::warning('MlPredictionService: /predict-production-recalc returned a non-2xx response.', [
@@ -245,19 +258,18 @@ class MlPredictionService
      */
     public function predictPeerReviewEarly(MlPrediction $prediction): void
     {
-        if (! $this->isEarlyModelReady('rf2_early')) {
-            $this->applyHistoricalBaseline($prediction, 'peer_review');
+        if (! $this->isEarlyModelReady('rf2_early')
+            && $this->applyHistoricalBaseline($prediction, 'peer_review')) {
             return;
         }
 
         $features = $prediction->input_features ?? [];
 
         try {
-            $response = Http::timeout(config('services.ml_service.timeout', 3))
-                ->post(rtrim(config('services.ml_service.url'), '/') . '/predict-peer-review-early', [
-                    'subject_area' => $features['subject_area'] ?? null,
-                    'page_count' => $features['page_count'] ?? null,
-                ]);
+            $response = $this->httpClient()->post(rtrim(config('services.ml_service.url'), '/') . '/predict-peer-review-early', [
+                'subject_area' => $features['subject_area'] ?? null,
+                'page_count' => $features['page_count'] ?? null,
+            ]);
 
             if (! $response->successful()) {
                 Log::warning('MlPredictionService: /predict-peer-review-early returned a non-2xx response.', [
@@ -310,16 +322,15 @@ class MlPredictionService
      */
     public function predictRevisionEarly(MlPrediction $prediction): void
     {
-        if (! $this->isEarlyModelReady('rf3_early')) {
-            $this->applyHistoricalBaseline($prediction, 'revision');
+        if (! $this->isEarlyModelReady('rf3_early')
+            && $this->applyHistoricalBaseline($prediction, 'revision')) {
             return;
         }
 
         $features = $prediction->input_features ?? [];
 
         try {
-            $response = Http::timeout(config('services.ml_service.timeout', 3))
-                ->post(rtrim(config('services.ml_service.url'), '/') . '/predict-revision-early', [
+            $response =$this->httpClient()->post(rtrim(config('services.ml_service.url'), '/') . '/predict-revision-early', [
                     'subject_area' => $features['subject_area'] ?? null,
                     'page_count' => $features['page_count'] ?? null,
                 ]);
@@ -395,8 +406,7 @@ class MlPredictionService
         );
 
         try {
-            $response = Http::timeout(config('services.ml_service.timeout', 3))
-                ->post(rtrim(config('services.ml_service.url'), '/') . '/predict-revision-recalc', $revisionFeatures);
+            $response = $this->httpClient()->post(rtrim(config('services.ml_service.url'), '/') . '/predict-revision-recalc', $revisionFeatures);
 
             if (! $response->successful()) {
                 Log::warning('MlPredictionService: /predict-revision-recalc returned a non-2xx response.', [
@@ -470,8 +480,7 @@ class MlPredictionService
         );
 
         try {
-            $response = Http::timeout(config('services.ml_service.timeout', 3))
-                ->post(rtrim(config('services.ml_service.url'), '/') . '/predict-peer-review-recalc', $reviewerFeatures);
+            $response = $this->httpClient()->post(rtrim(config('services.ml_service.url'), '/') . '/predict-peer-review-recalc', $reviewerFeatures);
 
             if (! $response->successful()) {
                 Log::warning('MlPredictionService: /predict-peer-review-recalc returned a non-2xx response.', [
@@ -517,16 +526,15 @@ class MlPredictionService
      */
     public function predictPublicationEarly(MlPrediction $prediction): void
     {
-        if (! $this->isEarlyModelReady('rf5_early')) {
-            $this->applyHistoricalBaseline($prediction, 'publication');
+        if (! $this->isEarlyModelReady('rf5_early')
+            && $this->applyHistoricalBaseline($prediction, 'publication')) {
             return;
         }
 
         $features = $prediction->input_features ?? [];
 
         try {
-            $response = Http::timeout(config('services.ml_service.timeout', 3))
-                ->post(rtrim(config('services.ml_service.url'), '/') . '/predict-publication-early', [
+            $response = $this->httpClient()->post(rtrim(config('services.ml_service.url'), '/') . '/predict-publication-early', [
                     'subject_area' => $features['subject_area'] ?? null,
                     'page_count' => $features['page_count'] ?? null,
                 ]);
@@ -581,8 +589,7 @@ class MlPredictionService
         );
 
         try {
-            $response = Http::timeout(config('services.ml_service.timeout', 3))
-                ->post(rtrim(config('services.ml_service.url'), '/') . '/predict-publication-recalc', $publicationFeatures);
+            $response = $this->httpClient()->post(rtrim(config('services.ml_service.url'), '/') . '/predict-publication-recalc', $publicationFeatures);
 
             if (! $response->successful()) {
                 Log::warning('MlPredictionService: /predict-publication-recalc returned a non-2xx response.', [

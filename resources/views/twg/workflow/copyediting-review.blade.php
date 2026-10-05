@@ -11,7 +11,13 @@
     </x-slot>
 
 
-    <div class="max-w-7xl mx-auto w-full py-6 px-4 sm:px-6 lg:px-8 space-y-6 font-sans text-xs" x-data="{ openForwardModal: false, openReturnModal: false, openApproveModal: false, openRevertModal: false }">
+    <div class="max-w-7xl mx-auto w-full py-6 px-4 sm:px-6 lg:px-8 space-y-6 font-sans text-xs" 
+         x-data="{ 
+             openForwardModal: {{ $errors->has('copyedited_file') || ($errors->has('remarks') && old('action') === 'forward_to_author') ? 'true' : 'false' }}, 
+             openReturnModal: {{ $errors->has('remarks') && old('action') === 'return_to_twg' ? 'true' : 'false' }}, 
+             openApproveModal: {{ $errors->has('remarks') && old('action') === 'approve' ? 'true' : 'false' }}, 
+             openRevertModal: {{ $errors->has('remarks') ? 'true' : 'false' }} 
+         }">
 
         <!-- Back to Dashboard -->
         <a href="{{ auth()->user()->hasRole('twg_coordinator') ? route('twg.journals.manuscripts', $manuscript->journal_id) : route('twg.dashboard') }}"
@@ -136,8 +142,7 @@
                 <!-- LEFT -->
                 <div class="lg:col-span-2 space-y-6">
 
-                    <!-- MANUSCRIPT FILE(S) -->
-                    @if(!$copyeditedFile)
+                    <!-- MANUSCRIPT FILE (always shown - this is the file passed to the Copyeditor) -->
                     <div class="bg-white p-6 shadow-xs rounded-2xl border border-gray-200 border-l-4 border-l-[#11244E] space-y-4">
                         <div class="border-b border-gray-100 pb-3">
                             <h3 class="text-lg font-bold text-gray-900">
@@ -149,7 +154,7 @@
                         </div>
 
                         <div class="space-y-3">
-                            @forelse($productionFiles as $file)
+                            @forelse(($copyeditingSourceFile ? collect([$copyeditingSourceFile]) : collect()) as $file)
                                 <div class="p-4 border border-gray-200 rounded-xl flex items-center justify-between bg-gray-50/50">
                                     <div class="flex items-center space-x-3">
                                         <div class="text-[#11244E] p-1">
@@ -195,11 +200,18 @@
                             @endforelse
                         </div>
                     </div>
-                    @endif
 
 
                     <!-- COPYEDITOR: UPLOAD & MARK AS READY -->
-                    @if($isAssignedCopyeditor && ($manuscript->production_stage ?? '') === 'copyediting_review' && $copyeditingSubstage === 'awaiting_copyeditor')
+                    {{-- Amber notice: why the pass-on form is hidden --}}
+                    @if(!$copyeditingFormState['visible'] && $copyeditingFormState['reason'])
+                        <div class="flex items-start gap-3 px-4 py-3 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs font-medium">
+                            <span class="mt-0.5">⚠️</span>
+                            <span>{{ $copyeditingFormState['reason'] }}</span>
+                        </div>
+                    @endif
+
+                    @if($copyeditingFormState['visible'])
                         <div class="bg-white p-6 shadow-xs rounded-2xl border border-gray-200 border-l-4 border-l-[#11244E] space-y-4">
 
                             <div class="border-b border-gray-100 pb-3">
@@ -682,6 +694,17 @@
                     @csrf
                     <input type="hidden" name="action" value="forward_to_author">
 
+                    @if ($errors->any())
+                        <div class="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium space-y-1">
+                            <p class="font-bold">Please fix the following errors:</p>
+                            <ul class="list-disc list-inside space-y-0.5">
+                                @foreach ($errors->all() as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
+
                     <p class="text-xs font-normal text-gray-700">
                         This will be sent to {{ $manuscript->user->first_name ?? $manuscript->user->name ?? 'the Author' }} for review.
                     </p>
@@ -750,6 +773,17 @@
                     @csrf
                     <input type="hidden" name="action" value="return_to_twg">
 
+                    @if ($errors->any())
+                        <div class="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium space-y-1">
+                            <p class="font-bold">Please fix the following errors:</p>
+                            <ul class="list-disc list-inside space-y-0.5">
+                                @foreach ($errors->all() as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
+
                     <p class="text-xs font-normal text-gray-700">
                         This sends the manuscript back to {{ $manuscript->assignedCopyeditor->first_name ?? 'the assigned Copyeditor' }} for another pass. It will not reach the Author.
                     </p>
@@ -783,6 +817,17 @@
                     <form action="{{ route('twg.manuscripts.copyediting-review', $manuscript) }}" method="POST" class="space-y-4">
                         @csrf
                         <input type="hidden" name="action" value="approve">
+
+                        @if ($errors->any())
+                            <div class="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium space-y-1">
+                                <p class="font-bold">Please fix the following errors:</p>
+                                <ul class="list-disc list-inside space-y-0.5">
+                                    @foreach ($errors->all() as $error)
+                                        <li>{{ $error }}</li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endif
 
                         @if($isOverridingAuthorRevisionRequest)
                             <div class="p-3 rounded-xl border bg-amber-50 border-amber-200 text-amber-800 text-xs font-medium">
@@ -825,6 +870,17 @@
 
                     <form action="{{ route('twg.manuscripts.revert-to-copyediting', $manuscript) }}" method="POST" class="space-y-4">
                         @csrf
+                        
+                        @if ($errors->any())
+                        <div class="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium space-y-1">
+                            <p class="font-bold">Please fix the following errors:</p>
+                            <ul class="list-disc list-inside space-y-0.5">
+                                @foreach ($errors->all() as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
 
                         <p class="text-xs font-normal text-gray-700">
                             This pulls the manuscript out of Typesetting &amp; Layout Review and sends it back to

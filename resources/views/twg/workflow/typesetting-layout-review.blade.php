@@ -10,7 +10,12 @@
         </div>
     </x-slot>
 
-    <div class="max-w-7xl mx-auto w-full py-6 px-4 sm:px-6 lg:px-8 space-y-6 font-sans text-xs" x-data="{ openReturnModal: false, openApproveModal: false, openRevertModal: false }">
+    <div class="max-w-7xl mx-auto w-full py-6 px-4 sm:px-6 lg:px-8 space-y-6 font-sans text-xs" 
+         x-data="{ 
+             openReturnModal: {{ $errors->has('remarks') && old('action') === 'return_to_twg' ? 'true' : 'false' }}, 
+             openApproveModal: {{ $errors->has('remarks') && old('action') === 'approve' ? 'true' : 'false' }}, 
+             openRevertModal: {{ $errors->has('remarks') ? 'true' : 'false' }} 
+         }">
 
         <!-- Back to Dashboard -->
         <a href="{{ auth()->user()->hasRole('twg_coordinator') ? route('twg.journals.manuscripts', $manuscript->journal_id) : route('twg.dashboard') }}"
@@ -125,8 +130,7 @@
                 <!-- LEFT -->
                 <div class="lg:col-span-2 space-y-6">
 
-                    <!-- COPYEDITED FILE -->
-                    @if(!$typesetFile)
+                    <!-- COPYEDITED FILE (always shown - this is the file passed to the Typesetter) -->
                         <div class="bg-white p-6 shadow-xs rounded-2xl border border-gray-200 border-l-4 border-l-[#11244E] space-y-4">
                             <div class="border-b border-gray-100 pb-3">
                                 <h3 class="text-lg font-bold text-gray-900">Copyedited Manuscript</h3>
@@ -144,7 +148,7 @@
                                         <div>
                                             <div class="flex items-center space-x-2">
                                                 <a href="{{ route('manuscripts.preview', [$manuscript->id, $copyeditedFileForTypesetting->id]) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 text-xs hover:underline">
-                                                    {{ $copyeditedFileForTypesetting->originalname ?: basename($copyeditedFileForTypesetting->file_path) }}
+                                                    {{ $copyeditedFileForTypesetting->original_name ?: basename($copyeditedFileForTypesetting->file_path) }}
                                                 </a>
                                                 <span class="px-2 py-0.5 text-[10px] font-bold bg-gray-200 text-gray-700 rounded uppercase">copyedited</span>
                                             </div>
@@ -169,7 +173,6 @@
                                 </div>
                             @endif
                         </div>
-                    @endif
 
                     <!-- TYPESET FILE -->
                     @if($typesetFile && !($isCoordinator && $typesettingSubstage === 'in_review'))
@@ -189,7 +192,7 @@
                                     <div>
                                         <div class="flex items-center space-x-2">
                                             <a href="{{ route('manuscripts.preview', [$manuscript->id, $typesetFile->id]) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 text-xs hover:underline">
-                                                {{ $typesetFile->originalname ?: basename($typesetFile->file_path) }}
+                                                {{ $typesetFile->original_name ?: basename($typesetFile->file_path) }}
                                             </a>
                                             <span class="px-2 py-0.5 text-[10px] font-bold bg-gray-200 text-gray-700 rounded uppercase">typeset</span>
                                         </div>
@@ -220,7 +223,15 @@
                     @endif
 
                     <!-- TYPESETTER: UPLOAD & MARK AS READY -->
-                    @if($isAssignedTypesetter && ($manuscript->production_stage ?? '') === 'typesetting_layout_review' && $typesettingSubstage === 'awaiting_typesetter')
+                    {{-- Amber notice: why the pass-on form is hidden --}}
+                    @if(!$typesettingFormState['visible'] && $typesettingFormState['reason'])
+                        <div class="flex items-start gap-3 px-4 py-3 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs font-medium">
+                            <span class="mt-0.5">⚠️</span>
+                            <span>{{ $typesettingFormState['reason'] }}</span>
+                        </div>
+                    @endif
+
+                    @if($typesettingFormState['visible'])
                         <div class="bg-white p-6 shadow-xs rounded-2xl border border-gray-200 border-l-4 border-l-[#11244E] space-y-4">
 
                             <div class="border-b border-gray-100 pb-3">
@@ -540,6 +551,17 @@
                         @csrf
                         <input type="hidden" name="action" value="return_to_twg">
 
+                        @if ($errors->any())
+                            <div class="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium space-y-1">
+                                <p class="font-bold">Please fix the following errors:</p>
+                                <ul class="list-disc list-inside space-y-0.5">
+                                    @foreach ($errors->all() as $error)
+                                        <li>{{ $error }}</li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endif
+
                         <div>
                             <label class="block text-xs font-bold text-gray-700 uppercase mb-1">What needs revision? <span class="text-red-500">*</span></label>
                             <textarea name="remarks" rows="4" required class="w-full border-gray-300 rounded-xl shadow-xs text-xs font-normal text-gray-700 focus:ring-red-500 focus:border-red-500" placeholder="Describe the layout or formatting issues..."></textarea>
@@ -564,6 +586,17 @@
                     <form action="{{ route('twg.manuscripts.typesetting-review', $manuscript) }}" method="POST" class="space-y-4">
                         @csrf
                         <input type="hidden" name="action" value="approve">
+
+                        @if ($errors->any())
+                            <div class="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium space-y-1">
+                                <p class="font-bold">Please fix the following errors:</p>
+                                <ul class="list-disc list-inside space-y-0.5">
+                                    @foreach ($errors->all() as $error)
+                                        <li>{{ $error }}</li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endif
 
                         <p class="text-xs font-normal text-gray-700">
                             This completes the typesetting stage and moves the manuscript forward to Final Proof Generation.
@@ -594,6 +627,17 @@
 
                     <form action="{{ route('twg.manuscripts.revert-to-typesetting', $manuscript) }}" method="POST" class="space-y-4">
                         @csrf
+
+                        @if ($errors->any())
+                            <div class="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium space-y-1">
+                                <p class="font-bold">Please fix the following errors:</p>
+                                <ul class="list-disc list-inside space-y-0.5">
+                                    @foreach ($errors->all() as $error)
+                                        <li>{{ $error }}</li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endif
 
                         <p class="text-xs font-normal text-gray-700">
                             This pulls the manuscript out of Final Proof Generation and sends it back to

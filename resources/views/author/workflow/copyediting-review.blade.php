@@ -5,7 +5,11 @@
         </h2>
     </x-slot>
 
-    <div class="max-w-7xl mx-auto w-full py-6 px-4 sm:px-6 lg:px-8 space-y-6" x-data="{ openApproveModal: false, openRevisionModal: false }">
+    <div class="max-w-7xl mx-auto w-full py-6 px-4 sm:px-6 lg:px-8 space-y-6" 
+     x-data="{ 
+         openApproveModal: {{ $errors->has('remarks') && old('decision') === 'approve' ? 'true' : 'false' }}, 
+         openRevisionModal: {{ $errors->has('remarks') && old('decision') === 'needs_revision' ? 'true' : 'false' }} 
+     }">
 
         <a href="{{ route('dashboard') }}" class="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#11244E] transition-colors mb-2">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -196,6 +200,17 @@
                     @csrf
                     <input type="hidden" name="decision" value="approve">
 
+                    @if ($errors->any())
+                        <div class="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium space-y-1">
+                            <p class="font-bold">Please fix the following errors:</p>
+                            <ul class="list-disc list-inside space-y-0.5">
+                                @foreach ($errors->all() as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
+
                     <p class="text-xs text-gray-600 leading-relaxed">
                         This confirms the copyedited file looks good to you. It will be sent back to the TWG Coordinator for final approval.
                     </p>
@@ -227,6 +242,17 @@
                 <form action="{{ route('author.manuscripts.copyediting-review.store', $manuscript) }}" method="POST" class="space-y-4">
                     @csrf
                     <input type="hidden" name="decision" value="needs_revision">
+
+                    @if ($errors->any())
+                        <div class="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium space-y-1">
+                            <p class="font-bold">Please fix the following errors:</p>
+                            <ul class="list-disc list-inside space-y-0.5">
+                                @foreach ($errors->all() as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
 
                     <p class="text-xs text-gray-600 leading-relaxed">
                         Let us know what needs to be corrected. This will be sent to the TWG Coordinator to arrange further revisions.

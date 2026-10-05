@@ -22,6 +22,17 @@
                 $notifications = $query->get();
             }
 
+            // Phase 4: alert lifecycle rows for this user, keyed by alert id (one query).
+            $alertRows = \App\Models\ScheduleAlertRecipient::where('user_id', auth()->id())->get()->keyBy('alert_id');
+
+            $tab = request('tab');
+            if (in_array($tab, ['unread', 'acknowledged', 'resolved'], true)) {
+                $notifications = $notifications->filter(function ($n) use ($tab, $alertRows) {
+                    $row = isset($n->data['alert_id']) ? $alertRows->get($n->data['alert_id']) : null;
+                    return $tab === 'unread' ? $n->unread() : ($row && $row->state->value === $tab);
+                });
+            }
+
             $unreadCount = auth()->user()->unreadNotifications->count();
         } catch (\Exception $e) {
             $notifications = collect();
@@ -51,6 +62,14 @@
                     </form>
                 @endif
             </div>
+        </div>
+
+        <!-- Alert state tabs -->
+        <div class="flex gap-2 text-xs">
+            @foreach(['' => 'All', 'unread' => 'Unread', 'acknowledged' => 'Acknowledged', 'resolved' => 'Resolved'] as $key => $label)
+                <a href="{{ route('notifications.index', array_filter(['tab' => $key, 'sort' => request('sort'), 'search' => request('search')])) }}"
+                   class="px-3 py-1 rounded-full border {{ (request('tab') ?? '') === (string) $key ? 'bg-[#11244E] text-white border-[#11244E]' : 'bg-white text-gray-600 border-gray-300 hover:bg-gray-50' }}">{{ $label }}</a>
+            @endforeach
         </div>
 
         <!-- Search Bar and Filter Bar -->
@@ -132,6 +151,13 @@
                                 {{ $notification->data['title'] }}
                             </h3>
                         @endif
+                        @if(isset($notification->data['priority']))
+                            @php
+                                $prio = $notification->data['priority'];
+                                $prioClass = ['info' => 'bg-blue-100 text-blue-700', 'warning' => 'bg-yellow-100 text-yellow-800', 'urgent' => 'bg-red-100 text-red-700', 'critical' => 'bg-purple-100 text-purple-700'][$prio] ?? 'bg-gray-100 text-gray-700';
+                            @endphp
+                            <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase {{ $prioClass }}">{{ $prio }}</span>
+                        @endif
                         <p class="text-xs text-gray-700 leading-relaxed font-medium">
                             {{ $notification->data['message'] ?? 'You have a new update regarding your manuscript.' }}
                         </p>
@@ -155,6 +181,23 @@
                     </div>
 
                 </a>
+
+                @php $alertRow = isset($notification->data['alert_id']) ? $alertRows->get($notification->data['alert_id']) : null; @endphp
+                @if($alertRow)
+                    <div class="px-6 pb-4 -mt-2 flex items-center gap-3 text-[11px]">
+                        <span class="text-gray-400">Status: <span class="font-semibold text-gray-600">{{ $alertRow->state->label() }}</span></span>
+                        @if($alertRow->state->value === 'unread' || $alertRow->state->value === 'read')
+                            <form method="POST" action="{{ route('alerts.acknowledge', $alertRow) }}">@csrf
+                                <button type="submit" class="text-blue-600 hover:text-blue-800 font-semibold cursor-pointer">Acknowledge</button>
+                            </form>
+                        @endif
+                        @if($alertRow->state->value !== 'resolved')
+                            <form method="POST" action="{{ route('alerts.resolve', $alertRow) }}">@csrf
+                                <button type="submit" class="text-green-700 hover:text-green-900 font-semibold cursor-pointer">Resolve</button>
+                            </form>
+                        @endif
+                    </div>
+                @endif
             @empty
                 <!-- Empty State -->
                 <div class="p-12 text-center space-y-3">

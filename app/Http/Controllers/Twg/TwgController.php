@@ -53,7 +53,7 @@ class TwgController extends Controller
         string $message = 'Only the TWG Coordinator can perform this action.'
     ): void {
         $isCoordinator = $manuscript->journal
-            && $manuscript->journal->twg_coordinator_id === Auth::id();
+            && (int) $manuscript->journal->twg_coordinator_id === (int) Auth::id();
 
         if (!$isCoordinator) {
             abort(403, $message);
@@ -98,6 +98,111 @@ class TwgController extends Controller
             'remarks'        => $remarks,
             'recommendation' => $recommendation,
         ]);
+    }
+
+    /**
+     * The workflow stage that belongs to the viewer's assigned production role
+     * and whether production_stage has already unlocked it.
+     *
+     * When the viewer holds several roles, the furthest unlocked stage wins
+     * (that is where their work currently is). Returns [?string, bool].
+     */
+    private function memberStageFor(Manuscript $manuscript, User $user): array
+    {
+        $uid = (int) $user->id;
+        $keys = array_keys(self::STAGES);
+        $currentIndex = array_search($manuscript->production_stage ?? 'twg_role_assignment', $keys, true);
+        $currentIndex = $currentIndex === false ? 0 : $currentIndex;
+
+        $roleStages = [
+            'assigned_copyeditor_id'  => 'copyediting_review',
+            'assigned_typesetter_id'  => 'typesetting_layout_review',
+            'assigned_proofreader_id' => 'final_proof_generation',
+        ];
+
+        $best = null;
+        $bestUnlocked = false;
+
+        foreach ($roleStages as $column => $stageKey) {
+            if ($manuscript->{$column} === null || (int) $manuscript->{$column} !== $uid) {
+                continue;
+            }
+
+            $unlocked = array_search($stageKey, $keys, true) <= $currentIndex;
+
+            // Prefer an unlocked stage; among unlocked ones prefer the furthest.
+            if ($best === null
+                || ($unlocked && !$bestUnlocked)
+                || ($unlocked && $bestUnlocked)
+            ) {
+                $best = $stageKey;
+                $bestUnlocked = $unlocked;
+            }
+        }
+
+        return [$best, $bestUnlocked];
+    }
+
+    /**
+     * Whether the "upload + Mark as Ready" form should render for this viewer on
+     * the Copyediting / Typesetting stage, and - when it should not - the exact
+     * reason, for the amber notice.
+     *
+     * @return array{visible: bool, reason: ?string}
+     */
+    private function passOnFormState(Manuscript $manuscript, User $user, string $role): array
+    {
+        $isCopyeditor = $role === 'copyeditor';
+
+        $roleLabel  = $isCopyeditor ? 'Copyeditor' : 'Typesetter';
+        $stageKey   = $isCopyeditor ? 'copyediting_review' : 'typesetting_layout_review';
+        $assignedId = $isCopyeditor ? $manuscript->assigned_copyeditor_id : $manuscript->assigned_typesetter_id;
+        $assignee   = $isCopyeditor ? $manuscript->assignedCopyeditor : $manuscript->assignedTypesetter;
+        $substage   = $isCopyeditor
+            ? ($manuscript->copyediting_substage ?? 'awaiting_copyeditor')
+            : ($manuscript->typesetting_substage ?? 'awaiting_typesetter');
+        $awaiting   = $isCopyeditor ? 'awaiting_copyeditor' : 'awaiting_typesetter';
+        $labels     = $isCopyeditor ? self::COPYEDITING_SUBSTAGES : self::TYPESETTING_SUBSTAGES;
+
+        $isCoordinator = $manuscript->journal
+            && (int) $manuscript->journal->twg_coordinator_id === (int) $user->id;
+        $isAssigned = $assignedId !== null && (int) $assignedId === (int) $user->id;
+
+        if (!$isAssigned && !$isCoordinator) {
+            if ($assignedId === null) {
+                return ['visible' => false, 'reason' => "Not assigned: no {$roleLabel} has been assigned to this manuscript yet."];
+            }
+
+            $who = $assignee
+                ? (trim("{$assignee->first_name} {$assignee->last_name}") ?: 'the assigned member') . " ({$assignee->email})"
+                : "user #{$assignedId}";
+
+            return ['visible' => false, 'reason' => "Wrong account: you are signed in as {$user->email}, but this manuscript's {$roleLabel} is {$who}. Sign in with that account to submit this stage."];
+        }
+
+        $keys = array_keys(self::STAGES);
+        $currentKey = $manuscript->production_stage ?? 'twg_role_assignment';
+        $currentIndex = array_search($currentKey, $keys, true);
+        $currentIndex = $currentIndex === false ? 0 : $currentIndex;
+        $targetIndex = array_search($stageKey, $keys, true);
+
+        if ($currentIndex < $targetIndex) {
+            $currentLabel = self::STAGES[$currentKey] ?? $currentKey;
+
+            return ['visible' => false, 'reason' => "Earlier stage unfinished: this manuscript is still at {$currentLabel} and has not reached " . self::STAGES[$stageKey] . ' yet.'];
+        }
+
+        if ($currentIndex > $targetIndex) {
+            return ['visible' => false, 'reason' => 'Already submitted: this stage is complete and the manuscript has moved on to ' . (self::STAGES[$currentKey] ?? $currentKey) . '.'];
+        }
+
+        if ($substage !== $awaiting) {
+            $label = $labels[$substage] ?? $substage;
+
+            return ['visible' => false, 'reason' => "Already submitted: this stage is currently \"{$label}\", so it has already been passed on."];
+        }
+
+        return ['visible' => true, 'reason' => null];
     }
 
     /**
@@ -177,7 +282,7 @@ class TwgController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
-        abort_unless($journal->twg_coordinator_id === $user->id, 403, 'Only the TWG Coordinator for this journal can view its manuscripts.');
+        abort_unless((int) $journal->twg_coordinator_id === (int) $user->id, 403, 'Only the TWG Coordinator for this journal can view its manuscripts.');
 
         $baseQuery = Manuscript::where('journal_id', $journal->id)
             ->whereIn('stage', ['production', 'publication', 'published']);
@@ -387,14 +492,17 @@ class TwgController extends Controller
 
         $isCoordinatorForJournal =
             $manuscript->journal &&
-            $manuscript->journal->twg_coordinator_id === $user->id;
+            (int) $manuscript->journal->twg_coordinator_id === (int) $user->id;
 
+        // Int-cast on both sides: ids can arrive as strings depending on the
+        // driver / PDO settings, and a strict === would silently lock the
+        // assigned member out of their own stage.
         $isAssignedProductionMember =
-            in_array($user->id, [
+            in_array((int) $user->id, array_map('intval', array_filter([
                 $manuscript->assigned_copyeditor_id,
                 $manuscript->assigned_typesetter_id,
                 $manuscript->assigned_proofreader_id,
-            ], true);
+            ], fn ($id) => $id !== null)), true);
 
         if (!$isCoordinatorForJournal && !$isAssignedProductionMember && !$user->hasRole('eic')) {
             abort(
@@ -403,6 +511,30 @@ class TwgController extends Controller
             );
         }
         
+        // Landing page for assigned copyeditors / typesetters / proofreaders:
+        // the default stage is "TWG Role Assignment", which is a coordinator
+        // screen. Send them to the stage that belongs to their role, as long
+        // as that stage is already unlocked by production_stage.
+        // Anything that is not a TWG workflow stage (e.g. the manuscript's overall
+        // stage 'production' from an old link) falls back to the current stage.
+        if (!array_key_exists((string) $stage, self::STAGES)) {
+            $stage = null;
+        }
+
+        $requestedStage = $stage ?? ($manuscript->production_stage ?? 'twg_role_assignment');
+
+        if (!$isCoordinatorForJournal
+            && !$user->hasRole('eic')
+            && $isAssignedProductionMember
+            && $requestedStage === 'twg_role_assignment'
+        ) {
+            [$ownStage, $ownStageUnlocked] = $this->memberStageFor($manuscript, $user);
+
+            if ($ownStage && $ownStageUnlocked) {
+                return redirect()->route('twg.manuscripts.stage', [$manuscript, $ownStage]);
+            }
+        }
+
         $manuscript->load([
             'journal',
             'user',
@@ -413,7 +545,7 @@ class TwgController extends Controller
             'assignedProofreader',
             'issues',
             'publicationIssue',
-            'mlPredictions',
+            'mlPredictions', 'stageSchedules'
         ]);
 
         $eicNote = $manuscript->feedbacks
@@ -462,10 +594,12 @@ class TwgController extends Controller
         $copyeditingSubstageLabel = self::COPYEDITING_SUBSTAGES[$copyeditingSubstage] ?? 'Awaiting Copyeditor';
 
         $isAssignedCopyeditor = $isAssignedProductionMember &&
-            $user->id === $manuscript->assigned_copyeditor_id;
+            $manuscript->assigned_copyeditor_id !== null &&
+            (int) $user->id === (int) $manuscript->assigned_copyeditor_id;
 
         $isAssignedProofreader = $isAssignedProductionMember &&
-            $user->id === $manuscript->assigned_proofreader_id;
+            $manuscript->assigned_proofreader_id !== null &&
+            (int) $user->id === (int) $manuscript->assigned_proofreader_id;
 
         $copyeditingHistory = $manuscript->feedbacks
             ->where('role_type', 'twg')
@@ -474,6 +608,18 @@ class TwgController extends Controller
             ->values();
 
         $copyeditedFile = $manuscript->getLatestFile('copyedited');
+
+        // The file passed to the Copyeditor: the latest endorsed (is_selected)
+        // 'manuscript' / 'revision' file, falling back to the latest of either type.
+        $sourceCandidates = $manuscript->files
+            ->whereIn('file_type', ['manuscript', 'revision']);
+        $copyeditingSourceFile = $sourceCandidates
+            ->where('is_selected', true)
+            ->sortByDesc(fn ($f) => [(int) $f->version, (int) $f->id])
+            ->first()
+            ?? $sourceCandidates
+                ->sortByDesc(fn ($f) => [(int) $f->version, (int) $f->id])
+                ->first();
 
         $copyeditorNote = $manuscript->feedbacks
             ->where('role_type', 'twg')
@@ -512,7 +658,8 @@ class TwgController extends Controller
         $typesettingSubstageLabel = self::TYPESETTING_SUBSTAGES[$typesettingSubstage] ?? 'Awaiting Typesetter';
 
         $isAssignedTypesetter = $isAssignedProductionMember &&
-            $user->id === $manuscript->assigned_typesetter_id;
+            $manuscript->assigned_typesetter_id !== null &&
+            (int) $user->id === (int) $manuscript->assigned_typesetter_id;
 
         $typesettingHistory = $manuscript->feedbacks
             ->where('role_type', 'twg')
@@ -520,13 +667,9 @@ class TwgController extends Controller
             ->sortByDesc('created_at')
             ->values();
 
-        $copyeditedFileForTypesetting = in_array($manuscript->production_stage, [
-            'typesetting_layout_review',
-            'final_proof_generation',
-            'ready_for_publication',
-        ], true)
-            ? $manuscript->getLatestFile('copyedited')
-            : null;
+        // Always the latest copyedited file, regardless of stage or whether a
+        // typeset file already exists - this is the file passed to the Typesetter.
+        $copyeditedFileForTypesetting = $copyeditedFile;
 
         $typesetFile = $manuscript->getLatestFile('typeset');
 
@@ -608,11 +751,17 @@ class TwgController extends Controller
             return $member;
         });
 
+        $copyeditingFormState = $this->passOnFormState($manuscript, $user, 'copyeditor');
+        $typesettingFormState = $this->passOnFormState($manuscript, $user, 'typesetter');
+
         return view(
             $viewName,
             compact(
                 'manuscript',
                 'stage',
+                'copyeditingFormState',
+                'typesettingFormState',
+                'copyeditingSourceFile',
                 'twgMembers',
                 'eicNote',
                 'productionFiles',
@@ -661,7 +810,7 @@ class TwgController extends Controller
     ) {
         if (
             !$manuscript->journal ||
-            $manuscript->journal->twg_coordinator_id !== Auth::id()
+            (int) $manuscript->journal->twg_coordinator_id !== (int) Auth::id()
         ) {
             abort(403, 'Only the assigned TWG Coordinator can assign roles.');
         }
@@ -681,9 +830,14 @@ class TwgController extends Controller
             'typesetting_note'        => 'nullable|string|max:2000',
             'proofreading_note'       => 'nullable|string|max:2000',
         ], [
+            'assigned_copyeditor_id.required' => 'Please select a copyeditor for this manuscript.',
             'assigned_copyeditor_id.in'  => 'Selected copyeditor is not on this journal\'s TWG roster.',
+            'assigned_typesetter_id.required' => 'Please select a typesetter for this manuscript.',
             'assigned_typesetter_id.in'  => 'Selected typesetter is not on this journal\'s TWG roster.',
             'assigned_proofreader_id.in' => 'Selected proofreader is not on this journal\'s TWG roster.',
+            'copyediting_note.max'        => 'Copyediting notes must not exceed 2000 characters.',
+            'typesetting_note.max'        => 'Typesetting notes must not exceed 2000 characters.',
+            'proofreading_note.max'       => 'Proofreading notes must not exceed 2000 characters.',
         ]);
 
         if (!is_null($manuscript->assigned_copyeditor_id)) {
@@ -838,9 +992,10 @@ class TwgController extends Controller
         $user = Auth::user();
 
         $isCoordinator = $manuscript->journal &&
-            $manuscript->journal->twg_coordinator_id === $user->id;
+            (int) $manuscript->journal->twg_coordinator_id === (int) $user->id;
 
-        $isAssignedCopyeditor = $user->id === $manuscript->assigned_copyeditor_id;
+        $isAssignedCopyeditor = $manuscript->assigned_copyeditor_id !== null
+            && (int) $user->id === (int) $manuscript->assigned_copyeditor_id;
         $currentSubstage = $manuscript->copyediting_substage ?? 'awaiting_copyeditor';
 
         $authorFeedback = $manuscript->feedbacks
@@ -970,6 +1125,15 @@ class TwgController extends Controller
                 ->with('success', 'Manuscript returned to the Copyeditor with your notes.');
         }
 
+        if ($action === 'start_review' && $manuscript->journal?->twgCoordinator) {
+            $manuscript->journal->twgCoordinator->notify(
+                new ManuscriptNotification(
+                    "Manuscript {$manuscript->reference_no} is ready for your copyediting review.",
+                    route('twg.manuscripts.stage', [$manuscript, 'copyediting_review'])
+                )
+            );
+        }
+
         if ($nextSubstage === 'pending_author' && $manuscript->user) {
             $manuscript->user->notify(
                 new ManuscriptNotification(
@@ -1093,9 +1257,10 @@ class TwgController extends Controller
         $user = Auth::user();
 
         $isCoordinator = $manuscript->journal &&
-            $manuscript->journal->twg_coordinator_id === $user->id;
+            (int) $manuscript->journal->twg_coordinator_id === (int) $user->id;
 
-        $isAssignedTypesetter = $user->id === $manuscript->assigned_typesetter_id;
+        $isAssignedTypesetter = $manuscript->assigned_typesetter_id !== null
+            && (int) $user->id === (int) $manuscript->assigned_typesetter_id;
         $currentSubstage = $manuscript->typesetting_substage ?? 'awaiting_typesetter';
 
         $transitions = [

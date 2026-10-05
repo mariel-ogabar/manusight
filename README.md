@@ -237,6 +237,27 @@ manusight2/
 
 ---
 
+### Timeline monitoring and alerts (Phases 3-4)
+
+`php artisan timeline:monitor` (hourly) caches every stage's status and runs the alert engine. Alerts never change a date.
+
+- **Who is told:** `RecipientResolver` maps each alert type to author / reviewer / editor / EIC / TWG coordinator / publication director from existing relations.
+- **Escalation:** overdue stages (and silent reviewers) climb the ladder in `config/timeline.php` (`TIMELINE_ESCALATION_DAYS`, default `0,1,3,5`). Each rung notifies once; same-day re-runs are silent.
+- **Channels:** INFO alerts are in-app only; WARNING and above also send mail.
+- **Lifecycle:** each recipient has their own unread / read / acknowledged / resolved state (`POST /alerts/{id}/read|acknowledge|resolve`). Resolve returns 422 while the condition still exists; the monitor auto-resolves cleared alerts.
+- **Retired:** `manuscripts:check-deadlines` is no longer scheduled (it re-notified authors daily). The monitor sends one revision reminder per level.
+
+**First deploy / rollout**
+
+1. Set `TIMELINE_NOTIFY=false`, run `php artisan timeline:backfill`, then `php artisan timeline:adopt-backlog` (records current conditions as alerts without notifying anyone).
+2. Set `TIMELINE_NOTIFY=true`. `TIMELINE_MAX_NOTIFICATIONS_PER_RUN` (default 50) caps one run; anything held back goes out on later runs.
+
+**Server requirements** (not in `deploy/`; verify on the host): a cron entry `* * * * * php /path/to/artisan schedule:run` for the hourly monitor, and mail configured (`MAIL_MAILER`). Alert notifications are sent inline, so a queue worker is not required for them.
+
+Demo data: `php artisan db:seed --class=TimelineMonitoringDemoSeeder` (one manuscript per scenario, no emails sent).
+
+---
+
 ## 🚧 Status & Remaining Work
 
 As of this write-up, the core editorial workflow (submission → review → revision → copyediting → typesetting → production → publication) and the notification infrastructure are implemented. Two objectives are still in progress:

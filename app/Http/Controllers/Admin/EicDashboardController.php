@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Journal;
 use App\Models\Manuscript;
 use App\Models\MlPrediction;
 use App\Models\User;
@@ -20,9 +21,15 @@ class EicDashboardController extends Controller
 
     public function index()
     {
-        $manuscripts = Manuscript::with(['user', 'journal'])->latest()->get();
+        // Only the journals this user is the EIC of. (The view used to fall back to ALL journals.)
+        $eicJournalIds = Journal::where('eic_id', Auth::id())->pluck('id')->all();
 
-        return view('eic.dashboard', compact('manuscripts'));
+        $manuscripts = Manuscript::with(['user', 'journal'])
+            ->whereIn('journal_id', $eicJournalIds)
+            ->latest()
+            ->get();
+
+        return view('eic.dashboard', compact('manuscripts', 'eicJournalIds'));
     }
 
     public function show(Manuscript $manuscript, $stage = null, $round = null)
@@ -58,7 +65,7 @@ class EicDashboardController extends Controller
             return redirect()->route('eic.manuscripts.stage', ['manuscript' => $manuscript->id, 'stage' => $targetStage]);
         }
         
-        $manuscript->load(['journal', 'files', 'feedbacks', 'assignedEditor', 'reviews.reviewer', 'publicationIssue', 'mlPredictions']);
+        $manuscript->load(['journal', 'files', 'feedbacks', 'assignedEditor', 'reviews.reviewer', 'publicationIssue', 'mlPredictions', 'stageSchedules']);
 
         $currentRound = $manuscript->current_round ?? 1;
         $round = $round ? (int)$round : $currentRound;
@@ -105,6 +112,11 @@ class EicDashboardController extends Controller
             'remarks' => 'nullable|string|max:1000',
             'deadline' => 'nullable|date',
             'eic_feedback_file' => 'nullable|file|mimes:pdf,docx|max:10240',
+            'selected_files' => 'required_if:decision,approve|array|min:1',
+        ], [
+            'eic_feedback_file.mimes' => 'File must be a PDF or DOCX document.',
+            'eic_feedback_file.max' => 'File may not be greater than 10MB.',
+            'selected_files.required_if' => 'Please select at least one file to proceed in peer review stage.',
         ]);
 
         $nextStage = match ($request->decision) {
@@ -179,6 +191,12 @@ class EicDashboardController extends Controller
                 ->latest()
                 ->first()
                 ?->update(['actual_days' => $actualDays]);
+
+            rescue(function () use ($manuscript, $actualDays) {
+                $scheduler = app(\App\Services\TimelineScheduler::class);
+                $scheduler->markStarted($manuscript, 'initial_assessment', $manuscript->created_at);
+                $scheduler->markCompleted($manuscript, 'initial_assessment', now(), (float) $actualDays);
+            });
         }
 
         if ($manuscript->user_id) {
@@ -227,6 +245,9 @@ class EicDashboardController extends Controller
             $manuscript->update(['peer_review_started_at' => now()]);
         }
 
+        rescue(fn () => app(\App\Services\TimelineScheduler::class)->markStarted($manuscript, 'peer_review'));
+        rescue(fn () => app(\App\Services\Monitoring\StageMonitor::class)->refreshSafely($manuscript));
+
         $editor = User::findOrFail($request->editor_id);
 
         $editor->notify(new ManuscriptNotification(
@@ -246,8 +267,15 @@ class EicDashboardController extends Controller
             'remarks' => 'nullable|string|max:2000',
             'selected_file_ids' => 'required_if:decision,accept|array',
             'deadline' => 'nullable|date',
-            'revision_files.*' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
+            'revision_file.*' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
             'include_annotations' => 'nullable|boolean',
+        ], [
+            'decision.required' => 'Please select a final decision.',
+            'decision.in' => 'The selected decision is invalid.',
+            'selected_file_ids.required_if' => 'Please select at least one file for production.',
+            'revision_file.*.file' => 'The uploaded item must be a valid file.',
+            'revision_file.*.mimes' => 'Files must be a PDF, DOC, or DOCX document.',
+            'revision_file.*.max' => 'File size must not exceed 10MB.',
         ]);
 
         $filePaths = [];
@@ -255,16 +283,17 @@ class EicDashboardController extends Controller
 
         if ($request->hasFile('revision_files')) {
             foreach ($request->file('revision_files') as $file) {
-                $originalName = $file->getClientOriginalName();
-                
-                $path = $file->storeAs(
-                    "manuscripts/{$manuscript->id}/feedback", 
-                    time() . '_' . $originalName, 
-                    'public'
-                );
-                
-                $extension = strtolower($file->getClientOriginalExtension());
-                $pdfPreviewPaths[] = ($extension === 'pdf') ? $path : null; 
+                if ($file->isValid()) {
+                    $originalName = $file->getClientOriginalName();
+                    
+                    $path = $file->storeAs(
+                        "manuscripts/{$manuscript->id}/feedback", 
+                        time() . '_' . $originalName, 
+                        'public'
+                    );
+                    
+                    $filePaths[] = $path;
+                }
             }
         }
 
@@ -290,6 +319,15 @@ class EicDashboardController extends Controller
 
         $remarks = $request->remarks ?? 'Final decision processed.';
 
+        $finalFilePath = null;
+
+        if (!empty($request->selected_file_ids)) {
+            $finalFilePath = json_encode($request->selected_file_ids);
+        } elseif (!empty($filePaths)) {
+            $finalFilePath = json_encode($filePaths);
+            $finalPdfPreviewPath = json_encode($pdfPreviewPaths);
+        }
+
         EditorialFeedback::create([
             'manuscript_id' => $manuscript->id,
             'user_id' => Auth::id(),
@@ -300,8 +338,7 @@ class EicDashboardController extends Controller
             'deadline' => $request->deadline,
             'round' => $manuscript->current_round,
             'include_annotations' => $request->has('include_annotations'),
-            'file_path' => !empty($request->selected_file_ids) ? json_encode($request->selected_file_ids) : (!empty($filePaths) ? json_encode($filePaths) : null),
-            'pdf_preview_path' => !empty($pdfPreviewPaths) ? json_encode($pdfPreviewPaths) : null,
+            'file_path' => $finalFilePath,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -331,6 +368,9 @@ class EicDashboardController extends Controller
                 ->where('stage', 'peer_review')
                 ->first()
                 ?->update(['actual_days' => $actualPeerReviewDays]);
+
+            rescue(fn () => app(\App\Services\TimelineScheduler::class)
+                ->markCompleted($manuscript, 'peer_review', now(), (float) $actualPeerReviewDays));
         }
 
         if (in_array($request->decision, ['minor_revision', 'major_revision'])) {
@@ -359,6 +399,20 @@ class EicDashboardController extends Controller
                 'reviewer_count' => $reviewerCount,
             ]);
         }
+
+        // Timeline: Revision exists only when the EIC asks for one. Accept skips it;
+        // minor/major un-skips it (re-opening it if this is a second revision round).
+        rescue(function () use ($manuscript, $request) {
+            $scheduler = app(\App\Services\TimelineScheduler::class);
+
+            if ($request->decision === 'accept') {
+                $scheduler->skipStage($manuscript, 'revision', true, Auth::user());
+            } elseif (in_array($request->decision, ['minor_revision', 'major_revision'], true)) {
+                $scheduler->reopenStage($manuscript, 'revision', Auth::user());
+                $scheduler->skipStage($manuscript, 'revision', false, Auth::user());
+                $scheduler->markStarted($manuscript, 'revision');
+            }
+        });
 
         $editorMessages = [
             'accept'         => "Manuscript {$manuscript->reference_no} ({$manuscript->title}) was accepted by the EIC and is proceeding to TWG endorsement.",
@@ -405,6 +459,8 @@ class EicDashboardController extends Controller
         $request->validate([
             'decision'      => 'required|in:endorse,endorse_with_comments,not_endorse',
             'justification' => 'required_if:decision,not_endorse|nullable|string|max:2000',
+        ], [
+            'justification.required_if' => 'Please state the reason for sending back the manuscript.',
         ]);
 
         EditorialFeedback::create([
@@ -445,6 +501,13 @@ class EicDashboardController extends Controller
         }
 
         $manuscript->update(['stage' => 'production']);
+
+        // Production starts when the EIC endorses and the manuscript enters production.
+        if (is_null($manuscript->production_started_at)) {
+            $manuscript->update(['production_started_at' => now()]);
+        }
+
+        rescue(fn () => app(\App\Services\TimelineScheduler::class)->markStarted($manuscript, 'production'));
 
         try {
             // The production row is normally created (and given an early RF-4

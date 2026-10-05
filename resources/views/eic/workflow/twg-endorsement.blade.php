@@ -241,6 +241,17 @@
                     @csrf
                     <input type="hidden" name="decision" value="endorse">
 
+                    @if ($errors->any())
+                        <div class="mx-6 mt-4 p-4 bg-red-50 border border-red-200 rounded-2xl text-red-700 text-xs font-medium space-y-1">
+                            <p class="font-bold">Please fix the following errors:</p>
+                            <ul class="list-disc list-inside space-y-0.5">
+                                @foreach ($errors->all() as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
+
                     <div class="p-6 overflow-y-auto flex-1 space-y-4">
                         <p class="text-xs font-normal text-gray-700">
                             This forwards the selected files above to the TWG Coordinator and moves the manuscript into production.

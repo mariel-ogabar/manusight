@@ -71,7 +71,7 @@
                                         <div>
                                             <div class="flex items-center space-x-2">
                                                 <a href="{{ route('manuscripts.preview', [$manuscript->id, $file->id]) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 text-xs hover:underline">
-                                                    {{ $file->originalname ?: basename($file->file_path) }}
+                                                    {{ $file->original_name ?: basename($file->file_path) }}
                                                 </a>
                                                 <span class="px-2 py-0.5 text-[10px] font-bold bg-gray-200 text-gray-700 rounded uppercase">{{ str_replace('_', ' ', $file->file_type) }}</span>
                                             </div>
@@ -117,6 +117,17 @@
                               class="space-y-5">
 
                             @csrf
+
+                            @if ($errors->any())
+                                <div class="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium space-y-1">
+                                    <p class="font-bold">Please fix the following errors:</p>
+                                    <ul class="list-disc list-inside space-y-0.5">
+                                        @foreach ($errors->all() as $error)
+                                            <li>{{ $error }}</li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            @endif
 
                             <p class="text-xs text-gray-500 -mt-1">
                                 Select one Copyeditor, one Typesetter, and an optional Proofreader below. A member can be selected for multiple roles.
@@ -322,11 +333,11 @@
                             @endif
                         @else
                             @php
-                                $isCopyeditor = Auth::id() ===$manuscript->assignedCopyeditor?->id;
-                                $isTypesetter = Auth::id() ===$manuscript->assignedTypesetter?->id;
-                                $isProofreader = Auth::id() ===$manuscript->assignedProofreader?->id;
+                                $isCopyeditor = $manuscript->assigned_copyeditor_id !== null && (int) Auth::id() === (int) $manuscript->assigned_copyeditor_id;
+                                $isTypesetter = $manuscript->assigned_typesetter_id !== null && (int) Auth::id() === (int) $manuscript->assigned_typesetter_id;
+                                $isProofreader = $manuscript->assigned_proofreader_id !== null && (int) Auth::id() === (int) $manuscript->assigned_proofreader_id;
 
-                                $myRoleTitle =$isCopyeditor ? 'Copyeditor' : ($isTypesetter ? 'Typesetter' : ($isProofreader ? 'Proofreader' : 'TWG Member'));
+                                $myRoleTitle = $isCopyeditor ? 'Copyeditor' : ($isTypesetter ? 'Typesetter' : ($isProofreader ? 'Proofreader' : 'TWG Member'));
                                 $myNote = $isCopyeditor ? $copyeditingNote : ($isTypesetter ? $typesettingNote : null);
                             @endphp
 

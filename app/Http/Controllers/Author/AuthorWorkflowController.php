@@ -107,11 +107,11 @@ class AuthorWorkflowController extends Controller
             }
         }
 
-        $manuscript->load(['journal', 'files', 'feedbacks', 'reviews', 'mlPredictions']);
+        $manuscript->load(['journal', 'files', 'feedbacks', 'reviews', 'mlPredictions', 'stageSchedules']);
 
-        // 🟢 MALINIS NA FILTERS BASE SA STAGE AT ROUND LAMANG
-       $revisionFiles = \App\Models\ManuscriptFile::where('manuscript_id', $manuscript->id)
+        $revisionFiles = \App\Models\ManuscriptFile::where('manuscript_id', $manuscript->id)
             ->where('version', '>', 1)
+            
             ->when($stage === 'initial_assessment', function($query) {
                 $query->where(function($q) {
                     $q->whereNull('round_assigned')->orWhere('round_assigned', 0);
@@ -315,6 +315,9 @@ class AuthorWorkflowController extends Controller
         $request->validate([
             'decision' => 'required|in:approve,needs_revision',
             'remarks'  => 'nullable|string|max:2000',
+        ], [
+            'decision.required' => 'Please select a decision.',
+            'remarks.max' => 'Remarks cannot exceed 2000 characters.',
         ]);
 
         $isApproval = $request->decision === 'approve';
@@ -418,7 +421,17 @@ class AuthorWorkflowController extends Controller
             ]);
 
             // Kalkulahin at i-save ang actual production days para sa ML dataset
-            $actualDays = round($manuscript->created_at->diffInDays(now(), true), 2);
+            // Production runs from endorsement (production_started_at) to this approval.
+            // Manuscripts that entered production before that column existed keep the
+            // old created_at-based measurement.
+            $productionStart = $manuscript->production_started_at ?? $manuscript->created_at;
+            $actualDays = round($productionStart->diffInDays(now(), true), 2);
+
+            // Publication starts at final-proof approval.
+            $manuscript->update([
+                'production_completed_at' => now(),
+                'publication_started_at'  => $manuscript->publication_started_at ?? now(),
+            ]);
             
             $manuscript->update([
                 'actual_production_days' => $actualDays,
@@ -429,6 +442,12 @@ class AuthorWorkflowController extends Controller
                 ->latest()
                 ->first()
                 ?->update(['actual_days' => $actualDays]);
+
+            rescue(function () use ($manuscript, $actualDays) {
+                $scheduler = app(\App\Services\TimelineScheduler::class);
+                $scheduler->markCompleted($manuscript, 'production', now(), (float) $actualDays);
+                $scheduler->markStarted($manuscript, 'publication');
+            });
 
             if ($manuscript->journal && $manuscript->journal->twgCoordinator) {
                 $manuscript->journal->twgCoordinator->notify(new ManuscriptNotification(
@@ -478,9 +497,12 @@ class AuthorWorkflowController extends Controller
         ]);
 
         $manuscript->update([
-            'stage'   => 'peer_review',
-            'license' => $request->license,
+            'stage'                  => 'peer_review',
+            'license'                => $request->license,
+            'agreement_confirmed_at' => now(),
         ]);
+
+        rescue(fn () => app(\App\Services\Monitoring\StageMonitor::class)->refreshSafely($manuscript));
 
         $eics = User::role('eic')->get();
 

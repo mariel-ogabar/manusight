@@ -16,11 +16,15 @@
     // Per-role access: Coordinator/EIC can click through to every unlocked stage.
     $twgUser = auth()->user();
     $isCoordinatorForJournal = $manuscript->journal
-        && $manuscript->journal->twg_coordinator_id === $twgUser->id;
+        && (int) $manuscript->journal->twg_coordinator_id === (int) $twgUser->id;
     $isPrivilegedViewer = $isCoordinatorForJournal || $twgUser->hasRole('eic');
 
-    $isAssignedCopyeditor = $twgUser->id === $manuscript->assigned_copyeditor_id;
-    $isAssignedTypesetterUser = $twgUser->id === $manuscript->assigned_typesetter_id;
+    $isAssignedCopyeditor = $manuscript->assigned_copyeditor_id !== null
+        && (int) $twgUser->id === (int) $manuscript->assigned_copyeditor_id;
+    $isAssignedTypesetterUser = $manuscript->assigned_typesetter_id !== null
+        && (int) $twgUser->id === (int) $manuscript->assigned_typesetter_id;
+    $isAssignedProofreaderUser = $manuscript->assigned_proofreader_id !== null
+        && (int) $twgUser->id === (int) $manuscript->assigned_proofreader_id;
 @endphp
  
 <!-- Manuscript Header & Metadata na may Shadow at Walang Accent Border sa Kaliwa -->
@@ -83,6 +87,7 @@
                 $hasStageAccess = $isPrivilegedViewer || match($key) {
                     'copyediting_review'        => $isAssignedCopyeditor,
                     'typesetting_layout_review' => $isAssignedTypesetterUser,
+                    'final_proof_generation'    => $isAssignedProofreaderUser,
                     default                     => false,
                 };
 

@@ -88,7 +88,18 @@
                 
                 <!-- LEFT COLUMN (2/3 width) -->
                 <div class="lg:col-span-2 space-y-6">
-                    
+
+                    @if ($errors->any())
+                        <div class="p-4 bg-red-50 border border-red-200 rounded-2xl text-red-700 text-xs font-medium space-y-1">
+                            <p class="font-bold">Please fix the following errors:</p>
+                            <ul class="list-disc list-inside space-y-0.5">
+                                @foreach ($errors->all() as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
+                            
                     <!-- 1. FILES FOR REVIEW -->
                     <div class="bg-white p-6 shadow sm:rounded-2xl border border-gray-200 space-y-4 border-l-4 border-l-[#11244E]">
                         <div class="border-b pb-3 flex justify-between items-center">
@@ -369,7 +380,7 @@
 
                             <input type="hidden" name="feedback_stage" value="revision_recommendation">
                             <input type="hidden" name="round" value="{{ $manuscript->current_round }}">
-
+                            
                             <div>
                                 <label class="block text-xs font-bold text-gray-700 mb-1">Decision *</label>
                                 <select name="editor_recommendation" 
@@ -448,6 +459,12 @@
                 <form action="{{ route('editor.manuscripts.post-revision', $manuscript) }}" method="POST" class="space-y-4">
                     @csrf
                     <input type="hidden" name="action_type" value="second_round_review">
+
+                    @if ($errors->has('selected_files'))
+                        <div class="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium">
+                            {{ $errors->first('selected_files') }}
+                        </div>
+                    @endif
 
                     <div class="space-y-2">
                         <label class="block text-xs font-bold text-gray-700">Select files below to send them for the next round of review *</label>

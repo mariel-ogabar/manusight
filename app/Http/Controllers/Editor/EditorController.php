@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Editor;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -78,7 +79,7 @@ class EditorController extends Controller
             'keywords',
             'reviews.reviewer',
             'reviews.attachments',
-            'mlPredictions'
+            'mlPredictions', 'stageSchedules'
         ]);
 
         $currentRound = $manuscript->current_round ?? 1;
@@ -321,6 +322,7 @@ class EditorController extends Controller
             'review_due_date' => 'required|date|after_or_equal:response_due_date',
             'message' => 'required|string',
         ], [
+            'reviewer_ids.required' => 'Select at least one reviewer.',
             'reviewer_ids.max' => 'The number of selected reviewers cannot exceed the reviewers limit (:max).',
             'reviewer_ids.*.in' => 'One or more selected users are not reviewers.',
         ]);
@@ -497,7 +499,7 @@ class EditorController extends Controller
             */
 
         return redirect()->route('editor.manuscripts.stage', [$manuscript, 'peer_review_progress', $targetRound])
-                         ->with('success', 'Reviewers successfully assigned and notified.');
+                         ->with('success', 'Reviewers successfully invited and notified.');
     }
 
     public function cancelReviewer(Request $request, Manuscript $manuscript, User $reviewer)
@@ -505,6 +507,8 @@ class EditorController extends Controller
         $request->validate([
             'reason' => 'required|string',
             'round' => 'required|integer',
+        ], [
+            'reason.required' => 'Please provide a reason for cancelling the reviewer.',
         ]);
 
         $targetRound = $request->input('round');
@@ -559,7 +563,10 @@ class EditorController extends Controller
     {
         $request->validate([
             'editor_recommendation' => 'required|in:accept,minor_revision,major_revision,decline',
-            'editor_comments' => 'nullable|string',
+            'editor_comments' => 'required|string',
+        ], [
+            'editor_recommendation.required' => 'Please select a recommendation.',
+            'editor_comments.required' => 'Please provide a summary or notes for the EIC.',
         ]);
 
         $stageToSave = $request->input('feedback_stage');
@@ -581,6 +588,47 @@ class EditorController extends Controller
 
         return redirect()->route('editor.manuscripts.stage', [$manuscript, $redirectRoute])
                          ->with('success', 'Recommendation successfully submitted to the Editor-in-Chief.');
+    }
+
+    /**
+     * "Send Reminder" for an invited reviewer who has not answered. Rate-limited
+     * per (manuscript, reviewer) by timeline.reminder_cooldown_hours.
+     */
+    public function remindReviewer(Request $request, Manuscript $manuscript, User $reviewer)
+    {
+        abort_unless(
+            $manuscript->assigned_editor_id === Auth::id() || Auth::user()->hasRole('publication_director'),
+            403,
+            'Only the assigned editor can remind a reviewer.'
+        );
+
+        $round = (int) ($request->input('round') ?: ($manuscript->current_round ?? 1));
+
+        $pivot = DB::table('manuscript_reviewer')
+            ->where('manuscript_id', $manuscript->id)
+            ->where('reviewer_id', $reviewer->id)
+            ->where('round', $round)
+            ->first();
+
+        if (! $pivot || $pivot->status !== 'invited') {
+            return back()->with('error', 'This reviewer has no pending invitation to remind.');
+        }
+
+        $hours = max(1, (int) config('timeline.reminder_cooldown_hours', 24));
+        $key   = "reviewer-reminder:{$manuscript->id}:{$reviewer->id}:{$round}";
+
+        if (! Cache::add($key, now()->toIso8601String(), now()->addHours($hours))) {
+            return back()->with('error', "A reminder was already sent to {$reviewer->name} in the last {$hours} hours.");
+        }
+
+        $due = $pivot->response_due_date ? \Carbon\Carbon::parse($pivot->response_due_date)->format('F d, Y') : 'the response due date';
+
+        $reviewer->notify(new ManuscriptNotification(
+            "Reminder: please respond to the review invitation for manuscript {$manuscript->reference_no} ({$manuscript->title}). Response was due {$due}.",
+            route('reviewer.manuscripts.show', $manuscript->id)
+        ));
+
+        return back()->with('success', "Reminder sent to {$reviewer->name}.");
     }
 
     public function updateReviewerDeadline(Request $request, Manuscript $manuscript, User $reviewer)
@@ -625,7 +673,8 @@ class EditorController extends Controller
                 'selected_files' => 'required|array|min:1',
                 'selected_files.*' => 'exists:manuscript_files,id'
             ], [
-                'selected_files.required' => 'Please select at least one file to proceed with the next round.'
+                'selected_files.required' => 'Please select at least one file to proceed with the next review round.',
+                'selected_files.min' => 'Please select at least one file to proceed with the next review round.',
             ]);
 
             // 1. Kunin ang kasalukuyang round at dagdagan ng 1

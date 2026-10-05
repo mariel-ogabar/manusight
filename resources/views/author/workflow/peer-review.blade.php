@@ -5,7 +5,10 @@
         </h2>
     </x-slot>
 
-    <div class="max-w-7xl mx-auto w-full py-6 px-4 sm:px-6 lg:px-8 space-y-6" x-data="{ openUploadModal: false }">
+    <div class="max-w-7xl mx-auto w-full py-6 px-4 sm:px-6 lg:px-8 space-y-6" 
+     x-data="{ 
+         openUploadModal: {{ $errors->has('files') || $errors->has('files.*') || $errors->has('author_message') ? 'true' : 'false' }} 
+     }">
     
     <a href="{{ route('dashboard') }}" class="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#11244E] transition-colors mb-2">
         <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -373,6 +376,17 @@
             <form action="{{ route('author.manuscripts.upload-revision', $manuscript) }}" method="POST" enctype="multipart/form-data" class="space-y-4" onsubmit="return confirm('Are you sure you want to submit this revision? This action is final.');">
                 @csrf
 
+                @if ($errors->any())
+                        <div class="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium space-y-1">
+                            <p class="font-bold">Please fix the following errors:</p>
+                            <ul class="list-disc list-inside space-y-0.5">
+                                @foreach ($errors->all() as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
+
                 <!-- File Type and File Input Row -->
                 <div class="p-4 bg-gray-50 rounded-xl border border-gray-200 grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
                     <div>
@@ -453,7 +467,6 @@
     <script>
         function revisionUpload() {
             return {
-                openUploadModal: false,
                 selectedType: '',
                 filesList: [],
                 addFile() {

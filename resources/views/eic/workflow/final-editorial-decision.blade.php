@@ -75,7 +75,13 @@
             ?? $manuscript->files->first();
     @endphp
 
-    <div class="max-w-7xl mx-auto w-full py-6 px-4 sm:px-6 lg:px-8 space-y-6 font-sans text-xs" x-data="{ openAcceptModal: false, openRevisionModal: false, openRejectModal: false, revisionType: 'minor_revision' }">
+    <div class="max-w-7xl mx-auto w-full py-6 px-4 sm:px-6 lg:px-8 space-y-6 font-sans text-xs" 
+     x-data="{ 
+         openAcceptModal: {{ $errors->has('selected_file_ids') ? 'true' : 'false' }}, 
+         openRevisionModal: {{ $errors->has('revision_files.*') || ($errors->has('remarks') && old('decision') !== 'accept' && old('decision') !== 'reject') ? 'true' : 'false' }}, 
+         openRejectModal: {{ $errors->has('remarks') && old('decision') === 'reject' ? 'true' : 'false' }}, 
+         revisionType: '{{ old('decision', 'minor_revision') }}' 
+     }">
         
         <a href="{{ route('eic.journals.manuscripts', $manuscript->journal_id) }}" class="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#11244E] transition-colors mb-2">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -221,56 +227,82 @@
                                     @endif
 
                                     @if($eicFeedback->file_path)
-                                        @php
-                                            $decodedData = json_decode($eicFeedback->file_path, true);
-                                            $fileItems = is_array($decodedData) ? $decodedData : [$eicFeedback->file_path];
-                                            
-                                            $decodedPreviews = json_decode($eicFeedback->pdf_preview_path ?? '', true);
-                                            $previewItems = is_array($decodedPreviews) ? $decodedPreviews : [$eicFeedback->pdf_preview_path];
+        @php
+            $decodedData = json_decode($eicFeedback->file_path, true);
+            $fileItems = is_array($decodedData) ? $decodedData : [$eicFeedback->file_path];
+            
+            // Alamin kung ang laman ay IDs o actual paths
+            $isIdList = !empty($fileItems) && ctype_digit((string)$fileItems[0]);
+            
+            // Kung ID list (galing sa Accept modal), kunin ang mga file records mula sa database
+            $productionAttachedFiles = $isIdList ? \App\Models\ManuscriptFile::whereIn('id', $fileItems)->get() : collect();
+        @endphp
 
-                                            $isIdList = !empty($fileItems) && ctype_digit((string)$fileItems[0]);
-                                        @endphp
+        <div class="mt-3 pt-3 border-t border-gray-200 space-y-2">
+            <span class="text-[10px] font-bold text-gray-700 uppercase tracking-wider block">Attached File/s:</span>
+            <div class="space-y-2">
+                {{-- A. Kung ito ay mga file IDs galing sa Accept modal --}}
+                @if($isIdList)
+                    @foreach($productionAttachedFiles as $prodFile)
+                        <div class="p-3 border border-gray-200 rounded-xl flex items-center justify-between bg-white shadow-2xs">
+                            <div class="flex items-center space-x-2.5">
+                                <div class="text-indigo-600 bg-indigo-50 p-2 rounded-lg">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                                </div>
+                                <span class="font-semibold text-gray-900 text-xs">{{ $prodFile->original_name ?: basename($prodFile->file_path) }}</span>
+                            </div>
 
-                                        @if(!$isIdList)
-                                            <div class="mt-3 pt-3 border-t border-gray-200 space-y-2">
-                                                <span class="text-[10px] font-bold text-gray-700 uppercase tracking-wider block">Attached File/s:</span>
-                                                <div class="space-y-2">
-                                                    @foreach($fileItems as $index => $path)
-                                                        @php
-                                                            $currentPreviewPath = $previewItems[$index] ?? $path;
-                                                            $fileDisplayName = basename($path);
-                                                            if (strpos($fileDisplayName, '_') !== false) {
-                                                                $fileDisplayName = substr($fileDisplayName, strpos($fileDisplayName, '_') + 1);
-                                                            }
-                                                        @endphp
-                                                        <div class="p-3 border border-gray-200 rounded-xl flex items-center justify-between bg-white shadow-2xs">
-                                                            <div class="flex items-center space-x-2.5">
-                                                                <div class="text-indigo-600 bg-indigo-50 p-2 rounded-lg">
-                                                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                                                                </div>
-                                                                <span class="font-semibold text-gray-900 text-xs">{{ $fileDisplayName }}</span>
-                                                            </div>
+                            <div class="flex items-center space-x-3">
+                                <a href="{{ route('manuscripts.preview', [$manuscript->id, $prodFile->id]) }}" class="text-gray-400 hover:text-indigo-600 transition" title="Preview File">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                    </svg>
+                                </a>
+                                <a href="{{ Storage::url($prodFile->file_path) }}" class="text-gray-400 hover:text-gray-600 transition" title="Download File">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                                    </svg>
+                                </a>
+                            </div>
+                        </div>
+                    @endforeach
+                {{-- B. Kung ito ay mga direct file paths (galing sa Revision/Reject modals) --}}
+                @else
+                    @foreach($fileItems as $index => $path)
+                        @php
+                            $fileDisplayName = basename($path);
+                            if (strpos($fileDisplayName, '_') !== false) {
+                                $fileDisplayName = substr($fileDisplayName, strpos($fileDisplayName, '_') + 1);
+                            }
+                        @endphp
+                        <div class="p-3 border border-gray-200 rounded-xl flex items-center justify-between bg-white shadow-2xs">
+                            <div class="flex items-center space-x-2.5">
+                                <div class="text-indigo-600 bg-indigo-50 p-2 rounded-lg">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                                </div>
+                                <span class="font-semibold text-gray-900 text-xs">{{ $fileDisplayName }}</span>
+                            </div>
 
-                                                            <div class="flex items-center space-x-3">
-                                                                <a href="{{ route('manuscripts.preview', [$manuscript->id, $eicFeedback->id]) }}?type=feedback" class="text-gray-400 hover:text-indigo-600 transition" title="Preview File">
-                                                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-                                                                    </svg>
-                                                                </a>
-
-                                                                <a href="{{ Storage::url($path) }}" class="text-gray-400 hover:text-gray-600 transition" title="Download File">
-                                                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
-                                                                    </svg>
-                                                                </a>
-                                                            </div>
-                                                        </div>
-                                                    @endforeach
-                                                </div>
-                                            </div>
-                                        @endif
-                                    @endif
+                            <div class="flex items-center space-x-3">
+                                <a href="{{ route('manuscripts.preview', [$manuscript->id, $eicFeedback->id]) }}?type=feedback&index={{ $loop->index }}" class="text-gray-400 hover:text-indigo-600 transition" title="Preview File">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                    </svg>
+                                </a>
+                                <a href="{{ Storage::url($path) }}" class="text-gray-400 hover:text-gray-600 transition" title="Download File">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                                    </svg>
+                                </a>
+                            </div>
+                        </div>
+                    @endforeach
+                @endif
+            </div>
+        </div>
+    @endif
                                 </div>
                             @empty
                                 <div class="p-6 text-center text-xs font-normal text-gray-700 bg-gray-50 rounded-xl border border-dashed border-gray-200">
@@ -667,6 +699,17 @@
                     @csrf
                     <input type="hidden" name="decision" value="accept">
 
+                    @if ($errors->any())
+                        <div class="mx-6 mt-4 p-4 bg-red-50 border border-red-200 rounded-2xl text-red-700 text-xs font-medium space-y-1">
+                            <p class="font-bold">Please fix the following errors:</p>
+                            <ul class="list-disc list-inside space-y-0.5">
+                                @foreach ($errors->all() as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
+
                     <div class="p-6 overflow-y-auto flex-1 space-y-3">
                         <div>
                             <label class="block text-xs font-semibold text-gray-700 mb-1">Decision Letter *</label>
@@ -732,9 +775,20 @@
                     <button @click="openRevisionModal = false" class="text-gray-400 hover:text-gray-600">✕</button>
                 </div>
 
-                <form id="revision-form" action="{{ route('eic.manuscripts.final-decision', $manuscript) }}" method="POST" enctype="multipart/form-data" class="flex flex-col flex-1 overflow-hidden">
+                <form id="revision-form" action="{{ route('eic.manuscripts.final-decision', $manuscript) }}" method="POST" enctype="multipart/form-data" @submit="syncFilesToForm()" class="flex flex-col flex-1 overflow-hidden">
                     @csrf
                     <input type="hidden" name="decision" x-model="revisionType">
+
+                    @if ($errors->any())
+                        <div class="mx-6 mt-4 p-4 bg-red-50 border border-red-200 rounded-2xl text-red-700 text-xs font-medium space-y-1">
+                            <p class="font-bold">Please fix the following errors:</p>
+                            <ul class="list-disc list-inside space-y-0.5">
+                                @foreach ($errors->all() as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
 
                     <div class="p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 overflow-y-auto flex-1">
                         <!-- Left Column (Notes & Deadline): 5 cols out of 12 -->
@@ -839,6 +893,17 @@
                 <form action="{{ route('eic.manuscripts.final-decision', $manuscript) }}" method="POST" class="flex flex-col flex-1 overflow-hidden">
                     @csrf
                     <input type="hidden" name="decision" value="reject">
+
+                    @if ($errors->any())
+                        <div class="mx-6 mt-4 p-4 bg-red-50 border border-red-200 rounded-2xl text-red-700 text-xs font-medium space-y-1">
+                            <p class="font-bold">Please fix the following errors:</p>
+                            <ul class="list-disc list-inside space-y-0.5">
+                                @foreach ($errors->all() as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
 
                     <div class="p-6 overflow-y-auto flex-1 space-y-4">
                         <div>
