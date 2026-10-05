@@ -4,7 +4,7 @@ A journal editorial management platform built on **Laravel 11**, using **Tailwin
 
 ---
 
-## 📑 Table of Contents
+## 📑 Table of Contents:
 - [📋 Project Overview](#-project-overview)
 - [🎓 Course Information](#-course-information)
 - [✨ Project Features](#-project-features)
