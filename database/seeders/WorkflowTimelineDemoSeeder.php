@@ -9,11 +9,15 @@ use App\Models\ScheduleAdjustment;
 use App\Models\ScheduleAlert;
 use App\Models\StageSchedule;
 use App\Services\Alerts\AlertService;
+use App\Services\MlPredictionService;
 use App\Services\Monitoring\StageMonitor;
 use App\Services\TimelineScheduler;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Gives the 19 manuscripts created by WorkflowDemoSeeder a full timeline, so the
@@ -38,6 +42,15 @@ use Illuminate\Support\Facades\DB;
  * (see profiles()). Day numbers are relative to the submission date and the submission
  * is dated relative to today, so every in-progress stage is still live whenever this runs.
  *
+ * ML estimates: when the FastAPI ML service is configured (services.ml_service.url) and answers
+ * /health, each stage's estimate comes from the real early models, fired once per manuscript
+ * through MlPredictionService (the same predict*Early() calls ManuscriptController::store()
+ * makes at submission). If the service is not configured or not reachable, or a single call
+ * leaves predicted_days empty, the hard-coded demo estimate (ESTIMATES / the profile's 'est')
+ * is used and the row is tagged 'demo_v1'. Works the same locally and on a deployed app:
+ *
+ *   php artisan db:seed --class=WorkflowTimelineDemoSeeder --force
+ *
  * Safe to re-run: it rebuilds the timeline of these manuscripts from scratch (dates are
  * relative to today, so a refresh keeps them current) and touches nothing else. Nobody is
  * emailed. Run it after WorkflowDemoSeeder; DatabaseSeeder already does.
@@ -54,12 +67,12 @@ class WorkflowTimelineDemoSeeder extends Seeder
     ];
 
     /**
-     * Synthetic ML estimates in StageSchedule::STAGES order:
+     * Fallback ML estimates (used when the ML service is unavailable) in StageSchedule::STAGES order:
      * initial assessment, peer review, revision, production, publication.
      */
     private const ESTIMATES = [3, 14, 7, 21, 5];
 
-    public function run(TimelineScheduler $scheduler, StageMonitor $monitor, AlertService $alerts): void
+    public function run(TimelineScheduler $scheduler, StageMonitor $monitor, AlertService $alerts, MlPredictionService $ml): void
     {
         $profiles   = $this->profiles();
         $manuscripts = Manuscript::whereIn('title', array_keys($profiles))->get()->keyBy('title');
@@ -77,12 +90,18 @@ class WorkflowTimelineDemoSeeder extends Seeder
         $previousMode   = config('timeline.scheduling_mode');
         config(['timeline.notify' => false, 'timeline.scheduling_mode' => 'auto']);
 
+        $useMl = $this->mlServiceAvailable();
+        $this->command?->info($useMl
+            ? 'WorkflowTimelineDemoSeeder: ML service reachable, firing the early models once per manuscript.'
+            : 'WorkflowTimelineDemoSeeder: ML service not configured or unreachable, using the demo estimates.');
+
         $built = [];
+        $fromMl = 0;
 
         try {
             foreach ($profiles as $title => $profile) {
                 if ($manuscript = $manuscripts->get($title)) {
-                    $this->build($scheduler, $manuscript, $profile);
+                    $fromMl += $this->build($scheduler, $manuscript, $profile, $useMl ? $ml : null);
                     $built[] = $manuscript;
                 }
             }
@@ -99,6 +118,28 @@ class WorkflowTimelineDemoSeeder extends Seeder
         $missing = count($profiles) - count($built);
         $this->command?->info('WorkflowTimelineDemoSeeder: timelines built for ' . count($built) . ' manuscripts'
             . ($missing > 0 ? " ({$missing} expected demo manuscripts not found)." : '.'));
+        $this->command?->info("WorkflowTimelineDemoSeeder: {$fromMl} of " . (count($built) * count(self::STEPS)) . ' stage estimates came from the ML service.');
+    }
+
+    /**
+     * True when the ML service is configured and answers /health. Checked once up front so an
+     * offline service costs one short timeout, not one per prediction call.
+     */
+    private function mlServiceAvailable(): bool
+    {
+        $url = rtrim((string) config('services.ml_service.url'), '/');
+
+        if ($url === '') {
+            return false;
+        }
+
+        try {
+            return Http::timeout(max(5, (int) config('services.ml_service.timeout', 3)))->get($url . '/health')->successful();
+        } catch (Throwable $e) {
+            Log::warning('WorkflowTimelineDemoSeeder: ML service /health check failed, using demo estimates.', ['error' => $e->getMessage()]);
+
+            return false;
+        }
     }
 
     /**
@@ -108,7 +149,8 @@ class WorkflowTimelineDemoSeeder extends Seeder
      *   ia / pr / rev / prod / pub
      *        [start day, end day] relative to submission; end = null means the stage is
      *        running; 'skip' means the stage will not happen; absent means not reached yet
-     *   est  optional ML estimates (same order as ESTIMATES) for variance variety
+     *   est  optional fallback ML estimates (same order as ESTIMATES) for variance variety;
+     *        only used when the ML service is unavailable
      *
      * Running stages stay inside their scheduled duration so these manuscripts do not
      * pile up in the Overdue / At Risk tiles. A stage that is waiting on somebody (no editor
@@ -202,7 +244,7 @@ class WorkflowTimelineDemoSeeder extends Seeder
 
     // ------------------------------------------------------------------
 
-    private function build(TimelineScheduler $scheduler, Manuscript $manuscript, array $profile): void
+    private function build(TimelineScheduler $scheduler, Manuscript $manuscript, array $profile, ?MlPredictionService $ml): int
     {
         $this->reset($manuscript);
 
@@ -216,7 +258,8 @@ class WorkflowTimelineDemoSeeder extends Seeder
         $manuscript->refresh();
 
         // ml_predictions must exist before initialize(): the schedule copies its estimates from them.
-        $this->predictions($manuscript, $profile, $estimates, $day);
+        // Returns the final predicted_days per stage (model output, or the demo fallback).
+        [$predicted, $fromMl] = $this->predictions($manuscript, $profile, $estimates, $day, $ml);
 
         $scheduler->initialize($manuscript, $submitted);
 
@@ -246,7 +289,9 @@ class WorkflowTimelineDemoSeeder extends Seeder
             }
         }
 
-        $manuscript->forceFill($timestamps + $this->predictedColumns($estimates))->saveQuietly();
+        $manuscript->forceFill($timestamps + $this->predictedColumns($predicted))->saveQuietly();
+
+        return $fromMl;
     }
 
     /** Wipe the timeline of one manuscript so a re-run rebuilds it against today's date. */
@@ -259,22 +304,100 @@ class WorkflowTimelineDemoSeeder extends Seeder
         MlPrediction::where('manuscript_id', $manuscript->id)->delete();
     }
 
-    private function predictions(Manuscript $manuscript, array $profile, array $estimates, callable $day): void
+    /**
+     * Creates the five ml_predictions rows the way ManuscriptController::store() does (placeholder
+     * row, then one predict*Early() call) and returns [predicted_days per stage in STAGES order,
+     * number of stages that came from the ML service]. With no service, or when a call leaves
+     * predicted_days empty, the demo estimate is written and tagged demo_v1.
+     *
+     * @return array{0: array<int, float>, 1: int}
+     */
+    private function predictions(Manuscript $manuscript, array $profile, array $estimates, callable $day, ?MlPredictionService $ml): array
     {
-        foreach (array_keys(StageSchedule::STAGES) as $i => $stage) {
-            $step = $profile[self::STEPS[$stage]] ?? null;
-            $done = is_array($step) && $step[1] !== null;
+        $manuscript->loadMissing('subjectArea');
 
-            MlPrediction::create([
+        $early = [
+            'initial_assessment' => [MlPrediction::RF1_MODEL_VERSION, 'predictInitialAssessment'],
+            'peer_review'        => [MlPrediction::RF2_EARLY_MODEL_VERSION, 'predictPeerReviewEarly'],
+            'revision'           => [MlPrediction::RF3_EARLY_MODEL_VERSION, 'predictRevisionEarly'],
+            'production'         => ['rf4_early_v1', 'predictProductionEarly'],
+            'publication'        => ['rf5_early_v1', 'predictPublicationEarly'],
+        ];
+
+        $predicted = [];
+        $fromMl    = 0;
+
+        foreach (array_keys(StageSchedule::STAGES) as $i => $stage) {
+            $step        = $profile[self::STEPS[$stage]] ?? null;
+            $done        = is_array($step) && $step[1] !== null;
+            $predictedAt = $day(is_array($step) ? $step[0] : 0);
+
+            [$placeholderVersion, $method] = $early[$stage];
+
+            $prediction = MlPrediction::create([
                 'manuscript_id'  => $manuscript->id,
                 'stage'          => $stage,
-                'model_version'  => 'demo_v1',
-                'input_features' => ['source' => 'WorkflowTimelineDemoSeeder'],
-                'predicted_days' => $estimates[$i],
+                'model_version'  => $ml ? $placeholderVersion : 'demo_v1',
+                'input_features' => $ml
+                    ? $this->featuresFor($stage, $manuscript)
+                    : ['source' => 'WorkflowTimelineDemoSeeder'],
+                'predicted_days' => $ml ? null : $estimates[$i],
                 'actual_days'    => $done ? $this->inclusiveDays($step[0], $step[1]) : null,
-                'predicted_at'   => $day(is_array($step) ? $step[0] : 0),
+                'predicted_at'   => $predictedAt,
             ]);
+
+            if ($ml) {
+                // Fired once, on a fresh row. Fails safe: on any error predicted_days stays null.
+                $ml->{$method}($prediction);
+                $prediction->refresh();
+
+                if ($prediction->predicted_days !== null) {
+                    $fromMl++;
+
+                    // The service stamps predicted_at = now(); put the submission-relative date back.
+                    // Builder update on purpose: no model events, so no extra history entry.
+                    MlPrediction::whereKey($prediction->id)->update(['predicted_at' => $predictedAt]);
+                } else {
+                    $prediction->forceFill([
+                        'model_version'  => 'demo_v1',
+                        'input_features' => ['source' => 'WorkflowTimelineDemoSeeder'],
+                        'predicted_days' => $estimates[$i],
+                    ])->saveQuietly();
+                }
+            }
+
+            $predicted[$i] = (float) ($prediction->predicted_days ?? $estimates[$i]);
         }
+
+        return [$predicted, $fromMl];
+    }
+
+    /** Same input_features ManuscriptController::store() stores for each early model. */
+    private function featuresFor(string $stage, Manuscript $manuscript): array
+    {
+        $features = [
+            'subject_area' => $manuscript->subjectArea->name ?? null,
+            'page_count'   => $manuscript->page_count,
+        ];
+
+        if ($stage !== 'initial_assessment') {
+            return $features;
+        }
+
+        // RF-1 also takes the EIC's workload and average assessment time.
+        $eicId = $manuscript->journal?->eic_id;
+
+        if (! $eicId) {
+            return ['subject_area' => $features['subject_area'], 'eic_workload' => 0, 'avg_eic_duration' => null];
+        }
+
+        return [
+            'subject_area'     => $features['subject_area'],
+            'eic_workload'     => Manuscript::where('stage', 'initial_assessment')
+                ->whereHas('journal', fn ($q) => $q->where('eic_id', $eicId))->count(),
+            'avg_eic_duration' => Manuscript::whereHas('journal', fn ($q) => $q->where('eic_id', $eicId))
+                ->whereNotNull('actual_initial_assessment_days')->avg('actual_initial_assessment_days'),
+        ];
     }
 
     private function inclusiveDays(int $start, int $end): float
@@ -306,12 +429,12 @@ class WorkflowTimelineDemoSeeder extends Seeder
         };
     }
 
-    private function predictedColumns(array $estimates): array
+    private function predictedColumns(array $predicted): array
     {
         return [
-            'predicted_initial_assessment_days' => $estimates[0],
-            'predicted_production_days'         => $estimates[3],
-            'predicted_publication_days'        => $estimates[4],
+            'predicted_initial_assessment_days' => $predicted[0],
+            'predicted_production_days'         => $predicted[3],
+            'predicted_publication_days'        => $predicted[4],
         ];
     }
 }
