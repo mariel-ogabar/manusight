@@ -66,6 +66,12 @@ class TimelineScheduler
         }
     }
 
+    /** True when the EIC sets every date by hand (config timeline.scheduling_mode = manual). */
+    public static function isManual(): bool
+    {
+        return config('timeline.scheduling_mode', 'manual') === 'manual';
+    }
+
     public static function roundDays(float|int|string $days): int
     {
         $rounded = (int) round((float) $days);
@@ -98,6 +104,11 @@ class TimelineScheduler
             $predictions = $manuscript->mlPredictions()->get()->keyBy('stage');
             $baselines   = HistoricalBaseline::all()->keyBy('stage');
 
+            // Manual mode: no dates are invented. The rows exist (with the ML estimate
+            // as a suggested duration) and the EIC schedules each stage on a calendar.
+            // An explicit $startDate (seeders, backfill) still lays dates out.
+            $layoutDates = ! self::isManual() || $startDate !== null;
+
             $cursor = CarbonImmutable::parse(
                 ($startDate ?? $manuscript->created_at ?? now())->toDateString()
             );
@@ -119,11 +130,12 @@ class TimelineScheduler
                     'position'              => $position,
                     'ml_estimated_duration' => $ml,
                     'scheduled_duration'    => $duration,
-                    'scheduled_start_date'  => $cursor->toDateString(),
-                    'scheduled_end_date'    => $end->toDateString(),
-                    // Frozen at creation; extensions never rewrite these.
-                    'original_scheduled_duration' => $duration,
-                    'original_scheduled_end_date' => $end->toDateString(),
+                    'scheduled_start_date'  => $layoutDates ? $cursor->toDateString() : null,
+                    'scheduled_end_date'    => $layoutDates ? $end->toDateString() : null,
+                    // Frozen at creation; extensions never rewrite these. In manual mode
+                    // they are frozen when the EIC first sets the dates (see setDates()).
+                    'original_scheduled_duration' => $layoutDates ? $duration : null,
+                    'original_scheduled_end_date' => $layoutDates ? $end->toDateString() : null,
                 ]));
 
                 $cursor = $end->addDay();
@@ -266,6 +278,138 @@ class TimelineScheduler
         app(\App\Services\Monitoring\StageMonitor::class)->refreshSafely($manuscript);
 
         return $row;
+    }
+
+    /**
+     * MANUAL SCHEDULING: the EIC picks a stage's start and end date on a calendar.
+     * Both dates are inclusive; the duration is derived from them. Nothing else
+     * is moved. A stage cannot start before the previous scheduled stage ends or
+     * end on/after the day the next one starts (a completed stage counts by its
+     * ACTUAL end), so the dates always stay in workflow order.
+     */
+    public function setDates(
+        Manuscript $manuscript,
+        string $stage,
+        CarbonInterface $startDate,
+        CarbonInterface $endDate,
+        ?User $actor = null,
+        ?string $reason = null,
+    ): ScheduleResult {
+        $result = DB::transaction(function () use ($manuscript, $stage, $startDate, $endDate, $actor, $reason) {
+            $rows   = $this->loadRows($manuscript, true);
+            $target = $this->requireRow($rows, $stage);
+
+            if ($target->isCompleted()) {
+                throw ScheduleException::stageCompleted($stage);
+            }
+            if ($target->is_skipped) {
+                throw ScheduleException::stageSkipped($stage);
+            }
+            if ($target->is_locked) {
+                throw ScheduleException::stageLocked($stage);
+            }
+
+            $start = $this->date($startDate);
+            $end   = $this->date($endDate);
+
+            if ($end->lt($start)) {
+                throw ScheduleException::endBeforeStart();
+            }
+
+            $duration = (int) $start->diffInDays($end) + 1;
+
+            if ($duration < self::MIN_DURATION || $duration > self::MAX_DURATION) {
+                throw ScheduleException::invalidDuration(self::MIN_DURATION, self::MAX_DURATION);
+            }
+
+            $this->assertInOrder($rows, $target, $start, $end);
+
+            $previous = [
+                'duration' => $target->scheduled_duration,
+                'start'    => $target->scheduled_start_date?->toDateString(),
+                'end'      => $target->scheduled_end_date?->toDateString(),
+            ];
+
+            if ($previous['start'] === $start->toDateString() && $previous['end'] === $end->toDateString()) {
+                return new ScheduleResult(false, false);
+            }
+
+            $update = [
+                'scheduled_duration'         => $duration,
+                'scheduled_start_date'       => $start->toDateString(),
+                'scheduled_end_date'         => $end->toDateString(),
+                'manual_adjusted_duration'   => $duration,
+                'is_manually_adjusted'       => true,
+            ];
+
+            // The first time dates are set is the original plan; later edits never rewrite it.
+            if ($target->original_scheduled_end_date === null) {
+                $update['original_scheduled_end_date'] = $end->toDateString();
+                $update['original_scheduled_duration'] = $duration;
+            }
+
+            $target->update($update);
+
+            $this->audit($manuscript, $stage, ScheduleAdjustment::ACTION_MANUAL_ADJUST, $actor, [
+                'previous_duration' => $previous['duration'],
+                'new_duration'      => $duration,
+                'previous_start'    => $previous['start'],
+                'previous_end'      => $previous['end'],
+                'new_start'         => $start->toDateString(),
+                'new_end'           => $end->toDateString(),
+                'reason'            => $reason,
+            ]);
+
+            return new ScheduleResult(true, false, [[
+                'stage'             => $stage,
+                'is_target'         => true,
+                'previous_duration' => $previous['duration'],
+                'new_duration'      => $duration,
+                'previous_start'    => $previous['start'],
+                'previous_end'      => $previous['end'],
+                'new_start'         => $start->toDateString(),
+                'new_end'           => $end->toDateString(),
+                'shift_days'        => $previous['end'] ? (int) CarbonImmutable::parse($previous['end'])->diffInDays($end, false) : null,
+                'unlocked'          => false,
+            ]]);
+        });
+
+        app(\App\Services\Monitoring\StageMonitor::class)->refreshSafely($manuscript);
+
+        return $result;
+    }
+
+    /** Keep a manually chosen range between the stage before it and the stage after it. */
+    private function assertInOrder(Collection $rows, StageSchedule $target, CarbonImmutable $start, CarbonImmutable $end): void
+    {
+        $before = $rows->filter(fn (StageSchedule $r) => $r->position < $target->position && ! $r->is_skipped)
+            ->sortByDesc('position');
+
+        foreach ($before as $prev) {
+            $prevEnd = $prev->isCompleted() ? $prev->actual_end_date : $prev->scheduled_end_date;
+            if ($prevEnd === null) {
+                continue; // that stage has no dates yet, nothing to compare with
+            }
+            $prevEnd = $this->date($prevEnd);
+            if ($start->lte($prevEnd)) {
+                throw ScheduleException::startsBeforePreviousEnds($target->stage, $prev->stage, $prevEnd->format('M j, Y'));
+            }
+            break; // the nearest dated earlier stage is the only one that matters
+        }
+
+        $after = $rows->filter(fn (StageSchedule $r) => $r->position > $target->position && ! $r->is_skipped && ! $r->isCompleted())
+            ->sortBy('position');
+
+        foreach ($after as $next) {
+            if ($next->scheduled_start_date === null) {
+                continue;
+            }
+            $nextStart = $this->date($next->scheduled_start_date);
+            if ($end->gte($nextStart)) {
+                throw ScheduleException::endsAfterNextStarts($target->stage, $next->stage, $nextStart->format('M j, Y'));
+            }
+            break;
+        }
     }
 
     public function lock(Manuscript $manuscript, string $stage, ?User $actor = null, ?string $reason = null): StageSchedule
@@ -613,6 +757,24 @@ class TimelineScheduler
         $plan      = [];
         $conflicts = [];
         $cursor    = null;
+
+        // Manual mode: dates never cascade. Only a stage whose duration is being
+        // changed moves, and only its own end date (start stays where the EIC put it).
+        if (self::isManual()) {
+            foreach ($rows as $stage => $row) {
+                $start    = $row->scheduled_start_date ? $this->date($row->scheduled_start_date) : null;
+                $end      = $row->scheduled_end_date ? $this->date($row->scheduled_end_date) : null;
+                $duration = $durations[$stage] ?? $row->scheduled_duration;
+
+                if (array_key_exists($stage, $durations) && $start) {
+                    $end = $start->addDays($duration - 1);
+                }
+
+                $plan[$stage] = ['start' => $start, 'end' => $end, 'duration' => $duration];
+            }
+
+            return [$plan, []];
+        }
 
         foreach ($rows as $stage => $row) {
             $start = $row->scheduled_start_date ? $this->date($row->scheduled_start_date) : null;

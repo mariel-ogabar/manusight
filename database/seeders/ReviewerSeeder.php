@@ -286,13 +286,6 @@ class ReviewerSeeder extends Seeder
                 $user->assignRole($reviewerRole);
             }
 
-            if ($journal && Schema::hasTable('journal_staff')) {
-                DB::table('journal_staff')->updateOrInsert(
-                    ['journal_id' => $journal->id, 'user_id' => $user->id, 'role' => 'reviewer'],
-                    ['created_at' => now(), 'updated_at' => now()]
-                );
-            }
-
             // Reviewer Profile 
             if (Schema::hasTable('reviewer_profiles')) {
                 $profileColumns = Schema::getColumnListing('reviewer_profiles');

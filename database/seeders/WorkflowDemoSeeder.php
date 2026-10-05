@@ -121,6 +121,21 @@ class WorkflowDemoSeeder extends Seeder
         $this->twgCopyeditor = User::where('email', 'twgcopyeditor@manusight.test')->firstOrFail();
         $this->twgTypesetter = User::where('email', 'twgtypesetter@manusight.test')->firstOrFail();
 
+        // The EIC dashboard, timeline permissions and alerts all key off journals.eic_id / twg_coordinator_id,
+        // not the journal_staff roster. Without these the demo EIC cannot see or schedule the demo manuscripts.
+        $this->journal->forceFill(['eic_id' => $this->eic->id, 'twg_coordinator_id' => $this->twgCoordinator->id])->save();
+
+        // Re-running db:seed on a database that already has the demo manuscripts used to crash on the
+        // unique reference_no and stop every seeder after this one. Skip instead.
+        $prefix = $this->journal->ref_prefix ?? 'ARJIT';
+        $year   = $this->journal->ref_year ?? $this->journal->doi_year ?? 2026;
+        $digits = (int) ($this->journal->ref_digits ?? 3);
+        $first  = "{$prefix}-{$year}-" . str_pad('1', $digits, '0', STR_PAD_LEFT);
+        if (Manuscript::where('reference_no', $first)->exists()) {
+            $this->command?->warn('WorkflowDemoSeeder: demo manuscripts already exist, skipping. Use migrate:fresh --seed for a clean reseed.');
+            return;
+        }
+
         // 3. Patakbuhin ang 19 stages
         $this->stage01SubmittedAwaitingInitialAssessment();
         $this->stage02InitialAssessmentApproved();

@@ -20,6 +20,9 @@ class DatabaseSeeder extends Seeder
             AuthorSeeder::class,
             DemoUsersSeeder::class,
             WorkflowDemoSeeder::class,
+            WorkflowTimelineDemoSeeder::class,
+            TimelineMonitoringDemoSeeder::class,
+            NeedsAttentionDemoSeeder::class,
         ]);
     }
 }

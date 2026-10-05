@@ -240,8 +240,10 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
         // TIMELINE: the EIC controls the scheduled timeline. Role middleware is not
         // enough on its own; TimelineController also requires journal->eic_id === auth id.
         Route::prefix('/manuscripts/{manuscript}/timeline')->name('manuscripts.timeline.')->group(function () {
+            Route::post('/initialize', [EicTimelineController::class, 'initializeSchedule'])->name('initialize');
             Route::get('/{stage}/preview', [EicTimelineController::class, 'preview'])->name('preview');
             Route::post('/{stage}/adjust', [EicTimelineController::class, 'adjust'])->name('adjust');
+            Route::post('/{stage}/dates', [EicTimelineController::class, 'setDates'])->name('dates');
             Route::post('/{stage}/lock', [EicTimelineController::class, 'lock'])->name('lock');
             Route::post('/{stage}/unlock', [EicTimelineController::class, 'unlock'])->name('unlock');
             Route::post('/{stage}/apply-ml', [EicTimelineController::class, 'applyMl'])->name('apply-ml');

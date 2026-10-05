@@ -20,7 +20,50 @@
         </div>
     </div>
 
-    <div x-show="adjust" x-cloak class="rounded-2xl border border-gray-200 bg-gray-50 px-5 py-5 space-y-4">
+    {{-- MANUAL SCHEDULING: the EIC picks the start and end date on a calendar. --}}
+    <template x-if="adjust && cfg.manual">
+        <div class="rounded-2xl border border-gray-200 bg-gray-50 px-5 py-5 space-y-4" data-manual-schedule>
+            <div>
+                <p class="text-sm font-bold text-[#11244E]" x-text="'Schedule ' + adjust.label"></p>
+                <p class="text-[11px] text-gray-500 mt-0.5">Pick the dates on the calendar. No other stage is moved.</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs">
+                <div>
+                    <label for="tl-start" class="block font-semibold text-gray-600 mb-1">Start date</label>
+                    <input id="tl-start" type="date" x-model="adjust.start" :min="adjust.min || null" @change="onStartChange()" class="w-full px-3 py-2 rounded-xl border border-gray-200 focus:border-[#11244E] focus:ring-[#11244E]">
+                </div>
+                <div>
+                    <label for="tl-end" class="block font-semibold text-gray-600 mb-1">End date (deadline)</label>
+                    <input id="tl-end" type="date" x-model="adjust.end" :min="adjust.start || adjust.min || null" :max="adjust.max || null" class="w-full px-3 py-2 rounded-xl border border-gray-200 focus:border-[#11244E] focus:ring-[#11244E]">
+                </div>
+                <div>
+                    <label class="block font-semibold text-gray-600 mb-1">Duration</label>
+                    <p class="px-3 py-2 rounded-xl bg-white border border-gray-200 text-gray-700" x-text="days() ? days() + (days() === 1 ? ' day' : ' days') : '—'"></p>
+                </div>
+                <div>
+                    <label class="block font-semibold text-gray-600 mb-1">ML suggestion</label>
+                    <div class="flex items-center gap-2">
+                        <p class="flex-1 px-3 py-2 rounded-xl bg-white border border-gray-200 text-gray-500" x-text="adjust.ml !== null ? adjust.ml + ' days' : 'None'"></p>
+                        <button type="button" x-show="adjust.ml !== null" @click="useMl()" :disabled="!adjust.start" class="px-2.5 py-2 text-[11px] font-semibold rounded-xl bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:opacity-40 cursor-pointer" title="Set the end date from the ML estimate">Use</button>
+                    </div>
+                </div>
+            </div>
+            <p x-show="adjust.min || adjust.max" class="text-[11px] text-gray-500">
+                <span x-show="adjust.min" x-text="'Earliest start: ' + fmt(adjust.min) + '. '"></span>
+                <span x-show="adjust.max" x-text="'Latest end: ' + fmt(adjust.max) + '.'"></span>
+            </p>
+            <div>
+                <label for="tl-reason" class="block text-xs font-semibold text-gray-600 mb-1">Reason (optional)</label>
+                <input id="tl-reason" type="text" maxlength="255" x-model="adjust.reason" class="w-full px-3 py-2 text-xs rounded-xl border border-gray-200 focus:border-[#11244E] focus:ring-[#11244E]">
+            </div>
+            <div class="flex justify-end gap-2">
+                <button type="button" @click="close()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 cursor-pointer">Cancel</button>
+                <button type="button" @click="submitDates()" :disabled="busy" class="px-4 py-2 text-xs font-semibold rounded-xl bg-[#11244E] text-white hover:bg-[#0c1a3a] disabled:opacity-50 cursor-pointer">Save schedule</button>
+            </div>
+        </div>
+    </template>
+
+    <div x-show="adjust && !cfg.manual" x-cloak class="rounded-2xl border border-gray-200 bg-gray-50 px-5 py-5 space-y-4">
         <p class="text-sm font-bold text-[#11244E]" x-text="'Adjust ' + (adjust ? adjust.label : '')"></p>
         <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs">
             <div>
