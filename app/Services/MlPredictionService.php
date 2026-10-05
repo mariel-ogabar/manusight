@@ -12,14 +12,36 @@ use Throwable;
 class MlPredictionService
 {
 
+    /**
+     * Shared HTTP client for every call to the Python ML service.
+     *
+     * The base URL is set once here, so callers only pass the endpoint
+     * path (e.g. '/predict-peer-review-early'). If the configured URL is
+     * empty or malformed we throw a RuntimeException that includes the
+     * raw value — every caller already wraps this in try/catch, so a bad
+     * config still degrades gracefully (and the log now says exactly what
+     * value Laravel saw instead of Guzzle's generic "URI must include a
+     * scheme and host").
+     */
     private function httpClient()
     {
+        $rawUrl = config('services.ml_service.url');
+        $baseUrl = rtrim(trim((string) $rawUrl), '/');
         $token = config('services.ml_service.admin_token');
-        
-        $client = Http::timeout(config('services.ml_service.timeout', 3));
 
-        if (!empty($token)) {
-            $client->withHeaders(['X-ML-Admin-Token' => $token]);
+        if ($baseUrl === '' || ! filter_var($baseUrl, FILTER_VALIDATE_URL)) {
+            throw new \RuntimeException(
+                'Invalid ML service URL (services.ml_service.url = ' . var_export($rawUrl, true) . ').'
+            );
+        }
+
+        $client = Http::baseUrl($baseUrl)
+            ->timeout((int) config('services.ml_service.timeout', 15))
+            ->acceptJson()
+            ->asJson();
+
+        if (! empty($token)) {
+            $client = $client->withHeaders(['X-ML-Admin-Token' => $token]);
         }
 
         return $client;
@@ -42,7 +64,7 @@ class MlPredictionService
             $status = Cache::get('ml_models_status');
 
             if (! is_array($status) || $status === []) {
-                $response = $this->httpClient()->get(rtrim(config('services.ml_service.url'), '/') . '/models/status');
+                $response = $this->httpClient()->get('/models/status');
 
                 if (! $response->successful() || ! is_array($response->json()) || $response->json() === []) {
                     // Do NOT cache a failure: a brief ML outage must not mark
@@ -116,7 +138,7 @@ class MlPredictionService
         $features = $prediction->input_features ?? [];
 
         try {
-            $response = $this->httpClient()->post(rtrim(config('services.ml_service.url'), '/') . '/predict', [
+            $response = $this->httpClient()->post('/predict', [
                 'subject_area' => $features['subject_area'] ?? null,
                 'eic_workload' => $features['eic_workload'] ?? 0,
                 'avg_eic_duration' => $features['avg_eic_duration'] ?? null,
@@ -170,7 +192,7 @@ class MlPredictionService
         $features = $prediction->input_features ?? [];
 
         try {
-            $response = $this->httpClient()->post(rtrim(config('services.ml_service.url'), '/') . '/predict-production-early', [
+            $response = $this->httpClient()->post('/predict-production-early', [
                 'subject_area' => $features['subject_area'] ?? null,
                 'page_count' => $features['page_count'] ?? null,
             ]);
@@ -225,7 +247,7 @@ class MlPredictionService
         );
 
         try {
-            $response = $this->httpClient()->post(rtrim(config('services.ml_service.url'), '/') . '/predict-production-recalc', $productionFeatures);
+            $response = $this->httpClient()->post('/predict-production-recalc', $productionFeatures);
 
             if (! $response->successful()) {
                 Log::warning('MlPredictionService: /predict-production-recalc returned a non-2xx response.', [
@@ -280,12 +302,7 @@ class MlPredictionService
         $features = $prediction->input_features ?? [];
 
         try {
-            Log::info('ML CONNECTION DEBUG', [
-                'url' => config('services.ml_service.url'),
-                'timeout' => config('services.ml_service.timeout'),
-            ]);
-
-            $response = $this->httpClient()->post(rtrim(config('services.ml_service.url'), '/') . '/predict-peer-review-early', [
+            $response = $this->httpClient()->post('/predict-peer-review-early', [
                 'subject_area' => $features['subject_area'] ?? null,
                 'page_count' => $features['page_count'] ?? null,
             ]);
@@ -349,7 +366,7 @@ class MlPredictionService
         $features = $prediction->input_features ?? [];
 
         try {
-            $response =$this->httpClient()->post(rtrim(config('services.ml_service.url'), '/') . '/predict-revision-early', [
+            $response = $this->httpClient()->post('/predict-revision-early', [
                     'subject_area' => $features['subject_area'] ?? null,
                     'page_count' => $features['page_count'] ?? null,
                 ]);
@@ -425,7 +442,7 @@ class MlPredictionService
         );
 
         try {
-            $response = $this->httpClient()->post(rtrim(config('services.ml_service.url'), '/') . '/predict-revision-recalc', $revisionFeatures);
+            $response = $this->httpClient()->post('/predict-revision-recalc', $revisionFeatures);
 
             if (! $response->successful()) {
                 Log::warning('MlPredictionService: /predict-revision-recalc returned a non-2xx response.', [
@@ -499,7 +516,7 @@ class MlPredictionService
         );
 
         try {
-            $response = $this->httpClient()->post(rtrim(config('services.ml_service.url'), '/') . '/predict-peer-review-recalc', $reviewerFeatures);
+            $response = $this->httpClient()->post('/predict-peer-review-recalc', $reviewerFeatures);
 
             if (! $response->successful()) {
                 Log::warning('MlPredictionService: /predict-peer-review-recalc returned a non-2xx response.', [
@@ -553,7 +570,7 @@ class MlPredictionService
         $features = $prediction->input_features ?? [];
 
         try {
-            $response = $this->httpClient()->post(rtrim(config('services.ml_service.url'), '/') . '/predict-publication-early', [
+            $response = $this->httpClient()->post('/predict-publication-early', [
                     'subject_area' => $features['subject_area'] ?? null,
                     'page_count' => $features['page_count'] ?? null,
                 ]);
@@ -608,7 +625,7 @@ class MlPredictionService
         );
 
         try {
-            $response = $this->httpClient()->post(rtrim(config('services.ml_service.url'), '/') . '/predict-publication-recalc', $publicationFeatures);
+            $response = $this->httpClient()->post('/predict-publication-recalc', $publicationFeatures);
 
             if (! $response->successful()) {
                 Log::warning('MlPredictionService: /predict-publication-recalc returned a non-2xx response.', [

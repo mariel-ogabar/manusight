@@ -36,7 +36,7 @@ return [
     ],
 
     'ml_service' => [
-        'url' => env('ML_SERVICE_URL', 'https://manusight-ml-api-dev-d2cyfsa7gxdzf4a5.eastasia-01.azurewebsites.net'),
+        'url' => env('ML_SERVICE_URL', 'http://127.0.0.1:8001'),
         'timeout' => env('ML_SERVICE_TIMEOUT', 15),
         'export_token' => env('ML_EXPORT_TOKEN'),
         'admin_token' => env('ML_ADMIN_TOKEN'),
