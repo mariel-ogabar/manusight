@@ -150,7 +150,6 @@
                         <th class="py-3 px-4 border-r border-gray-100 whitespace-nowrap">Author</th>
                         <th class="py-3 px-4 border-r border-gray-100 whitespace-nowrap">Current Stage</th>
                         <th class="py-3 px-4 border-r border-gray-100 whitespace-nowrap">Status</th>
-                        <th class="py-3 px-4 border-r border-gray-100 whitespace-nowrap">Timeline</th>
                         <th class="py-3 px-4 border-r border-gray-100 whitespace-nowrap text-center">Last Updated</th>
                         <th class="py-3 px-4 whitespace-nowrap text-center">Action</th>
                     </tr>
@@ -260,9 +259,6 @@
                             </td>
                             <td class="py-4 px-4 border-r border-gray-100">
                                 <div class="font-semibold text-gray-900 line-clamp-1">{{ $manuscript->title }}</div>
-                                @if($manuscript->subtitle)
-                                    <div class="text-[11px] italic text-gray-500 line-clamp-1">{{ $manuscript->subtitle }}</div>
-                                @endif
                             </td>
                             <td class="py-4 px-4 text-gray-600 border-r border-gray-100 whitespace-nowrap">
                                 {{ $manuscript->user->first_name ?? '' }} {{ $manuscript->user->last_name ?? '' }}
@@ -276,23 +272,6 @@
                                 <span class="inline-block px-2.5 py-1 rounded-full font-semibold {{ $statusColor }}">
                                     {{ $statusText }}
                                 </span>
-                            </td>
-                            <td class="py-4 px-4 border-r border-gray-100">
-                                @php
-                                    $tl  = $timeline[$manuscript->id] ?? null;
-                                    $why = $tl ? ($tl['blocked_reason'] ?? ($tl['reasons'][0] ?? null)) : null;
-                                @endphp
-                                @if($tl)
-                                    <span class="inline-block px-2.5 py-1 rounded-full font-semibold {{ $tl['badge'] }}">{{ $tl['label'] }}</span>
-                                    @if($tl['countdown'])
-                                        <div class="mt-1 text-[11px] {{ $tl['countdown_tone'] }}">{{ $tl['countdown'] }}</div>
-                                    @endif
-                                    @if($why)
-                                        <div class="mt-1 text-[11px] italic text-gray-500">{{ $why }}</div>
-                                    @endif
-                                @else
-                                    <span class="text-gray-400">&mdash;</span>
-                                @endif
                             </td>
                             <td class="py-4 px-4 text-gray-500 text-center border-r border-gray-100 whitespace-nowrap">
                                 {{ $manuscript->updated_at ? $manuscript->updated_at->format('Y-m-d') : $manuscript->created_at->format('Y-m-d') }}
@@ -316,7 +295,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="px-5 py-10 text-center text-gray-500">
+                            <td colspan="7" class="px-5 py-10 text-center text-gray-500">
                                 No manuscripts found for this journal.
                             </td>
                         </tr>
