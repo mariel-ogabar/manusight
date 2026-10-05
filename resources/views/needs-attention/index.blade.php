@@ -37,6 +37,7 @@
                         <th class="px-4 py-2">Manuscript</th>
                         <th class="px-4 py-2">Stage</th>
                         <th class="px-4 py-2">Status</th>
+                        <th class="px-4 py-2">Reason</th>
                         <th class="px-4 py-2">Scheduled end</th>
                     </tr>
                 </thead>
@@ -53,10 +54,26 @@
                                     {{ \App\Enums\StageStatus::tryFrom($row->status)?->label() ?? $row->status }}
                                 </span>
                             </td>
+                            <td class="px-4 py-2">
+                                @php $why = $reasons[$row->id] ?? null; @endphp
+                                @if ($why && ($why['lines'] || $why['countdown']))
+                                    @if ($why['countdown'])
+                                        <div class="{{ $why['tone'] }}">{{ $why['countdown'] }}</div>
+                                    @endif
+                                    @foreach ($why['lines'] as $line)
+                                        <div class="text-gray-600">{{ $line }}</div>
+                                    @endforeach
+                                    @if ($why['role'])
+                                        <div class="text-[11px] italic text-gray-400">Waiting on: {{ $why['role'] }}</div>
+                                    @endif
+                                @else
+                                    <span class="text-gray-400">&mdash;</span>
+                                @endif
+                            </td>
                             <td class="px-4 py-2">{{ $row->scheduled_end_date?->format('M d, Y') }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="4" class="px-4 py-8 text-center text-gray-400">Nothing needs attention right now.</td></tr>
+                        <tr><td colspan="5" class="px-4 py-8 text-center text-gray-400">Nothing needs attention right now.</td></tr>
                     @endforelse
                 </tbody>
             </table>
