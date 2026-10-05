@@ -110,10 +110,8 @@ class AuthorWorkflowController extends Controller
         $manuscript->load(['journal', 'files', 'feedbacks', 'reviews', 'mlPredictions', 'stageSchedules']);
 
         $revisionFiles = \App\Models\ManuscriptFile::where('manuscript_id', $manuscript->id)
-            ->where(function($query) use ($manuscript) {
-                $query->where('version', '>', 1)
-                      ->orWhere('created_at', '>', $manuscript->created_at);
-            })
+            ->where('version', '>', 1)
+            
             ->when($stage === 'initial_assessment', function($query) {
                 $query->where(function($q) {
                     $q->whereNull('round_assigned')->orWhere('round_assigned', 0);

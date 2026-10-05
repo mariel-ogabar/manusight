@@ -40,10 +40,14 @@
             }
         } elseif ($user->hasRole('editor')) {
             $backUrl = route('editor.manuscripts.stage', [$manuscript->id, $manuscript->stage ?? 'reviewer-assignment']);
+        } elseif ($user->hasAnyRole(['twg_coordinator', 'twg_member'])) {
+            $backUrl = route('twg.manuscripts.stage', $manuscript->id);
         } elseif ($user->hasRole('publication_director')) {
             $backUrl = route('publication-director.manuscripts.publication-details.edit', $manuscript->id);
-        } else {
+        } elseif ($user->hasRole('eic')) {
             $backUrl = route('eic.manuscripts.stage', [$manuscript->id, $manuscript->stage]);
+        } else {
+            $backUrl = route('dashboard');
         }
     @endphp
 

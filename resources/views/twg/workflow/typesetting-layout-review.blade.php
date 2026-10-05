@@ -130,8 +130,7 @@
                 <!-- LEFT -->
                 <div class="lg:col-span-2 space-y-6">
 
-                    <!-- COPYEDITED FILE -->
-                    @if(!$typesetFile)
+                    <!-- COPYEDITED FILE (always shown - this is the file passed to the Typesetter) -->
                         <div class="bg-white p-6 shadow-xs rounded-2xl border border-gray-200 border-l-4 border-l-[#11244E] space-y-4">
                             <div class="border-b border-gray-100 pb-3">
                                 <h3 class="text-lg font-bold text-gray-900">Copyedited Manuscript</h3>
@@ -149,7 +148,7 @@
                                         <div>
                                             <div class="flex items-center space-x-2">
                                                 <a href="{{ route('manuscripts.preview', [$manuscript->id, $copyeditedFileForTypesetting->id]) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 text-xs hover:underline">
-                                                    {{ $copyeditedFileForTypesetting->originalname ?: basename($copyeditedFileForTypesetting->file_path) }}
+                                                    {{ $copyeditedFileForTypesetting->original_name ?: basename($copyeditedFileForTypesetting->file_path) }}
                                                 </a>
                                                 <span class="px-2 py-0.5 text-[10px] font-bold bg-gray-200 text-gray-700 rounded uppercase">copyedited</span>
                                             </div>
@@ -174,7 +173,6 @@
                                 </div>
                             @endif
                         </div>
-                    @endif
 
                     <!-- TYPESET FILE -->
                     @if($typesetFile && !($isCoordinator && $typesettingSubstage === 'in_review'))
@@ -194,7 +192,7 @@
                                     <div>
                                         <div class="flex items-center space-x-2">
                                             <a href="{{ route('manuscripts.preview', [$manuscript->id, $typesetFile->id]) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 text-xs hover:underline">
-                                                {{ $typesetFile->originalname ?: basename($typesetFile->file_path) }}
+                                                {{ $typesetFile->original_name ?: basename($typesetFile->file_path) }}
                                             </a>
                                             <span class="px-2 py-0.5 text-[10px] font-bold bg-gray-200 text-gray-700 rounded uppercase">typeset</span>
                                         </div>
@@ -225,7 +223,15 @@
                     @endif
 
                     <!-- TYPESETTER: UPLOAD & MARK AS READY -->
-                    @if($isAssignedTypesetter && ($manuscript->production_stage ?? '') === 'typesetting_layout_review' && $typesettingSubstage === 'awaiting_typesetter')
+                    {{-- Amber notice: why the pass-on form is hidden --}}
+                    @if(!$typesettingFormState['visible'] && $typesettingFormState['reason'])
+                        <div class="flex items-start gap-3 px-4 py-3 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs font-medium">
+                            <span class="mt-0.5">⚠️</span>
+                            <span>{{ $typesettingFormState['reason'] }}</span>
+                        </div>
+                    @endif
+
+                    @if($typesettingFormState['visible'])
                         <div class="bg-white p-6 shadow-xs rounded-2xl border border-gray-200 border-l-4 border-l-[#11244E] space-y-4">
 
                             <div class="border-b border-gray-100 pb-3">

@@ -203,10 +203,8 @@
                                 ->first();
 
                             $revisionFiles = \App\Models\ManuscriptFile::where('manuscript_id', $manuscript->id)
-                                ->where(function($query) use ($manuscript) {
-                                    $query->where('version', '>', 1)
-                                        ->orWhere('created_at', '>', $manuscript->created_at);
-                                }) ->get();
+                                ->where('version', '>', 1)
+                                ->get();
                             
                             if ($initialApproval) {
                                 $revisionFiles = $revisionFiles->where('created_at', '<=', $initialApproval->created_at);
