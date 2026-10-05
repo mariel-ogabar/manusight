@@ -9,7 +9,7 @@
 @endphp
 
 <!-- Modal Backdrop -->
-<div id="{{ $modalId }}" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 overflow-y-auto hidden">
+<div id="{{ $modalId }}" class="fixed inset-0 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 overflow-y-auto hidden" style="z-index: 9999;">
     <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-fade-in text-xs text-gray-700">
         
         <!-- Header: Title, Reference No, Status -->
@@ -210,3 +210,12 @@
 
     </div>
 </div>
+
+<script>
+    (function () {
+        var modal = document.getElementById('{{ $modalId }}');
+        if (modal && modal.parentNode !== document.body) {
+            document.body.appendChild(modal);
+        }
+    })();
+</script>
