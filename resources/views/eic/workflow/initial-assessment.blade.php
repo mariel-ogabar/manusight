@@ -52,9 +52,7 @@
                         </div>
 
                         <div class="space-y-3">
-                            @forelse($manuscript->files->filter(function($file) use ($manuscript) {
-                                return $file->version == 1 && $file->created_at->eq($manuscript->created_at);
-                            }) as $file)
+                            @forelse($manuscript->files->where('version', 1) as $file)
                                 <div class="p-4 border border-gray-200 rounded-xl flex items-center justify-between bg-gray-50/50">
                                     <div class="flex items-center space-x-3">
                                         <!-- Removed background container from icon -->

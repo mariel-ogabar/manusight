@@ -63,7 +63,8 @@ export default {
         return {
             documentBuffer: null,
             loading: true,
-            error: false
+            error: false,
+            isSaving: false,
         };
     },
 
@@ -90,7 +91,10 @@ export default {
 
     methods: {
         async saveDocument() {
-            if (this.readOnly) return;
+            if (this.readOnly || this.isSaving) return;
+
+            this.isSaving = true;
+
             try {
                 const buffer = await this.$refs.editorRef?.save();
 
@@ -121,10 +125,14 @@ export default {
             } catch (error) {
                 console.error('Error saving document:', error);
                 alert('Unable to save document.');
+            } finally {
+                setTimeout(() => {
+                    this.isSaving = false;
+                }, 2000);
             }
         }
-    }
-};
+    }    
+}; 
 </script>
 
 <style>
