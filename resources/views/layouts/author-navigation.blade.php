@@ -14,6 +14,11 @@
     <span class="pointer-events-none">Submit Manuscript</span>
 </a>
 
+<a href="{{ route('reports.index') }}" onclick="toggleSidebar();" class="w-full flex items-center gap-3 px-4 py-3 {{ request()->routeIs('reports.*') ? 'bg-[#2A3F68] text-white font-semibold' : 'text-gray-300 hover:bg-white/10 hover:text-white' }} rounded-xl text-sm transition-all duration-200">
+    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+    <span class="pointer-events-none">Reports</span>
+</a>
+
 <a href="{{ route('notifications.index') }}" onclick="toggleSidebar();" class="flex items-center justify-between px-4 py-3 {{ request()->routeIs('notifications.*') ? 'bg-[#2A3F68] text-white font-semibold' : 'text-gray-300 hover:bg-white/10 hover:text-white' }} rounded-xl text-sm transition-all duration-200">
     <div class="flex items-center gap-3 pointer-events-none">
         <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
