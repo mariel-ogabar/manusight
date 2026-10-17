@@ -5,10 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\Manuscript;
 use App\Models\ManuscriptAnnotation;
 use App\Models\ManuscriptFile;
+use App\Models\ManuscriptVersion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class ManuscriptAnnotationController extends Controller
@@ -22,7 +24,8 @@ class ManuscriptAnnotationController extends Controller
             'files',
             'user',
             'feedbacks',
-            'reviews'
+            'reviews',
+            'versions.user'
         ])->findOrFail($manuscriptId);
 
         $mainFile = ManuscriptFile::where(
@@ -76,7 +79,7 @@ class ManuscriptAnnotationController extends Controller
             'annotations',
             'fileNameForUrl'
         ));
-        }
+    }
 
     public function update(Request $request, ManuscriptFile $file)
     {
@@ -99,6 +102,32 @@ class ManuscriptAnnotationController extends Controller
         $manuscript = $file->manuscript;
         $user = Auth::user();
 
+        // DYNAMIC XML EXTRACTOR HELPER
+        $extractSnippet = function($docxBinary) {
+            if (empty($docxBinary) || !class_exists('ZipArchive')) {
+                return 'Updated manuscript text via editor';
+            }
+            $tempFile = tempnam(sys_get_temp_dir(), 'docx_');
+            file_put_contents($tempFile, $docxBinary);
+        
+            $snippet = '';
+            $zip = new \ZipArchive();
+            if ($zip->open($tempFile) === true) {
+                $xml = $zip->getFromName('word/document.xml');
+                $zip->close();
+                if ($xml) {
+                    $dom = new \DOMDocument();
+                    @$dom->loadXML($xml, LIBXML_NOENT | LIBXML_XINCLUDE | LIBXML_NOERROR | LIBXML_NOWARNING);
+                    $snippet = trim($dom->textContent);
+                }
+            }
+            @unlink($tempFile);
+
+            return !empty($snippet) 
+                ? Str::limit(preg_replace('/\s+/', ' ', $snippet), 150) 
+                : 'Updated manuscript text via editor';
+        };
+
         $recentFile = ManuscriptFile::where('manuscript_id', $file->manuscript_id)
             ->where('created_at', '>=', now()->subSeconds(3))
             ->latest('id')
@@ -109,6 +138,16 @@ class ManuscriptAnnotationController extends Controller
             if ($manuscript) {
                 $manuscript->update(['file_path' => $recentFile->file_path]);
             }
+
+            // Record Audit Log for rapid update
+            ManuscriptVersion::create([
+                'manuscript_id'  => $file->manuscript_id,
+                'user_id'        => $user?->id ?? Auth::id(),
+                'content'        => $extractSnippet($content),
+                'version_label'  => 'v' . ($recentFile->version ?? '1.0'),
+                'change_summary' => 'Updated manuscript content via Inline Text Editor (' . $recentFile->original_name . ').',
+            ]);
+
             return response()->json([
                 'success'     => true,
                 'message'     => 'File updated successfully!',
@@ -161,6 +200,15 @@ class ManuscriptAnnotationController extends Controller
                 'remarks'        => 'Updated manuscript content via Inline Text Editor (' . $newOriginalName . ').',
                 'recommendation' => 'content_revised',
             ]);
+
+            // Auto-record Audit Version Log with Dynamic Extracted Content
+            ManuscriptVersion::create([
+                'manuscript_id'  => $manuscript->id,
+                'user_id'        => $user?->id ?? Auth::id(),
+                'content'        => $extractSnippet($content),
+                'version_label'  => 'v' . $nextVersion,
+                'change_summary' => 'Revised manuscript document: ' . $newOriginalName,
+            ]);
         }
 
         return response()->json([
@@ -170,7 +218,7 @@ class ManuscriptAnnotationController extends Controller
             'version'     => $nextVersion,
             'file_name'   => $newOriginalName,
         ]);
-    }
+    } 
 
     /**
      * Show a clean preview of the file.
@@ -233,10 +281,9 @@ class ManuscriptAnnotationController extends Controller
      */
     public function editor(int $manuscriptId, int $fileId): View
     {
-        $manuscript = Manuscript::with(['files', 'user', 'journal'])->findOrFail($manuscriptId);
+        $manuscript = Manuscript::with(['files', 'user', 'journal', 'versions.user'])->findOrFail($manuscriptId);
         $targetFile = ManuscriptFile::where('manuscript_id', $manuscript->id)->findOrFail($fileId);
 
-        // Awtomatikong kunin ang pinakabagong version ng file
         $mainFile = $manuscript->files()
             ->where(function($q) use ($targetFile) {
                 $q->where('file_type', $targetFile->file_type)
@@ -245,6 +292,8 @@ class ManuscriptAnnotationController extends Controller
             })
             ->orderByDesc('version')
             ->first() ?? $targetFile;
+
+        $manuscriptVersions = $manuscript->versions ?? collect();
 
         $user = Auth::user();
 
@@ -295,7 +344,7 @@ class ManuscriptAnnotationController extends Controller
             $initialContent = '<h1>' . htmlspecialchars($manuscript->title ?? 'Manuscript Content') . '</h1><p>Start typing or revising your manuscript content here...</p>';
         }
 
-        return view('manuscripts.editor', compact('manuscript', 'mainFile', 'backUrl', 'initialContent'));
+        return view('manuscripts.editor', compact('manuscript', 'mainFile', 'backUrl', 'initialContent', 'manuscriptVersions'));
     }
 
     /**
@@ -322,23 +371,25 @@ class ManuscriptAnnotationController extends Controller
 
         $uploadedFile = $request->file('docx_file');
 
-        $recentFile = ManuscriptFile::where('manuscript_id', $manuscript->id)
-            ->where('created_at', '>=', now()->subSeconds(3))
-            ->latest('id')
-            ->first();
-
-        if ($recentFile) {
-            $storagePath = $uploadedFile->storeAs('manuscripts/edited', basename($recentFile->file_path), 'public');
-            $manuscript->update(['file_path' => $recentFile->file_path]);
-
-            return response()->json([
-                'success'      => true,
-                'message'      => 'Manuscript content updated successfully!',
-                'new_file_id'  => $recentFile->id,
-                'version'      => $recentFile->version,
-                'redirect_url' => route('manuscripts.editor', [$manuscript->id, $recentFile->id]),
-            ]);
+        // Extract raw text preview directly from the uploaded .docx file
+        $extractedSnippet = '';
+        $tempPath = $uploadedFile->getRealPath();
+        if ($tempPath && class_exists('ZipArchive')) {
+            $zip = new \ZipArchive();
+            if ($zip->open($tempPath) === true) {
+                $xml = $zip->getFromName('word/document.xml');
+                $zip->close();
+                if ($xml) {
+                    $dom = new \DOMDocument();
+                    @$dom->loadXML($xml, LIBXML_NOENT | LIBXML_XINCLUDE | LIBXML_NOERROR | LIBXML_NOWARNING);
+                    $extractedSnippet = trim($dom->textContent);
+                }
+            }
         }
+
+        $cleanSnippet = !empty($extractedSnippet) 
+            ? Str::limit(preg_replace('/\s+/', ' ', $extractedSnippet), 120) 
+            : 'Updated manuscript document text';
 
         $nextVersion = ($mainFile->version ?? 1) + 1;
         $baseName = pathinfo($mainFile->original_name ?: 'manuscript.docx', PATHINFO_FILENAME);
@@ -373,6 +424,15 @@ class ManuscriptAnnotationController extends Controller
             'recommendation' => 'content_revised',
         ]);
 
+        // Auto-record Audit Version Log with extracted text preview
+        ManuscriptVersion::create([
+            'manuscript_id'  => $manuscript->id,
+            'user_id'        => $user->id,
+            'content'        => $cleanSnippet,
+            'version_label'  => 'v' . $nextVersion,
+            'change_summary' => 'Updated document text via editor: ' . $newOriginalName,
+        ]);
+
         return response()->json([
             'success'      => true,
             'message'      => 'Manuscript content saved as .docx successfully!',
@@ -381,6 +441,7 @@ class ManuscriptAnnotationController extends Controller
             'redirect_url' => route('manuscripts.editor', [$manuscript->id, $newFile->id]),
         ]);
     }
+
     public function store(Request $request, int $manuscriptId, int $fileId): JsonResponse 
     {
         $manuscript = Manuscript::findOrFail($manuscriptId);
@@ -388,35 +449,45 @@ class ManuscriptAnnotationController extends Controller
 
         $validated = $request->validate([
             'selected_text' => ['required', 'string'],
-            'comment' => ['required', 'string', 'max:1000'],
-            'page_number' => ['required', 'integer', 'min:1'],
-            'rects' => ['required', 'array', 'min:1'],
-            'rects.*.x' => ['required', 'numeric'],
-            'rects.*.y' => ['required', 'numeric'],
+            'comment'       => ['required', 'string', 'max:1000'],
+            'page_number'   => ['required', 'integer', 'min:1'],
+            'rects'         => ['required', 'array', 'min:1'],
+            'rects.*.x'     => ['required', 'numeric'],
+            'rects.*.y'     => ['required', 'numeric'],
             'rects.*.width' => ['required', 'numeric'],
-            'rects.*.height' => ['required', 'numeric'],
+            'rects.*.height'=> ['required', 'numeric'],
         ]);
 
         $firstRect = $validated['rects'][0];
 
         $annotation = ManuscriptAnnotation::create([
-            'manuscript_id' => $manuscript->id,
+            'manuscript_id'      => $manuscript->id,
             'manuscript_file_id' => $mainFile->id,
-            'user_id' => Auth::id(),
-            'selected_text' => $validated['selected_text'],
-            'comment' => $validated['comment'],
-            'page_number' => $validated['page_number'],
-            'rects' => $validated['rects'],
-            'x' => $firstRect['x'] ?? 0,
-            'y' => $firstRect['y'] ?? 0,
-            'width' => $firstRect['width'] ?? 0,
-            'height' => $firstRect['height'] ?? 0,
+            'user_id'            => Auth::id(),
+            'selected_text'      => $validated['selected_text'],
+            'comment'            => $validated['comment'],
+            'page_number'        => $validated['page_number'],
+            'rects'              => $validated['rects'],
+            'x'                  => $firstRect['x'] ?? 0,
+            'y'                  => $firstRect['y'] ?? 0,
+            'width'              => $firstRect['width'] ?? 0,
+            'height'             => $firstRect['height'] ?? 0,
+        ]);
+
+        // Auto-record Audit Version Log on Annotation Creation
+        $currentVersionCount = $manuscript->versions()->count() + 1;
+        ManuscriptVersion::create([
+            'manuscript_id'  => $manuscript->id,
+            'user_id'        => Auth::id(),
+            'content'        => $validated['selected_text'],
+            'version_label'  => 'v1.' . $currentVersionCount,
+            'change_summary' => 'Annotated: "' . substr($validated['comment'], 0, 50) . '..."',
         ]);
 
         $annotation->load('user');
 
         return response()->json([
-            'success' => true,
+            'success'    => true,
             'annotation' => $annotation,
         ], 201);
     }
