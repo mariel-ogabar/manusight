@@ -35,9 +35,12 @@
             background-size: 500% 500%, cover;
             background-position: 0% 50%, center;
             background-repeat: no-repeat, no-repeat;
+            /* Keep background static by default for mobile devices and touch tablets like iPads */
+            animation: none;
         }
 
-        @media (min-width: 768px) {
+        /* Enable gradient animation only on desktop and laptop screens with a mouse/trackpad pointer */
+        @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
             .animated-bg {
                 animation: moveGradient 13s ease infinite;
             }

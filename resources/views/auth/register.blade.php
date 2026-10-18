@@ -205,6 +205,13 @@
                             </button>
                         </div>
 
+                        <!-- Password Guidelines in Bullet Form -->
+                        <div class="text-[12px] text-gray-500 mt-2 space-y-0.5">
+                            <p>• At least 8 characters long</p>
+                            <p>• At least one uppercase letter</p>
+                            <p>• At least one number and special character</p>
+                        </div>
+
                         <x-input-error
                             :messages="$errors->get('password')"
                             class="mt-2" />
