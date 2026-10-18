@@ -35,6 +35,7 @@ use App\Http\Controllers\Editor\EditorController;
 use App\Http\Controllers\CertificateController;
 
 use App\Http\Controllers\ReviewerController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\PublicController;
 
 use App\Http\Controllers\Internal\MlExportController;
@@ -59,6 +60,16 @@ Route::name('public.')->group(function () {
 });
 
 Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function () {
+
+    // REPORTS: Publication Report and Reviewer Activity Report.
+    // The controller scopes the data per role (director: all, eic: own journals,
+    // author: own manuscripts, reviewer: own reviews).
+    Route::middleware(['role:publication_director|eic|author|reviewer'])
+        ->prefix('reports')->name('reports.')->group(function () {
+            Route::get('/', [ReportController::class, 'index'])->name('index');
+            Route::get('/publications', [ReportController::class, 'publications'])->name('publications');
+            Route::get('/reviewer-activity', [ReportController::class, 'reviewerActivity'])->name('reviewer-activity');
+        });
 
     Route::get('/dashboard', function () {
         $user = Auth::user();
