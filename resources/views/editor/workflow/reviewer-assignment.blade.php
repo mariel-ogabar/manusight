@@ -192,7 +192,7 @@
             </div>
 
             <!-- ================= REVIEW REQUEST MODAL ================= -->
-            <div x-show="openInviteModal" class="fixed inset-0 z-50 bg-gray-900 bg-opacity-50 flex items-center justify-center p-4 pt-12 overflow-y-auto" style="display: none;" x-data="{ autoCancel: 'yes', searchReviewer: '' }">
+            <div x-show="openInviteModal" class="fixed inset-0 z-50 bg-gray-900 bg-opacity-50 flex items-center justify-center p-4 pt-12 overflow-y-auto" style="display: none;" x-data="{ autoCancel: 'yes', searchReviewer: '', reviewerFilter: 'recommended' }">
                 <div @click.away="openInviteModal = false" class="bg-white rounded-2xl max-w-7xl w-full shadow-2xl relative max-h-[92vh] flex flex-col my-auto overflow-hidden">
                     
                     <!-- Modal Header -->
@@ -226,12 +226,24 @@
                                 <label class="block text-xs font-bold text-gray-800">Select Reviewers*</label>
                             </div>
 
-                            <!-- SEARCH BAR PARA SA REVIEWERS (by name o email) -->
-                            <div class="relative">
-                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-gray-400">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                                </span>
-                                <input type="text" x-model="searchReviewer" placeholder="Search by name or email..." class="w-full pl-9 pr-4 py-2 rounded-xl border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-xs">
+                            <!-- FILTER DROPDOWN AT SEARCH BAR CONTAINER -->
+                            <div class="flex items-center space-x-2">
+                                <!-- Dropdown Filter sa Kaliwa -->
+                                <div class="w-1/4">
+                                    <select x-model="reviewerFilter" class="w-full rounded-xl border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-xs py-2 font-semibold text-gray-700 bg-white cursor-pointer">
+                                        <option value="recommended">Recommended</option>
+                                        <option value="all">All</option>
+                                        <option value="available">Available</option>
+                                    </select>
+                                </div>
+
+                                <!-- Search Bar sa Kanan ng Dropdown -->
+                                <div class="relative w-3/4">
+                                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-gray-400">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                                    </span>
+                                    <input type="text" x-model="searchReviewer" placeholder="Search by name or email..." class="w-full pl-9 pr-4 py-2 rounded-xl border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-xs">
+                                </div>
                             </div>
 
                             <!-- Listahan ng Reviewers -->
@@ -243,7 +255,13 @@
                                     @endphp
                                     <!-- Kung recommended, may kulay at mas litaw ang border ng card -->
                                     <div class="p-4 bg-white rounded-xl border {{ $reviewer->is_recommended ? 'border-indigo-400 ring-2 ring-indigo-50 shadow-sm' : 'border-gray-200' }} flex flex-col space-y-3 hover:bg-gray-50 transition"
-                                        x-show="searchReviewer === '' || '{{ $revName }}'.includes(searchReviewer.toLowerCase()) || '{{ $revEmail }}'.includes(searchReviewer.toLowerCase())">
+                                        x-show="(
+                                            (reviewerFilter === 'recommended' && {{ $reviewer->is_recommended ? 'true' : 'false' }}) ||
+                                            (reviewerFilter === 'all') ||
+                                            (reviewerFilter === 'available' && {{ $reviewer->is_available ? 'true' : 'false' }})
+                                        ) && (
+                                            searchReviewer === '' || '{{ $revName }}'.includes(searchReviewer.toLowerCase()) || '{{ $revEmail }}'.includes(searchReviewer.toLowerCase())
+                                        )">
                                         
                                         <div class="flex items-start justify-between">
                                             <div class="flex items-start space-x-3">
