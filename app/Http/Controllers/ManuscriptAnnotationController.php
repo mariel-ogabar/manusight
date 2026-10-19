@@ -175,7 +175,8 @@ class ManuscriptAnnotationController extends Controller
             $mainFile = ManuscriptFile::where('manuscript_id', $manuscript->id)->findOrFail($fileId);
         }
 
-        $manuscriptVersions = ManuscriptVersion::with(['user', 'user.roles'])
+        // Production-safe eager loading
+        $manuscriptVersions = ManuscriptVersion::with(['user'])
             ->where('manuscript_id', $manuscript->id)
             ->latest('id')
             ->get();

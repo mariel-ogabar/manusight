@@ -20,20 +20,20 @@
 
         if ($explicitBack) {
             $backUrl =$explicitBack;
-        } elseif ($user->hasRole('author')) {$backUrl = route('author.manuscripts.stage', [$manuscript->id,$manuscript->stage]);
-        } elseif ($user->hasAnyRole(['twg_coordinator', 'twg_member'])) {
+        } elseif ($user && $user->hasRole('author')) {$backUrl = route('author.manuscripts.stage', [$manuscript->id,$manuscript->stage]);
+        } elseif ($user &&$user->hasAnyRole(['twg_coordinator', 'twg_member'])) {
             $backUrl = route('twg.manuscripts.stage',$manuscript->id);
-        } elseif ($user->hasRole('reviewer')) {$backUrl = route('reviewer.manuscripts.show', $manuscript->id);$pivot = DB::table('manuscript_reviewer')
+        } elseif ($user && $user->hasRole('reviewer')) {$backUrl = route('reviewer.manuscripts.show', $manuscript->id);$pivot = DB::table('manuscript_reviewer')
                 ->where('reviewer_id', $user->id)
                 ->where('manuscript_id', $manuscript->id)
                 ->first();
                 
             if ($pivot && $pivot->status === 'invited') {$isReviewerInvited = true;
             }
-        } elseif ($user->hasRole('editor')) {$backUrl = route('editor.manuscripts.stage', [$manuscript->id,$manuscript->stage ?? 'reviewer-assignment']);
-        } elseif ($user->hasRole('publication_director')) {
+        } elseif ($user && $user->hasRole('editor')) {$backUrl = route('editor.manuscripts.stage', [$manuscript->id,$manuscript->stage ?? 'reviewer-assignment']);
+        } elseif ($user &&$user->hasRole('publication_director')) {
             $backUrl = route('publication-director.manuscripts.publication-details.edit',$manuscript->id);
-        } elseif ($user->hasRole('eic')) {$backUrl = route('eic.manuscripts.stage', [$manuscript->id,$manuscript->stage]);
+        } elseif ($user && $user->hasRole('eic')) {$backUrl = route('eic.manuscripts.stage', [$manuscript->id,$manuscript->stage]);
         } else {
             $backUrl = route('dashboard');
         }
@@ -89,13 +89,13 @@
             </div>
             
             <div class="flex items-center gap-2">
-                @if($user->hasRole('author') || $user->hasRole('editor') || $user->hasRole('eic') || $user->hasAnyRole(['twg_coordinator', 'twg_member']))
+                @if($user && ($user->hasRole('author') || $user->hasRole('editor') || $user->hasRole('eic') || $user->hasAnyRole(['twg_coordinator', 'twg_member'])))
                     <a href="{{ route('manuscripts.editor', [$manuscript->id,$mainFile->id]) }}" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition shadow-sm flex items-center gap-1.5 cursor-pointer">
                         ✏️ Open Text Editor
                     </a>
                 @endif
 
-                @if($user->hasRole('reviewer') && !$isReviewerInvited && (!isset($isReviewerAttachment) || !$isReviewerAttachment) && !$isFeedback)
+                @if($user &&$user->hasRole('reviewer') && !$isReviewerInvited && (!isset($isReviewerAttachment) || !$isReviewerAttachment) && !$isFeedback)
                     <a href="{{ route('manuscripts.annotate', [$manuscript->id,$mainFile->id]) }}" class="px-4 py-1.5 bg-[#11244E] hover:bg-indigo-900 text-white rounded-lg text-xs font-bold transition shadow-sm flex items-center gap-1.5">
                         ✏️ Open Annotate Mode
                     </a>
@@ -194,8 +194,13 @@
                     <div id="editorVersionHistoryList" class="space-y-2.5">
                         @forelse($manuscriptVersions as $index =>$version)
                             @php
-                                $roleName = $version->user ? ($version->user->roles->first()?->name ?? 'Contributor') : 'Author';
-                                $roleDisplay = ucwords(str_replace('_', ' ',$roleName));
+                                $roleDisplay = 'Contributor';
+                                if ($version->user && method_exists($version->user, 'getRoleNames')) {
+                                    $roleName =$version->user->getRoleNames()->first();
+                                    if ($roleName) {
+                                        $roleDisplay = ucwords(str_replace('_', ' ',$roleName));
+                                    }
+                                }
                             @endphp
 
                             <div 
@@ -210,7 +215,7 @@
                                     </span>
 
                                     <span class="text-[10px] text-gray-400 font-mono">
-                                        {{ $version->created_at->format('M d, Y • h:i A') }}
+                                        {{ $version->created_at?->format('M d, Y • h:i A') ?? 'N/A' }}
                                     </span>
                                 </div>
 
@@ -320,7 +325,6 @@
 
                     let outputHtml = '';
 
-                    // OLD = olderContent, NEW = selectedContent
                     if (olderContent && selectedContent && window.HtmlDiff) {
                         outputHtml = HtmlDiff.execute(olderContent, selectedContent);
                     } else if (olderContent && !selectedContent) {
