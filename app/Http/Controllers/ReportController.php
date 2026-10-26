@@ -131,6 +131,33 @@ class ReportController extends Controller
             $data['columns'] = $pdfColumns;
             $data['rows'] = $query->get()->map($mapRow);
 
+            $ordered = (clone $query)->reorder();
+            $perJournal = (clone $ordered)
+                ->select('journal_id', DB::raw('COUNT(*) as total'))
+                ->groupBy('journal_id')
+                ->get();
+            $journalTitles = Journal::whereIn('id', $perJournal->pluck('journal_id')->filter())->pluck('title', 'id');
+
+            $data += $this->reportHeader(
+                $user, 'PUB', $filters, $from, $to,
+                (clone $ordered)->min('published_at'),
+                (clone $ordered)->max('published_at'),
+                $isAuthorView ? 'Published manuscripts of the author' : 'Published manuscripts'
+            );
+            $data['summary'] = [
+                'Total Published'   => $data['total'],
+                'Journals Covered'  => $perJournal->count(),
+                'First Publication' => $this->shortDate((clone $ordered)->min('published_at')),
+                'Latest Publication' => $this->shortDate((clone $ordered)->max('published_at')),
+            ];
+            $data['breakdownTitle'] = 'Published per Journal';
+            $data['breakdown'] = $perJournal
+                ->map(fn ($r) => [
+                    'label' => $journalTitles[$r->journal_id] ?? 'Unassigned journal',
+                    'count' => (int) $r->total,
+                ])
+                ->sortByDesc('count')->values()->all();
+
             return Pdf::loadView('reports.pdf.publications', $data)
                 ->setPaper('a4', 'landscape')
                 ->download('publication-report-' . now()->format('Ymd-His') . '.pdf');
@@ -274,6 +301,33 @@ class ReportController extends Controller
 
         if ($request->query('format') === 'pdf') {
             $data['rows'] = $query->get()->map($mapRow);
+
+            $byStatus = (clone $filtered)->reorder()
+                ->select('mr.status', DB::raw('COUNT(*) as total'))
+                ->groupBy('mr.status')
+                ->pluck('total', 'status');
+            $statusCounts = [];
+            foreach ($byStatus as $status => $count) {
+                $label = self::STATUS_LABELS[$status] ?? Str::headline((string) $status);
+                $statusCounts[$label] = ($statusCounts[$label] ?? 0) + (int) $count;
+            }
+
+            $data += $this->reportHeader(
+                $user, 'REV', $filters, $from, $to,
+                (clone $filtered)->min('mr.date_invited'),
+                (clone $filtered)->max('mr.date_invited'),
+                'Review assignments by date invited'
+            );
+            $data['summary'] = [
+                'Total Assignments' => $data['totalRows'],
+                'Reviews Completed' => $data['totalCompleted'],
+                'Reviewers'         => (clone $filtered)->distinct()->count('mr.reviewer_id'),
+                'Manuscripts'       => (clone $filtered)->distinct()->count('mr.manuscript_id'),
+            ];
+            $data['breakdownTitle'] = 'Assignments by Status';
+            $data['breakdown'] = collect($statusCounts)
+                ->map(fn ($count, $label) => ['label' => $label, 'count' => $count])
+                ->sortByDesc('count')->values()->all();
 
             return Pdf::loadView('reports.pdf.reviewer-activity', $data)
                 ->setPaper('a4', 'landscape')
@@ -446,6 +500,58 @@ class ReportController extends Controller
         }
 
         return $summary;
+    }
+
+    private const ROLE_LABELS = [
+        'publication_director' => 'Publication Director',
+        'eic'                  => 'Editor-in-Chief',
+        'author'               => 'Author',
+        'reviewer'             => 'Reviewer',
+    ];
+
+    /**
+     * Header, date range and signatory data shared by every PDF report.
+     * $dataMin / $dataMax are the earliest and latest dates actually found,
+     * used to describe the range when no date filter was applied.
+     */
+    private function reportHeader(User $user, string $prefix, array $filters, ?Carbon $from, ?Carbon $to, $dataMin, $dataMax, string $dateBasis): array
+    {
+        $fmt = fn ($d) => Carbon::parse($d)->format('M d, Y');
+
+        if (! empty($filters['academic_year'])) {
+            $rangeLabel = 'Academic Year ' . $filters['academic_year'];
+            $rangeDates = $fmt($from) . ' – ' . $fmt($to);
+        } elseif ($from || $to) {
+            $rangeLabel = 'Custom Date Range';
+            $rangeDates = ($from ? $fmt($from) : ($dataMin ? $fmt($dataMin) : 'Beginning'))
+                . ' – ' . ($to ? $fmt($to) : 'Present');
+        } else {
+            $rangeLabel = 'All Dates';
+            $rangeDates = ($dataMin && $dataMax) ? $fmt($dataMin) . ' – ' . $fmt($dataMax) : 'No records';
+        }
+
+        $roleName = $user->getRoleNames()->first();
+
+        return [
+            'reportNo'      => $prefix . '-' . now()->format('Ymd-His') . '-' . str_pad((string) $user->id, 3, '0', STR_PAD_LEFT),
+            'rangeLabel'    => $rangeLabel,
+            'rangeDates'    => $rangeDates,
+            'dateBasis'     => $dateBasis,
+            'generatedRole' => self::ROLE_LABELS[$roleName] ?? Str::headline((string) $roleName),
+            'generatedEmail' => $user->email,
+            'generatedDate' => now()->format('F d, Y'),
+            'logoData'      => $this->logoDataUri(),
+        ];
+    }
+
+    /** Inline the logo so DomPDF never needs remote/file access. */
+    private function logoDataUri(): ?string
+    {
+        $path = public_path('images/logo.png');
+
+        return is_file($path)
+            ? 'data:image/png;base64,' . base64_encode((string) file_get_contents($path))
+            : null;
     }
 
     private function fullName(?string $first, ?string $middleInitial, ?string $last): string
