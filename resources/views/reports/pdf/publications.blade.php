@@ -1,24 +1,9 @@
 @extends('reports.pdf.layout')
 
 @section('content')
-    <table>
-        <thead>
-            <tr>
-                @foreach($columns as $label)<th>{{ $label }}</th>@endforeach
-            </tr>
-        </thead>
-        <tbody>
-            @forelse($rows as $row)
-                <tr>
-                    @foreach($columns as $key => $label)
-                        <td>{{ $row[$key] }}</td>
-                    @endforeach
-                </tr>
-            @empty
-                <tr><td colspan="{{ count($columns) }}" class="empty">No published manuscripts match these filters.</td></tr>
-            @endforelse
-        </tbody>
-    </table>
+    @include('reports.pdf._data-table', ['emptyMessage' => 'No published manuscripts match these filters.'])
 
-    <div class="total">Total published: {{ $total }}</div>
+    <table class="totals">
+        <tr><td>Total published: {{ number_format($total) }}</td></tr>
+    </table>
 @endsection
