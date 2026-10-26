@@ -1,24 +1,9 @@
 @extends('reports.pdf.layout')
 
 @section('content')
-    <table>
-        <thead>
-            <tr>
-                @foreach($columns as $label)<th>{{ $label }}</th>@endforeach
-            </tr>
-        </thead>
-        <tbody>
-            @forelse($rows as $row)
-                <tr>
-                    @foreach($columns as $key => $label)
-                        <td>{{ $row[$key] }}</td>
-                    @endforeach
-                </tr>
-            @empty
-                <tr><td colspan="{{ count($columns) }}" class="empty">No review activity matches these filters.</td></tr>
-            @endforelse
-        </tbody>
-    </table>
+    @include('reports.pdf._data-table', ['emptyMessage' => 'No review activity matches these filters.'])
 
-    <div class="total">Total assignments: {{ $totalRows }} &nbsp;|&nbsp; Reviews completed: {{ $totalCompleted }}</div>
+    <table class="totals">
+        <tr><td>Total assignments: {{ number_format($totalRows) }} &nbsp;|&nbsp; Reviews completed: {{ number_format($totalCompleted) }}</td></tr>
+    </table>
 @endsection
