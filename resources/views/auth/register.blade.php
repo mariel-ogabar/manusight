@@ -494,19 +494,22 @@
 
             <div>
                 <h3 class="text-base font-bold text-[#1F2B4D] mb-2">
-                    3. Data Security
+                    3. Data Security and Protection
                 </h3>
                 <p>
-                    Your data is stored securely and is accessible only to authorized system administrators and editorial staff. We implement industry-standard encryption (TLS in transit, AES-256 at rest) and role-based access controls to protect your information against unauthorized access or disclosure.
+                    We implement strict organizational, physical, and technical security measures to protect your personal data against accidental or unlawful destruction, alteration, and disclosure, as mandated by Philippine law. Access to your information is strictly limited to authorized system administrators and editorial personnel bound by confidentiality.
                 </p>
             </div>
 
             <div>
                 <h3 class="text-base font-bold text-[#1F2B4D] mb-2">
-                    4. Data Retention
+                    4. Data Retention and Disposal
                 </h3>
+                <p class="mb-2">
+                    In compliance with the Data Privacy Act of 2012 and its Implementing Rules and Regulations, Manusight shall retain your personal data and manuscript submission records only for as long as necessary to fulfill the purposes for which they were collected, or for the establishment, exercise, or defense of legal claims, or as required by legitimate business and academic archiving purposes.
+                </p>
                 <p>
-                    We retain your personal data for as long as your account remains active or as required by applicable law. Upon request, we will delete or anonymize your data within 30 days, subject to any legal hold obligations.
+                    Once the data is no longer needed, personal information and sensitive documents shall be securely disposed of, deleted, or anonymized in a manner that prevents further processing, recovery, or unauthorized access, in accordance with established security and disposal guidelines.
                 </p>
             </div>
 
