@@ -198,7 +198,8 @@ class AuditEventsTest extends TestCase
 
     public function test_every_spec_event_has_an_emitter_in_the_app(): void
     {
-        $this->assertCount(18, AuditEvent::cases());
+        // 18 spec events plus WITHDRAWN (UC28 Withdraw Manuscript).
+        $this->assertCount(19, AuditEvent::cases());
 
         $source = '';
         $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(app_path()));
