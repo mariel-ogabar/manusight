@@ -281,6 +281,8 @@ class ManuscriptController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
+        abort_if($manuscript->isWithdrawn(), 403, 'This manuscript has been withdrawn.');
+
         $request->validate([
             'files' => ['required', 'array', 'min:1'],
 
@@ -314,8 +316,8 @@ class ManuscriptController extends Controller
                             if (!in_array($extension, ['pdf', 'docx', 'doc'])) {
                                 $fail('The cover letter must be a PDF, DOC, or DOCX document.');
                             }
-                            if ($fileSize > 10 * 1024 * 1024) {
-                                $fail('The cover letter file must not be greater than 10MB.');
+                            if ($fileSize > 5 * 1024 * 1024) {
+                                $fail('The cover letter must not be greater than 5MB.');
                             }
                         }
                         elseif ($fileType === 'supplementary') {
@@ -335,6 +337,8 @@ class ManuscriptController extends Controller
         ]);
 
 
+        $submittedVersion = 1;
+
         foreach ($request->file('files') as $index => $uploadedData) {
             $fileType = $request->input("files.{$index}.file_type");
             $fileObj = $uploadedData['file'];
@@ -350,6 +354,7 @@ class ManuscriptController extends Controller
                 ->max('version') ?? 0;
 
             $newVersion = $latestVersion + 1;
+            $submittedVersion = max($submittedVersion, $newVersion);
 
             $originalFullName = $fileObj->getClientOriginalName();
             $nameWithoutExt = pathinfo($originalFullName, PATHINFO_FILENAME);
@@ -442,9 +447,150 @@ class ManuscriptController extends Controller
             }
         }
 
+        // Author confirmation (UC03 step 7.5): reference number, version number
+        // and submission time. A delivery failure is logged and must not roll
+        // back the submission (UC03 exception 7.5).
+        try {
+            Auth::user()->notify(new ManuscriptNotification(
+                "Revision Received: Your revised files for manuscript {$manuscript->reference_no} "
+                . "(version {$submittedVersion}) were submitted on "
+                . now()->format('F j, Y, g:i A') . '.',
+                route('author.manuscripts.stage', [
+                    'manuscript' => $manuscript->id,
+                    'stage' => $redirectRoute,
+                ])
+            ));
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
         return redirect()->route('author.manuscripts.stage', [
             'manuscript' => $manuscript->id, 
             'stage' => $redirectRoute
         ])->with('success', 'Revision files uploaded successfully.');
+    }
+
+    /**
+     * UC28 Withdraw Manuscript. Author-only, until the manuscript reaches
+     * Production. Keeps the record, files and audit log.
+     */
+    public function withdraw(Request $request, Manuscript $manuscript)
+    {
+        if ($manuscript->user_id !== Auth::id()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        // Exception 3.1: already withdrawn or past the withdrawable stages.
+        if (! $manuscript->canBeWithdrawn()) {
+            return back()->withErrors([
+                'withdrawal' => 'This manuscript can no longer be withdrawn. Please contact the Editor-in-Chief.',
+            ]);
+        }
+
+        // Exception 4.1: a reason is required, and the author must confirm.
+        $validated = $request->validate([
+            'withdrawal_reason'  => ['required', 'string', 'min:10', 'max:1000'],
+            'confirm_withdrawal' => ['accepted'],
+        ], [
+            'withdrawal_reason.required'  => 'Please provide a reason for withdrawing this manuscript.',
+            'withdrawal_reason.min'       => 'Please give a little more detail (at least 10 characters).',
+            'confirm_withdrawal.accepted' => 'Please confirm that you want to withdraw this manuscript.',
+        ]);
+
+        $reason        = trim($validated['withdrawal_reason']);
+        $previousStage = is_object($manuscript->stage) ? $manuscript->stage->value : $manuscript->stage;
+        $viewStage     = in_array($previousStage, ['revision', 'editor_assignment'], true) ? 'peer_review' : $previousStage;
+        $cancelledIds  = [];
+
+        // Exception 5.2: if any required step fails, nothing is withdrawn.
+        \Illuminate\Support\Facades\DB::transaction(function () use ($manuscript, $reason, $previousStage, &$cancelledIds) {
+            // 5.2 Status, date, reason, user; 5.5 tag out of ML training.
+            $manuscript->update([
+                'status'            => 'Withdrawn',
+                'withdrawn_at'      => now(),
+                'withdrawn_by'      => Auth::id(),
+                'withdrawal_reason' => $reason,
+                'exclude_from_ml'   => true,
+            ]);
+
+            // 5.3 Cancel pending invitations and active review assignments.
+            // Completed and declined reviews are kept as they are.
+            $pending = $manuscript->reviewers()
+                ->wherePivotIn('status', ['invited', 'in_progress'])
+                ->get();
+
+            foreach ($pending as $reviewer) {
+                $manuscript->reviewers()->updateExistingPivot($reviewer->id, ['status' => 'cancelled']);
+                $cancelledIds[] = $reviewer->id;
+            }
+
+            // 5.4 Stop alerts. The monitors skip withdrawn manuscripts, so
+            // close the ones already open so nobody keeps seeing them.
+            $manuscript->scheduleAlerts()->unresolved()->get()
+                ->each(fn ($alert) => $alert->markResolved('auto'));
+
+            // 5.6 Audit log (previous stage is kept as the log's stage).
+            app(\App\Services\AuditLogger::class)->record(
+                $manuscript,
+                $previousStage,
+                \App\Enums\AuditEvent::WITHDRAWN,
+                ['status' => 'Active'],
+                ['status' => 'Withdrawn'],
+                Auth::id(),
+                $reason,
+            );
+        });
+
+        // 5.7 / 5.8 Notifications. Failures are logged and never undo the
+        // withdrawal (exceptions 5.7 and 5.8).
+        $ref  = $manuscript->reference_no;
+        $when = now()->format('F j, Y, g:i A');
+        $send = function ($user, string $message, string $url) {
+            if (! $user) {
+                return;
+            }
+            try {
+                $user->notify(new ManuscriptNotification($message, $url));
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        };
+
+        $eic = $manuscript->journal?->eic
+            ?? ($manuscript->journal?->eic_id ? User::find($manuscript->journal->eic_id) : null);
+        $send($eic, "Manuscript Withdrawn: The author withdrew {$ref}. Reason: {$reason}", route('eic.manuscripts.stage', [$manuscript, $previousStage]));
+
+        if ($manuscript->assigned_editor_id) {
+            $send(
+                $manuscript->assignedEditor ?? User::find($manuscript->assigned_editor_id),
+                "Manuscript Withdrawn: The author withdrew {$ref}. Reason: {$reason}",
+                route('editor.manuscripts.stage', [$manuscript, $previousStage])
+            );
+        }
+
+        foreach (User::whereIn('id', $cancelledIds)->get() as $reviewer) {
+            $send($reviewer, "Review Cancelled: The author withdrew manuscript {$ref}. No further action is needed from you.", route('dashboard'));
+        }
+
+        // TWG staff only if the manuscript had already been handed to them.
+        $twgIds = array_filter([
+            $manuscript->assigned_copyeditor_id,
+            $manuscript->assigned_typesetter_id,
+            $manuscript->assigned_proofreader_id,
+        ]);
+        foreach (User::whereIn('id', array_unique($twgIds))->get() as $twg) {
+            $send($twg, "Manuscript Withdrawn: The author withdrew {$ref}. Please stop work on it.", route('dashboard'));
+        }
+
+        $send(
+            Auth::user(),
+            "Withdrawal Confirmed: Manuscript {$ref} was withdrawn on {$when}. Your files and history are kept on record.",
+            route('author.manuscripts.stage', ['manuscript' => $manuscript->id, 'stage' => $viewStage])
+        );
+
+        return redirect()->route('author.manuscripts.stage', [
+            'manuscript' => $manuscript->id,
+            'stage'      => $viewStage,
+        ])->with('success', 'Manuscript withdrawn. Your files and history are kept on record.');
     }
 }

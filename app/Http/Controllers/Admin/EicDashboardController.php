@@ -262,20 +262,22 @@ class EicDashboardController extends Controller
 
     public function submitFinalDecision(Request $request, Manuscript $manuscript)
     {
+        abort_if($manuscript->isWithdrawn(), 403, 'This manuscript has been withdrawn by the author.');
+
         $request->validate([
             'decision' => 'required|in:accept,minor_revision,major_revision,reject',
             'remarks' => 'nullable|string|max:2000',
             'selected_file_ids' => 'required_if:decision,accept|array',
             'deadline' => 'nullable|date',
-            'revision_file.*' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
+            'revision_files.*' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
             'include_annotations' => 'nullable|boolean',
         ], [
             'decision.required' => 'Please select a final decision.',
             'decision.in' => 'The selected decision is invalid.',
             'selected_file_ids.required_if' => 'Please select at least one file for production.',
-            'revision_file.*.file' => 'The uploaded item must be a valid file.',
-            'revision_file.*.mimes' => 'Files must be a PDF, DOC, or DOCX document.',
-            'revision_file.*.max' => 'File size must not exceed 10MB.',
+            'revision_files.*.file' => 'The uploaded item must be a valid file.',
+            'revision_files.*.mimes' => 'Files must be a PDF, DOC, or DOCX document.',
+            'revision_files.*.max' => 'File size must not exceed 10MB.',
         ]);
 
         $filePaths = [];
