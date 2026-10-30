@@ -356,9 +356,10 @@ class MonitoringSchemaTest extends TestCase
         $this->assertNull($log->fresh()->stage);
     }
 
-    public function test_audit_event_enum_has_the_eighteen_spec_events(): void
+    public function test_audit_event_enum_has_the_spec_events_plus_withdrawn(): void
     {
-        $this->assertCount(18, AuditEvent::cases());
+        // 18 spec events plus WITHDRAWN (UC28 Withdraw Manuscript).
+        $this->assertCount(19, AuditEvent::cases());
         $this->assertSame(AuditEvent::LOCKED, AuditEvent::fromScheduleAction('lock'));
         $this->assertSame(AuditEvent::UNLOCKED, AuditEvent::fromScheduleAction('unlock'));
         $this->assertSame(AuditEvent::ML_UPDATE_ACCEPTED, AuditEvent::fromScheduleAction('apply_ml'));

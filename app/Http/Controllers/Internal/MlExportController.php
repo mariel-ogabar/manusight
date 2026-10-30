@@ -82,7 +82,9 @@ class MlExportController extends Controller
 
         $query = MlPrediction::query()
             ->where('stage', $manifest['stage'])
-            ->whereNotNull('actual_days');
+            ->whereNotNull('actual_days')
+            // UC28: withdrawn manuscripts are tagged out of ML training data.
+            ->whereDoesntHave('manuscript', fn ($m) => $m->where('exclude_from_ml', true));
 
         // Leakage guard: 'flat'-type manifests are early-stage models and must
         // only ever see early-prediction rows; 'recalc'-type manifests must only

@@ -100,7 +100,8 @@ class AlertEngine
                 $totals['notified'] += $this->alerts->flushPending();
             }
 
-            Manuscript::whereHas('stageSchedules')
+            Manuscript::notWithdrawn()
+                ->whereHas('stageSchedules')
                 ->with(['stageSchedules', 'feedbacks', 'journal.eic'])
                 ->chunkById(100, function ($manuscripts) use ($now, $silent, &$totals) {
                     foreach ($manuscripts as $manuscript) {
