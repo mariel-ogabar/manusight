@@ -143,6 +143,9 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
 
         Route::post('/manuscripts/{manuscript}/upload-revision', [ManuscriptController::class, 'storeRevision'])
             ->name('manuscripts.upload-revision');
+
+        Route::post('/manuscripts/{manuscript}/withdraw', [ManuscriptController::class, 'withdraw'])
+            ->name('manuscripts.withdraw');
     });
 
     // PUBLICATION DIRECTOR ROUTES

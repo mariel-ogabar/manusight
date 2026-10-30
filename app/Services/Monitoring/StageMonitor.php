@@ -68,7 +68,8 @@ class StageMonitor
         $checked = 0;
         $changes = 0;
 
-        Manuscript::whereHas('stageSchedules')
+        Manuscript::notWithdrawn()
+            ->whereHas('stageSchedules')
             ->with(['stageSchedules', 'feedbacks'])
             ->chunkById(100, function ($manuscripts) use ($now, &$checked, &$changes) {
                 foreach ($manuscripts as $manuscript) {

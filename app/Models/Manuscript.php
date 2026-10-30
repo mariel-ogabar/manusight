@@ -31,6 +31,11 @@ class Manuscript extends Model
         'ending_page',
         'published_at',
         'stage',
+        'status',
+        'withdrawn_at',
+        'withdrawn_by',
+        'withdrawal_reason',
+        'exclude_from_ml',
         'assigned_editor_id',
         'production_stage',
         'copyediting_substage',
@@ -65,6 +70,8 @@ class Manuscript extends Model
     {
         return [
             'primary_author_is_corresponding' => 'boolean',
+            'withdrawn_at'                    => 'datetime',
+            'exclude_from_ml'                 => 'boolean',
             'agreement_confirmed_at'          => 'datetime',
             'initial_assessment_completed_at' => 'datetime',
             'reviewer_assigned_at'            => 'datetime',
@@ -203,6 +210,32 @@ class Manuscript extends Model
     public function assignedProofreader()
     {
         return $this->belongsTo(User::class, 'assigned_proofreader_id');
+    }
+
+    // --- Withdrawal (UC28) ---------------------------------------------------
+
+    public function isWithdrawn(): bool
+    {
+        return $this->status === 'Withdrawn';
+    }
+
+    /** An author may withdraw until the manuscript reaches Production. */
+    public function canBeWithdrawn(): bool
+    {
+        $stage = is_object($this->stage) ? $this->stage->value : $this->stage;
+
+        return ! $this->isWithdrawn()
+            && ! in_array($stage, ['production', 'publication'], true);
+    }
+
+    public function scopeNotWithdrawn($query)
+    {
+        return $query->where($this->getTable() . '.status', '!=', 'Withdrawn');
+    }
+
+    public function withdrawnBy()
+    {
+        return $this->belongsTo(User::class, 'withdrawn_by');
     }
 
     public function reviewers()

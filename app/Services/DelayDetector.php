@@ -46,7 +46,8 @@ class DelayDetector
         $today  = CarbonImmutable::instance($now ?? now())->startOfDay();
         $totals = ['checked' => 0, 'created' => 0, 'resolved' => 0];
 
-        Manuscript::whereHas('stageSchedules')
+        Manuscript::notWithdrawn()
+            ->whereHas('stageSchedules')
             ->with(['stageSchedules', 'feedbacks', 'journal.eic'])
             ->chunkById(100, function ($manuscripts) use ($today, &$totals) {
                 foreach ($manuscripts as $manuscript) {

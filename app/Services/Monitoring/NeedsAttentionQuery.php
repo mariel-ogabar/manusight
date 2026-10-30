@@ -96,7 +96,7 @@ class NeedsAttentionQuery
             ->whereNull('actual_end_date')
             ->where('is_skipped', false)
             ->whereHas('manuscript', function (Builder $m) {
-                $m->whereDoesntHave('feedbacks', fn (Builder $f) => $f
+                $m->notWithdrawn()->whereDoesntHave('feedbacks', fn (Builder $f) => $f
                     ->where('role_type', 'eic')->where('recommendation', 'reject'));
             });
 

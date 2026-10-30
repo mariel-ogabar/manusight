@@ -42,7 +42,22 @@
     }
 
     $activeCurrentStage = (in_array($currentDbStage, ['revision', 'editor_assignment'])) ? 'peer_review' : $currentDbStage;
+    $isWithdrawn = $manuscript->isWithdrawn();
+    $canWithdraw = !$isWithdrawn && $manuscript->canBeWithdrawn() && auth()->id() === $manuscript->user_id;
 @endphp
+
+@if($isWithdrawn)
+    <div class="mb-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-xs text-red-800">
+        <p class="font-bold">Status: Withdrawn</p>
+        <p class="mt-1">
+            You withdrew this manuscript on {{ $manuscript->withdrawn_at?->format('F j, Y, g:i A') }}.
+            Review and editorial activity has stopped. Your files and history are kept on record.
+        </p>
+        @if($manuscript->withdrawal_reason)
+            <p class="mt-1"><span class="font-semibold">Reason:</span> {{ $manuscript->withdrawal_reason }}</p>
+        @endif
+    </div>
+@endif
 
 <div class="bg-white p-6 shadow sm:rounded-2xl border border-gray-200 mb-6 relative flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
    
@@ -73,6 +88,59 @@
     </div>
 
     <div class="flex items-center gap-3 flex-wrap">
+        @if($canWithdraw)
+            <div x-data="{ openWithdraw: {{ ($errors->has('withdrawal_reason') || $errors->has('confirm_withdrawal') || $errors->has('withdrawal')) ? 'true' : 'false' }} }">
+                <button type="button" @click="openWithdraw = true"
+                        class="px-3 py-1.5 text-xs font-semibold text-red-700 bg-white border border-red-300 rounded-xl hover:bg-red-50 transition shadow-xs cursor-pointer">
+                    Withdraw Manuscript
+                </button>
+
+                <div x-show="openWithdraw" x-cloak style="display: none;"
+                     class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+                     @keydown.escape.window="openWithdraw = false">
+                    <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl text-xs space-y-4" @click.outside="openWithdraw = false">
+                        <h2 class="text-base font-bold text-gray-900">Withdraw this manuscript?</h2>
+                        <p class="text-gray-600">
+                            Withdrawing stops the review process for <span class="font-semibold">{{ $manuscript->reference_no }}</span>.
+                            Pending reviewer invitations will be cancelled and the editorial team will be notified.
+                            Your files and history stay on record.
+                        </p>
+
+                        @if($errors->has('withdrawal'))
+                            <p class="text-red-600">{{ $errors->first('withdrawal') }}</p>
+                        @endif
+
+                        <form method="POST" action="{{ route('author.manuscripts.withdraw', $manuscript) }}" class="space-y-3">
+                            @csrf
+                            <div>
+                                <label for="withdrawal_reason_{{ $manuscript->id }}" class="block font-semibold text-gray-700 mb-1">Reason for withdrawal</label>
+                                <textarea id="withdrawal_reason_{{ $manuscript->id }}" name="withdrawal_reason" rows="4" maxlength="1000" required
+                                          class="w-full rounded-xl border-gray-300 text-xs focus:border-[#11244E] focus:ring-[#11244E]">{{ old('withdrawal_reason') }}</textarea>
+                                @error('withdrawal_reason')<p class="mt-1 text-red-600">{{ $message }}</p>@enderror
+                            </div>
+
+                            <label class="flex items-start gap-2 text-gray-700">
+                                <input type="checkbox" name="confirm_withdrawal" value="1" class="mt-0.5 rounded border-gray-300" required>
+                                <span>I understand that this will stop the review process.</span>
+                            </label>
+                            @error('confirm_withdrawal')<p class="text-red-600">{{ $message }}</p>@enderror
+
+                            <div class="flex justify-end gap-2 pt-1">
+                                <button type="button" @click="openWithdraw = false"
+                                        class="px-3 py-1.5 font-semibold text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50">
+                                    Cancel
+                                </button>
+                                <button type="submit"
+                                        class="px-3 py-1.5 font-semibold text-white bg-red-600 rounded-xl hover:bg-red-700">
+                                    Confirm Withdrawal
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        @endif
+
         <button type="button"
                 onclick="document.getElementById('manuscript-modal-{{ $manuscript->id }}').classList.remove('hidden')"
                 class="px-3 py-1.5 text-xs font-semibold text-[#11244E] bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition shadow-xs cursor-pointer inline-flex items-center gap-1.5">
