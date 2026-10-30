@@ -298,6 +298,11 @@ class EditorController extends Controller
             if ($a->is_recommended !== $b->is_recommended) {
                 return $b->is_recommended <=> $a->is_recommended;
             }
+
+            if ($a->is_available !== $b->is_available) {
+                return $b->is_available <=> $a->is_available;
+            }
+
             return $b->match_score <=> $a->match_score;
         });
 

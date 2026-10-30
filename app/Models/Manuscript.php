@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use App\Models\ManuscriptAnnotation;
+use App\Models\ManuscriptVersion;
 
 class Manuscript extends Model
 {
@@ -252,6 +253,10 @@ class Manuscript extends Model
     public function reviews()
     {
         return $this->hasMany(\App\Models\Review::class, 'manuscript_id');
+    }
+    public function versions(): HasMany
+    {
+        return $this->hasMany(ManuscriptVersion::class)->latest();
     }
 
     /**

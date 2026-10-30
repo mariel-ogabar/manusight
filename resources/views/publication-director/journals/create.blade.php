@@ -17,10 +17,11 @@
 
         <div class="space-y-6">
 
-            <!-- Validation Errors Banner -->
+            <!-- Global Validation Errors Banner -->
             @if ($errors->any())
-                <div class="rounded-2xl bg-red-50 border border-red-200 text-red-800 px-5 py-4 shadow-xs">
-                    <ul class="list-disc list-inside space-y-1">
+                <div class="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium space-y-1">
+                    <p class="font-bold">Please fix the following errors before submitting:</p>
+                    <ul class="list-disc list-inside space-y-0.5">
                         @foreach ($errors->all() as $error)
                             <li>{{ $error }}</li>
                         @endforeach
@@ -73,6 +74,7 @@
                     <div id="content-configuration" class="journal-tab-content space-y-5">
                         <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
+                            <!-- LEFT COLUMN (Span 2) -->
                             <div class="lg:col-span-2 space-y-4">
                                 <div>
                                     <label class="block text-xs font-semibold text-gray-700 mb-1.5">
@@ -144,61 +146,106 @@
                                 <div class="border-t border-gray-100 pt-5 mt-6 space-y-4">
                                     <div>
                                         <h3 class="text-sm font-bold text-[#11244E]">
-                                            Article Configuration
+                                            Article Configuration *
                                         </h3>
                                         <p class="text-xs text-gray-500 mt-0.5">
                                             Configure reference prefixes, year settings, and identifier digit structures for manuscripts.
                                         </p>
                                     </div>
 
+                                    <!-- Reminder Banner -->
+                                    <div class="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-xs flex items-start space-x-2">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                        </svg>
+                                        <span>
+                                            <strong>Important Notice:</strong> Once this journal is created and configured, these article settings (Prefix, Year, and Digits) <strong>cannot be changed</strong> to maintain consistency in manuscript reference numbering.
+                                        </span>
+                                    </div>
+
                                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                        <!-- Prefix -->
                                         <div>
                                             <label class="block text-xs font-semibold text-gray-700 mb-1.5">
-                                                Prefix
+                                                Prefix * <span class="text-gray-400 font-normal">(e.g., JHD)</span>
                                             </label>
                                             <input
                                                 type="text"
                                                 name="ref_prefix"
                                                 value="{{ old('ref_prefix') }}"
+                                                placeholder="e.g. JHD"
                                                 class="w-full rounded-xl border-gray-300 text-xs shadow-xs focus:border-[#11244E] focus:ring-[#11244E]"
                                                 required
                                             >
+                                            <p class="text-[10px] text-gray-400 mt-1">Journal abbreviation code.</p>
                                         </div>
 
+                                        <!-- Year -->
                                         <div>
                                             <label class="block text-xs font-semibold text-gray-700 mb-1.5">
-                                                Year
+                                                Year * <span class="text-gray-400 font-normal">(e.g., 2026)</span>
                                             </label>
                                             <input
                                                 type="text"
                                                 name="ref_year"
                                                 value="{{ old('ref_year') }}"
+                                                placeholder="e.g. 2026"
                                                 class="w-full rounded-xl border-gray-300 text-xs shadow-xs focus:border-[#11244E] focus:ring-[#11244E]"
                                                 required
                                             >
+                                            <p class="text-[10px] text-gray-400 mt-1">Publication year setting.</p>
                                         </div>
 
+                                        <!-- Digits -->
                                         <div>
                                             <label class="block text-xs font-semibold text-gray-700 mb-1.5">
-                                                Digits
+                                                Digits * <span class="text-gray-400 font-normal">(e.g., 3)</span>
                                             </label>
                                             <input
                                                 type="number"
                                                 name="ref_digits"
                                                 value="{{ old('ref_digits') }}"
+                                                placeholder="e.g. 3"
                                                 class="w-full rounded-xl border-gray-300 text-xs shadow-xs focus:border-[#11244E] focus:ring-[#11244E]"
                                                 min="1"
                                                 required
                                             >
+                                            <p class="text-[10px] text-gray-400 mt-1">Result format: JHD-2026-0<strong>01</strong></p>
                                         </div>
                                     </div>
                                 </div>
-                            </div>
 
+                                <!-- Associated Subject Areas -->
+                                <div class="border-t border-gray-100 pt-5 mt-6 space-y-3">
+                                    <h3 class="text-sm font-bold text-[#11244E]">Associated Subject Areas</h3>
+                                    <p class="text-xs text-gray-500">Select the fields and disciplines covered by this journal.</p>
+                                    
+                                    <div class="border border-gray-200 rounded-xl p-4 bg-gray-50 max-h-56 overflow-y-auto space-y-2">
+                                        @forelse($subjectAreas as $area)
+                                            <label class="flex items-center space-x-2 text-xs text-gray-700 cursor-pointer">
+                                                <input type="checkbox" name="subject_areas[]" value="{{ $area->id }}" 
+                                                    {{ is_array(old('subject_areas')) && in_array($area->id, old('subject_areas')) ? 'checked' : '' }}
+                                                    class="rounded border-gray-300 text-[#11244E] focus:ring-[#11244E]">
+                                                <span class="font-medium">{{ $area->name }}</span>
+                                            </label>
+                                        @empty
+                                            <p class="text-xs text-gray-400">No subject areas found. Please add in master list first.</p>
+                                        @endforelse
+                                    </div>
+                                </div>
+                            </div><!-- End of Left Column -->
+
+                            <!-- RIGHT COLUMN: Journal Cover Image, Settings & Open Checkbox (Span 1) -->
                             <div class="lg:col-span-1 space-y-4">
                                 <label class="block text-xs font-semibold text-gray-700 mb-1.5 text-center">
                                     Journal Cover Image
                                 </label>
+
+                                @if ($errors->has('cover_image'))
+                                    <div class="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium">
+                                        {{ $errors->first('cover_image') }}
+                                    </div>
+                                @endif
 
                                 <div
                                     id="preview-container"
@@ -226,7 +273,7 @@
                                         type="file"
                                         name="cover_image"
                                         id="file-input"
-                                        accept="image/jpeg,image/png"
+                                        accept="image/jpeg,image/png,image/jpg"
                                         class="absolute inset-0 opacity-0 cursor-pointer"
                                     >
                                 </div>
@@ -234,27 +281,58 @@
                                 <p class="text-xs text-gray-500 text-center mt-1.5">
                                     JPG, JPEG, or PNG. Maximum size: 2MB.
                                 </p>
-                            </div>
 
-                            <div class="lg:col-span-3 space-y-1.5 mt-2">
-                                <div class="py-2.5 px-5 bg-blue-50/60 rounded-2xl border border-blue-200 shadow-sm space-y-0.5 mb-6">
+                                <!-- Open Journal for Submissions Checkbox -->
+                                <div class="py-3 px-4 bg-blue-50/60 rounded-2xl border border-blue-200 shadow-sm space-y-1 mt-4">
                                     <label class="flex items-center space-x-3 cursor-pointer">
                                         <input
                                             type="checkbox"
                                             name="is_active"
                                             value="1"
-                                            {{ old('is_active') ? 'checked' : '' }}
+                                            {{ old('is_active', true) ? 'checked' : '' }}
                                             class="form-checkbox h-4 w-4 rounded text-[#11244E] focus:ring-[#11244E] border-gray-300 cursor-pointer"
                                         >
-                                        <span class="text-sm font-bold text-[#11244E]">
+                                        <span class="text-xs font-bold text-[#11244E]">
                                             Open Journal for Submissions
                                         </span>
                                     </label>
-                                    <p class="text-xs text-blue-900/80 leading-relaxed pl-7">
+                                    <p class="text-[11px] text-blue-900/80 leading-relaxed pl-7">
                                         If checked, authors will be able to see this journal and submit manuscripts.
                                     </p>
                                 </div>
 
+                                <!-- Journal Settings (EIC & TWG Coordinator) -->
+                                <div class="p-4 bg-gray-50 rounded-2xl border border-gray-200 space-y-4 mt-4">
+                                    <h3 class="font-bold text-xs text-gray-700">Journal Settings</h3>
+                                
+                                    <div>
+                                        <label class="block text-xs font-semibold text-gray-700 mb-1.5">Editor-in-Chief</label>
+                                        <select name="eic_id" class="w-full rounded-xl border-gray-300 text-xs shadow-xs focus:border-[#11244E] focus:ring-[#11244E]">
+                                            <option value="">— Unassigned —</option>
+                                            @foreach($eicUsers as $user)
+                                                <option value="{{ $user->id }}" {{ old('eic_id') == $user->id ? 'selected' : '' }}>
+                                                    {{ $user->first_name }} {{ $user->last_name }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                
+                                    <div>
+                                        <label class="block text-xs font-semibold text-gray-700 mb-1.5">TWG Coordinator</label>
+                                        <select name="twg_coordinator_id" class="w-full rounded-xl border-gray-300 text-xs shadow-xs focus:border-[#11244E] focus:ring-[#11244E]">
+                                            <option value="">— Unassigned —</option>
+                                            @foreach($twgUsers as $user)
+                                                <option value="{{ $user->id }}" {{ old('twg_coordinator_id') == $user->id ? 'selected' : '' }}>
+                                                    {{ $user->first_name }} {{ $user->last_name }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+                            </div><!-- End of Right Column -->
+
+                            <!-- FULL WIDTH ROW (Span 3) for Description -->
+                            <div class="lg:col-span-3 space-y-1.5 mt-2">
                                 <label class="block text-xs font-semibold text-gray-700 mb-1.5">
                                     Description *
                                 </label>
@@ -343,6 +421,7 @@
         </div>
     </div>
 
+    <!-- Frontend Image Validation & Preview Script -->
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             const fileInput = document.getElementById('file-input');
@@ -351,6 +430,19 @@
                 fileInput.addEventListener('change', function (e) {
                     const file = e.target.files[0];
                     if (!file) return;
+
+                    if (file.size > 2 * 1024 * 1024) {
+                        alert('The cover image must not exceed 2MB in size.');
+                        fileInput.value = '';
+                        return;
+                    }
+
+                    const allowedTypes = ['image/jpeg', 'image/png', 'image/jpg'];
+                    if (!allowedTypes.includes(file.type)) {
+                        alert('The cover image must be a file of type: jpeg, png, jpg.');
+                        fileInput.value = '';
+                        return;
+                    }
 
                     const reader = new FileReader();
                     reader.onload = function (event) {

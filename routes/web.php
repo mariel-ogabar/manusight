@@ -484,6 +484,19 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
 
 });
 
+Route::get('/preview-email', function () {
+    // Grab the first actual user from your database to satisfy the type hint
+    $dummyUser = \App\Models\User::first(); 
+    
+    // Fallback: If your database is completely empty, uncomment the line below instead:
+    // $dummyUser = new \App\Models\User(['first_name' => 'Andres', 'last_name' => 'Cruz', 'email' => 'dummy@example.com']);
+
+    // Fake token
+    $dummyToken = 'sample-invitation-token-12345';
+
+    return new \App\Mail\StaffInvitationMail($dummyUser, $dummyToken);
+});
+
 // Routes for the invited staff member to set their password
 Route::get('/invite/accept', [StaffInvitationController::class, 'showSetupForm'])->name('invite.accept');
 Route::post('/invite/accept', [StaffInvitationController::class, 'completeRegistration'])->name('invite.complete');

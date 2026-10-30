@@ -1,37 +1,35 @@
 <x-guest-layout>
-    <div class="min-h-screen flex flex-col items-center justify-center bg-gray-50/50 py-12 px-4 sm:px-6 lg:px-8">
+    <!-- Outer wrapper with reduced vertical padding to prevent scrolling -->
+    <div class="min-h-screen flex flex-col items-center justify-center bg-[#f8fafc] py-6 px-4 sm:px-6 lg:px-8 font-sans">
         
-        <!-- Centered Header: Logo at Branding sa Taas -->
-        <div class="text-center mb-8 space-y-2">
+        <!-- Header (Reduced margins to save vertical space) -->
+        <div class="text-center mb-5">
             <img
                 src="{{ asset('images/logo.png') }}"
-                alt="Manusight Logo"
-                class="w-24 sm:w-28 mx-auto object-contain">
+                alt="ManuSight Logo"
+                class="h-12 sm:h-14 mx-auto object-contain mb-2">
 
-            <h1 class="text-[#1F2B4D] text-4xl font-serif font-bold tracking-tight">
-                Manusight
+            <h1 class="text-[#11244E] text-[26px] sm:text-[28px] font-bold tracking-wide mb-0" style="font-family: Georgia, 'Times New Roman', Times, serif;">
+                ManuSight
             </h1>
 
-            <p class="text-[#56657F] text-sm tracking-wide font-medium">
+            <p class="text-[#6b7280] text-[12px] sm:text-[13px] font-semibold">
                 Academic Publishing Portal
             </p>
         </div>
 
-        <!-- Centered Card: Password Activation Form -->
-        <div class="relative w-full max-w-[500px]">
+        <!-- Main Content Card (Super smooth corners and soft shadow) -->
+        <div class="relative w-full max-w-[550px]">
             
-            <!-- Blue Glow Background -->
-            <div class="absolute -inset-4 rounded-[35px] bg-blue-500/10 blur-2xl pointer-events-none"></div>
+            <!-- Main Card (Reduced padding inside the box) -->
+            <div class="bg-white rounded-[24px] border border-gray-100 p-6 sm:p-8 shadow-[0_20px_40px_-10px_rgba(17,36,78,0.1)] w-full">
 
-            <!-- Main Card -->
-            <div class="relative bg-white rounded-3xl border border-blue-100 p-8 sm:p-10 shadow-[0_30px_80px_rgba(37,99,235,0.12)] w-full">
-
-                <!-- Title & Instruction Header -->
+                <!-- Title & Instruction Header (Reduced margin-bottom) -->
                 <div class="text-center mb-6">
-                    <h2 class="text-2xl font-bold text-[#1F2B4D]">
+                    <h2 class="text-[20px] sm:text-[22px] font-bold text-[#11244E]">
                         Activate Account
                     </h2>
-                    <p class="text-sm text-[#56657F] mt-1.5">
+                    <p class="text-[14px] sm:text-[15px] text-[#4b5563] mt-1.5">
                         Please enter your desired password to activate your account.
                     </p>
                 </div>
@@ -41,8 +39,8 @@
                     class="mb-4"
                     :status="session('status')" />
 
-                    <form method="POST" action="{{ route('invite.complete', ['token' => request('token')]) }}">
-                        @csrf
+                <form method="POST" action="{{ route('invite.complete', ['token' => request('token')]) }}">
+                    @csrf
 
                     <!-- Hidden Token -->
                     <input type="hidden" name="token" value="{{ request('token') }}">
@@ -51,7 +49,7 @@
                     <div>
                         <label
                             for="email"
-                            class="block text-sm font-semibold text-[#1F2B4D] mb-2">
+                            class="block text-[13px] sm:text-[14px] font-semibold text-[#11244E] mb-1.5">
                             Email Address
                         </label>
 
@@ -61,19 +59,19 @@
                             name="email"
                             value="{{ request('email', old('email')) }}"
                             readonly
-                            class="w-full rounded-xl border border-gray-200 bg-gray-100/80 px-4 py-3 text-base text-gray-500 cursor-not-allowed">
+                            class="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-[14px] sm:text-[15px] text-gray-500 cursor-not-allowed focus:ring-0">
 
                         <x-input-error
                             :messages="$errors->get('email')"
                             class="mt-2"/>
                     </div>
 
-                    <!-- New Password -->
-                    <div class="mt-5">
+                    <!-- Password Field -->
+                    <div class="mt-4">
                         <label
                             for="password"
-                            class="block text-sm font-semibold text-[#1F2B4D] mb-2">
-                            New Password
+                            class="block text-[13px] sm:text-[14px] font-semibold text-[#11244E] mb-1.5">
+                            Password
                         </label>
 
                         <div class="relative">
@@ -84,12 +82,12 @@
                                 required
                                 autocomplete="new-password"
                                 placeholder="At least 8 characters"
-                                class="w-full rounded-xl border border-gray-300 px-4 py-3.5 pr-12 text-base focus:border-blue-500 focus:ring-blue-500">
+                                class="w-full rounded-xl border border-gray-300 px-4 py-2.5 pr-12 text-[14px] sm:text-[15px] focus:border-[#11244E] focus:ring-[#11244E] text-[#4b5563]">
 
                             <button
                                 type="button"
                                 onclick="togglePassword('password')"
-                                class="absolute inset-y-0 right-4 flex items-center text-gray-400 hover:text-blue-600 focus:outline-none">
+                                class="absolute inset-y-0 right-4 flex items-center text-gray-400 hover:text-[#11244E] focus:outline-none">
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" class="w-5 h-5">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                         d="M15 12a3 3 0 11-6 0 3 3 0 016 0zm6.364 0C19.73 16.11 16.16 18.75 12 18.75S4.27 16.11 2.636 12C4.27 7.89 7.84 5.25 12 5.25S19.73 7.89 21.364 12z"/>
@@ -97,17 +95,23 @@
                             </button>
                         </div>
 
-                        <!-- Single Inline Error (Wala nang floating duplicate alert) -->
+                        <!-- Password Guidelines in Bullet Form -->
+                        <div class="text-[12px] text-gray-500 mt-2 space-y-0.5">
+                            <p>• At least 8 characters long</p>
+                            <p>• At least one uppercase letter</p>
+                            <p>• At least one number and special character</p>
+                        </div>
+
                         <x-input-error
                             :messages="$errors->get('password')"
                             class="mt-2"/>
                     </div>
 
                     <!-- Confirm Password -->
-                    <div class="mt-5">
+                    <div class="mt-4">
                         <label
                             for="password_confirmation"
-                            class="block text-sm font-semibold text-[#1F2B4D] mb-2">
+                            class="block text-[13px] sm:text-[14px] font-semibold text-[#11244E] mb-1.5">
                             Confirm Password
                         </label>
 
@@ -119,12 +123,12 @@
                                 required
                                 autocomplete="new-password"
                                 placeholder="Re-enter password"
-                                class="w-full rounded-xl border border-gray-300 px-4 py-3.5 pr-12 text-base focus:border-blue-500 focus:ring-blue-500">
+                                class="w-full rounded-xl border border-gray-300 px-4 py-2.5 pr-12 text-[14px] sm:text-[15px] focus:border-[#11244E] focus:ring-[#11244E] text-[#4b5563]">
 
                             <button
                                 type="button"
                                 onclick="togglePassword('password_confirmation')"
-                                class="absolute inset-y-0 right-4 flex items-center text-gray-400 hover:text-blue-600 focus:outline-none">
+                                class="absolute inset-y-0 right-4 flex items-center text-gray-400 hover:text-[#11244E] focus:outline-none">
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" class="w-5 h-5">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                         d="M15 12a3 3 0 11-6 0 3 3 0 016 0zm6.364 0C19.73 16.11 16.16 18.75 12 18.75S4.27 16.11 2.636 12C4.27 7.89 7.84 5.25 12 5.25S19.73 7.89 21.364 12z"/>
@@ -140,15 +144,13 @@
                     <!-- Submit Button -->
                     <button
                         type="submit"
-                        class="w-full mt-7 bg-[#1F2B4D] hover:bg-[#2E4374] transition duration-300 text-white font-semibold py-3.5 rounded-xl shadow-sm cursor-pointer text-base">
+                        class="w-full mt-6 bg-[#11244E] hover:bg-[#0c1938] transition duration-300 text-white font-semibold py-2.5 rounded-[12px] shadow-sm cursor-pointer text-[14px] sm:text-[15px]">
                         Activate Account
                     </button>
                 </form>
 
             </div>
-
         </div>
-
     </div>
 
     <!-- Password Toggle Script -->

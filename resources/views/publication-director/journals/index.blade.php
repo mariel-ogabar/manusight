@@ -70,7 +70,7 @@
                     <tbody class="bg-white divide-y divide-gray-100 text-xs">
                         @forelse($journals as $journal)
                             <tr class="hover:bg-gray-50 transition cursor-pointer">
-                                <td class="px-6 py-4 font-semibold text-gray-900 text-center border-r border-gray-100">
+                                <td class="px-6 py-4 font-semibold text-gray-900 text-left border-r border-gray-100">
                                     {{ $journal->title }}
                                 </td>
 

@@ -7,7 +7,7 @@
     },
     "devDependencies": {
         "@tailwindcss/forms": "^0.5.2",
-        "@vitejs/plugin-vue": "^6.0.8",
+        "@vitejs/plugin-vue": "^6.0.10",
         "alpinejs": "^3.4.2",
         "autoprefixer": "^10.4.2",
         "axios": "^1.7.4",
@@ -22,8 +22,9 @@
         "@docx-editor.dev/core": "^2.12.0",
         "@docx-editor.dev/vue": "^2.12.0",
         "docx-preview": "^0.4.0",
+        "htmldiff-js": "^1.0.5",
         "jszip": "^3.10.1",
         "stream-browserify": "^3.0.0",
-        "vue": "^3.5.42"
+        "vue": "^3.5.44"
     }
 }
