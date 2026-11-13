@@ -256,6 +256,48 @@
                     @endif
 
 
+                    <!-- COORDINATOR: VIEW THE ASSIGNEE'S COPYEDITED FILE (read-only) -->
+                    {{-- The review card below already shows this file during in_review / author_responded. --}}
+                    @if($isCoordinator && $copyeditedFile && !in_array($copyeditingSubstage, ['in_review', 'author_responded'], true))
+                        <div class="bg-white p-6 shadow-xs rounded-2xl border border-gray-200 border-l-4 border-l-[#11244E] space-y-4">
+                            <div class="border-b border-gray-100 pb-3">
+                                <h3 class="text-lg font-bold text-gray-900">Copyedited File</h3>
+                                <p class="text-xs font-normal text-gray-700 mt-0.5">
+                                    The latest file uploaded by the assigned Copyeditor.
+                                </p>
+                            </div>
+
+                            <div class="p-4 border border-gray-200 rounded-xl flex items-center justify-between bg-gray-50/50">
+                                <div class="flex items-center space-x-3">
+                                    <div class="text-[#11244E] p-1">
+                                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                                    </div>
+                                    <div>
+                                        <div class="flex items-center space-x-2">
+                                            <a href="{{ route('manuscripts.preview', [$manuscript->id, $copyeditedFile->id]) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 text-xs hover:underline">
+                                                {{ $copyeditedFile->original_name ?: basename($copyeditedFile->file_path) }}
+                                            </a>
+                                            <span class="px-2 py-0.5 text-[10px] font-bold bg-gray-200 text-gray-700 rounded uppercase">Copyedited</span>
+                                        </div>
+                                        <p class="text-xs text-gray-500 mt-0.5">v{{ $copyeditedFile->version ?? 1 }}</p>
+                                    </div>
+                                </div>
+                                <div class="flex items-center space-x-3">
+                                    <a href="{{ route('manuscripts.preview', [$manuscript->id, $copyeditedFile->id]) }}" class="text-gray-400 hover:text-[#11244E] transition" title="Preview File">
+                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                        </svg>
+                                    </a>
+                                    <a href="{{ Storage::url($copyeditedFile->file_path) }}" target="_blank" class="text-gray-400 hover:text-gray-600 transition" title="Download File">
+                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
+
+
                     <!-- TWG COPYEDITOR: RETURN HISTORY -->
                     @php
                         $returnHistory = $copyeditingHistory->where('recommendation', 'return_to_twg')->values();
@@ -736,6 +778,8 @@
                         @endif
                     </div>
 
+                    {{-- Only the assigned Copyeditor may upload a copyedited file. --}}
+                    @if($isAssignedCopyeditor)
                     <div class="space-y-1.5">
                         <label class="block text-xs font-bold text-gray-700 uppercase">
                             {{ $copyeditedFile ? 'Attach a New File (Optional)' : 'Attach Copyedited File' }}
@@ -746,6 +790,7 @@
                             <p class="text-xs text-red-600 font-medium">{{ $message }}</p>
                         @enderror
                     </div>
+                    @endif
 
                     <div>
                         <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Comment / Notes to Author (optional)</label>

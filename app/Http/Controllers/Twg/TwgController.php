@@ -168,7 +168,15 @@ class TwgController extends Controller
             && (int) $manuscript->journal->twg_coordinator_id === (int) $user->id;
         $isAssigned = $assignedId !== null && (int) $assignedId === (int) $user->id;
 
-        if (!$isAssigned && !$isCoordinator) {
+        // The upload + "Mark as Ready" form belongs to the assignee of this stage
+        // only. A TWG Coordinator who is NOT the assigned Copyeditor/Typesetter
+        // reviews the assignee's file instead of uploading one, so the form (and
+        // the "wrong account" notice) is not shown to them.
+        if (!$isAssigned && $isCoordinator) {
+            return ['visible' => false, 'reason' => null];
+        }
+
+        if (!$isAssigned) {
             if ($assignedId === null) {
                 return ['visible' => false, 'reason' => "Not assigned: no {$roleLabel} has been assigned to this manuscript yet."];
             }
@@ -1041,8 +1049,8 @@ class TwgController extends Controller
                 ->with('error', 'That action is no longer available for the current copyediting status.');
         }
 
-        if ($actor === 'copyeditor' && !$isAssignedCopyeditor && !$isCoordinator) {
-            abort(403, 'Only the assigned Copyeditor or the TWG Coordinator can perform this action.');
+        if ($actor === 'copyeditor' && !$isAssignedCopyeditor) {
+            abort(403, 'Only the assigned Copyeditor can upload the copyedited file and mark it ready.');
         }
 
         if ($actor === 'coordinator' && !$isCoordinator) {
@@ -1055,6 +1063,15 @@ class TwgController extends Controller
             return redirect()
                 ->route('twg.manuscripts.stage', [$manuscript, 'copyediting_review'])
                 ->with('error', 'No copyedited file has been attached to this manuscript yet. Ask the assigned Copyeditor to upload one before forwarding it to the Author.');
+        }
+
+        // Only the assigned Copyeditor may upload a copyedited file. A Coordinator
+        // who is not the assignee cannot attach one (e.g. through the Forward to
+        // Author modal).
+        if ($request->hasFile('copyedited_file') && !$isAssignedCopyeditor) {
+            return redirect()
+                ->route('twg.manuscripts.stage', [$manuscript, 'copyediting_review'])
+                ->with('error', 'Only the assigned Copyeditor can upload a copyedited file.');
         }
 
         if ($request->hasFile('copyedited_file')) {
@@ -1289,8 +1306,8 @@ class TwgController extends Controller
                 ->with('error', 'That action is no longer available for the current typesetting status.');
         }
 
-        if ($actor === 'typesetter' && !$isAssignedTypesetter && !$isCoordinator) {
-            abort(403, 'Only the assigned Typesetter or the TWG Coordinator can perform this action.');
+        if ($actor === 'typesetter' && !$isAssignedTypesetter) {
+            abort(403, 'Only the assigned Typesetter can upload the typeset file and mark it ready.');
         }
 
         if ($actor === 'coordinator' && !$isCoordinator) {

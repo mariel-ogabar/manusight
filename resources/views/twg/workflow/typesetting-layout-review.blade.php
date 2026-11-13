@@ -175,12 +175,17 @@
                         </div>
 
                     <!-- TYPESET FILE -->
-                    @if($typesetFile && !($isCoordinator && $typesettingSubstage === 'in_review'))
+                    {{-- Visible to everyone who can open this stage, including the Coordinator while it is in_review. --}}
+                    @if($typesetFile)
                         <div class="bg-white p-6 shadow-xs rounded-2xl border border-gray-200 border-l-4 border-l-[#11244E] space-y-4">
                             <div class="border-b border-gray-100 pb-3">
                                 <h3 class="text-lg font-bold text-gray-900">Typeset Manuscript</h3>
                                 <p class="text-xs font-normal text-gray-700 mt-0.5">
-                                    The latest typeset file submitted by the Typesetter.
+                                    @if($isCoordinator && !$isAssignedTypesetter && $typesettingSubstage === 'in_review')
+                                        The Typesetter has finished and passed along this file. Review it, then use the decision panel to approve or return it.
+                                    @else
+                                        The latest typeset file submitted by the Typesetter.
+                                    @endif
                                 </p>
                             </div>
 
