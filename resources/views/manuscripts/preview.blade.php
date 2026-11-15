@@ -1,39 +1,48 @@
 <x-app-layout>
     @php
-        $mainFile =$mainFile ?? null;
-        $isFeedback = request()->query('type') === 'feedback';$isReviewerAttachment = isset($isReviewerAttachment) ?$isReviewerAttachment : (request()->query('type') === 'reviewer_attachment');
+        $mainFile = $mainFile ?? null;
+        $isFeedback = request()->query('type') === 'feedback';
+        $isReviewerAttachment = isset($isReviewerAttachment) ? $isReviewerAttachment : (request()->query('type') === 'reviewer_attachment');
 
-        $fileName =$mainFile ? ($mainFile->original_name ?? basename($mainFile->file_path)) : 'Document Preview';
+        $fileName = $mainFile ? ($mainFile->original_name ?? basename($mainFile->file_path)) : 'Document Preview';
         $fileExtension = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
 
         if ($isFeedback) {
-            $index = request()->query('index', 0);$previewPdfUrl = $mainFile ? route('feedback.stream', ['feedback' => $mainFile->id, 'index' => $index, 'filename' =>$fileName]) : '';
+            $index = request()->query('index', 0);
+            $previewPdfUrl = $mainFile ? route('feedback.stream', ['feedback' => $mainFile->id, 'index' => $index, 'filename' => $fileName]) : '';
         } elseif ($isReviewerAttachment) {
-            $previewPdfUrl =$mainFile ? route('reviewer.attachment.stream', ['attachment' => $mainFile->id, 'filename' =>$fileName]) : '';
+            $previewPdfUrl = $mainFile ? route('reviewer.attachment.stream', ['attachment' => $mainFile->id, 'filename' => $fileName]) : '';
         } else {
-            $previewPdfUrl =$mainFile ? route('files.stream', ['file' => $mainFile->id, 'filename' =>$fileName]) : '';
+            $previewPdfUrl = $mainFile ? route('files.stream', ['file' => $mainFile->id, 'filename' => $fileName]) : '';
         }
         
-        $user = auth()->user();$isReviewerInvited = false;
+        $user = auth()->user();
+        $isReviewerInvited = false;
 
         $explicitBack = request()->query('back');
 
         if ($explicitBack) {
-            $backUrl =$explicitBack;
-        } elseif ($user && $user->hasRole('author')) {$backUrl = route('author.manuscripts.stage', [$manuscript->id,$manuscript->stage]);
-        } elseif ($user &&$user->hasAnyRole(['twg_coordinator', 'twg_member'])) {
-            $backUrl = route('twg.manuscripts.stage',$manuscript->id);
-        } elseif ($user && $user->hasRole('reviewer')) {$backUrl = route('reviewer.manuscripts.show', $manuscript->id);$pivot = DB::table('manuscript_reviewer')
+            $backUrl = $explicitBack;
+        } elseif ($user && $user->hasRole('author')) {
+            $backUrl = route('author.manuscripts.stage', [$manuscript->id, $manuscript->stage]);
+        } elseif ($user && $user->hasAnyRole(['twg_coordinator', 'twg_member'])) {
+            $backUrl = route('twg.manuscripts.stage', $manuscript->id);
+        } elseif ($user && $user->hasRole('reviewer')) {
+            $backUrl = route('reviewer.manuscripts.show', $manuscript->id);
+            $pivot = DB::table('manuscript_reviewer')
                 ->where('reviewer_id', $user->id)
                 ->where('manuscript_id', $manuscript->id)
                 ->first();
                 
-            if ($pivot && $pivot->status === 'invited') {$isReviewerInvited = true;
+            if ($pivot && $pivot->status === 'invited') {
+                $isReviewerInvited = true;
             }
-        } elseif ($user && $user->hasRole('editor')) {$backUrl = route('editor.manuscripts.stage', [$manuscript->id,$manuscript->stage ?? 'reviewer-assignment']);
-        } elseif ($user &&$user->hasRole('publication_director')) {
-            $backUrl = route('publication-director.manuscripts.publication-details.edit',$manuscript->id);
-        } elseif ($user && $user->hasRole('eic')) {$backUrl = route('eic.manuscripts.stage', [$manuscript->id,$manuscript->stage]);
+        } elseif ($user && $user->hasRole('editor')) {
+            $backUrl = route('editor.manuscripts.stage', [$manuscript->id, $manuscript->stage ?? 'reviewer-assignment']);
+        } elseif ($user && $user->hasRole('publication_director')) {
+            $backUrl = route('publication-director.manuscripts.publication-details.edit', $manuscript->id);
+        } elseif ($user && $user->hasRole('eic')) {
+            $backUrl = route('eic.manuscripts.stage', [$manuscript->id, $manuscript->stage]);
         } else {
             $backUrl = route('dashboard');
         }
@@ -90,13 +99,13 @@
             
             <div class="flex items-center gap-2">
                 @if($user && ($user->hasRole('author') || $user->hasRole('editor') || $user->hasRole('eic') || $user->hasAnyRole(['twg_coordinator', 'twg_member'])))
-                    <a href="{{ route('manuscripts.editor', [$manuscript->id,$mainFile->id]) }}" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition shadow-sm flex items-center gap-1.5 cursor-pointer">
+                    <a href="{{ route('manuscripts.editor', [$manuscript->id, $mainFile->id]) }}" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition shadow-sm flex items-center gap-1.5 cursor-pointer">
                         ✏️ Open Text Editor
                     </a>
                 @endif
 
-                @if($user &&$user->hasRole('reviewer') && !$isReviewerInvited && (!isset($isReviewerAttachment) || !$isReviewerAttachment) && !$isFeedback)
-                    <a href="{{ route('manuscripts.annotate', [$manuscript->id,$mainFile->id]) }}" class="px-4 py-1.5 bg-[#11244E] hover:bg-indigo-900 text-white rounded-lg text-xs font-bold transition shadow-sm flex items-center gap-1.5">
+                @if($user && $user->hasRole('reviewer') && !$isReviewerInvited && (!isset($isReviewerAttachment) || !$isReviewerAttachment) && !$isFeedback)
+                    <a href="{{ route('manuscripts.annotate', [$manuscript->id, $mainFile->id]) }}" class="px-4 py-1.5 bg-[#11244E] hover:bg-indigo-900 text-white rounded-lg text-xs font-bold transition shadow-sm flex items-center gap-1.5">
                         ✏️ Open Annotate Mode
                     </a>
                 @endif
@@ -104,77 +113,73 @@
         </div>
 
         <!-- MAIN SPLIT LAYOUT -->
-        <div class="grid grid-cols-1 lg:grid-cols-4 gap-4 min-h-[80vh]">
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-4 items-start">
             
             <!-- LEFT SIDE: PREVIEW CANVAS -->
-            <div class="lg:col-span-3 bg-white rounded-2xl shadow-xl overflow-hidden p-4 border border-gray-200 flex justify-center">
-                <div class="w-full h-[78vh]">
+            <div class="lg:col-span-3 bg-white rounded-2xl shadow-xl p-4 border border-gray-200 flex flex-col h-[80vh]">
+                <div class="w-full flex-1 flex flex-col min-h-0">
                     @if(in_array($fileExtension, ['docx', 'doc']))
-                        <div id="app" class="w-full h-full docx-preview-clean">
+                        <div id="app" class="w-full h-full overflow-y-auto docx-preview-clean">
                             <docx-viewer 
                                 file-url="{{ $previewPdfUrl }}"
                                 :read-only="true"
                             />
                         </div>
                     @elseif(in_array($fileExtension, ['html', 'htm']))
-                        <div class="w-full h-full bg-white rounded-xl overflow-auto border border-gray-200 p-8 text-gray-900 leading-relaxed shadow-inner max-w-4xl mx-auto prose prose-indigo">
+                        <div class="w-full h-full bg-white rounded-xl overflow-y-auto border border-gray-200 p-8 text-gray-900 leading-relaxed shadow-inner max-w-4xl mx-auto prose prose-indigo">
                             {!! Storage::disk('public')->get($mainFile->file_path) !!}
                         </div>
                     @else
-                        <div class="w-full h-full bg-white rounded-lg overflow-hidden border border-gray-200 relative flex flex-col">
-                            <div class="flex items-center justify-end gap-2 px-4 py-2 bg-gray-50 border-b border-gray-200 text-sm z-10">
-                                <button type="button" onclick="pdfZoomOut()" class="px-2.5 py-1 bg-white border border-gray-300 rounded shadow-sm hover:bg-gray-100">&minus;</button>
-                                <span id="pdf-zoom-level" class="font-medium min-w-[3rem] text-center text-gray-700">100%</span>
-                                <button type="button" onclick="pdfZoomIn()" class="px-2.5 py-1 bg-white border border-gray-300 rounded shadow-sm hover:bg-gray-100">+</button>
-                                <button type="button" onclick="pdfZoomReset()" class="px-3 py-1 bg-white border border-gray-300 rounded shadow-sm hover:bg-gray-100 text-gray-700 font-medium">Fit</button>
+                        <div class="w-full h-full bg-white rounded-lg border border-gray-200 relative flex flex-col min-h-0">
+                            <!-- Tip Bar -->
+                            <div class="flex items-center justify-between px-4 py-2 bg-gray-50 border-b border-gray-200 text-sm z-10 shrink-0">
+                                <span class="text-xs text-gray-500 font-medium">📄 PDF Preview</span>
+                                <span class="text-[11px] text-indigo-600 font-medium">Mag-scroll kahit saan sa ibabaw ng dokumento</span>
                             </div>
                             
-                            <div class="w-full flex-1 overflow-auto relative flex justify-center items-start bg-gray-100 p-4">
-                                <iframe 
-                                    id="pdf-iframe"
-                                    src="{{ $previewPdfUrl }}#toolbar=0&navpanes=0" 
-                                    class="border-0 bg-white transition-transform duration-200 origin-top shadow-md"
-                                    style="transform: scale(1); width: 100%; height: 100%;"
-                                ></iframe>
+                            <!-- Scrollable container na may JavaScript wheel redirection -->
+                            <div id="pdf-scroll-container" class="w-full flex-1 overflow-y-auto relative bg-gray-100 p-4" style="-webkit-overflow-scrolling: touch;">
+                                <div class="w-full max-w-4xl mx-auto bg-white shadow-lg min-h-[1400px] relative">
+                                    <!-- Transparent Overlay para saluhin ang scroll events sa ibabaw ng iframe -->
+                                    <div id="pdf-overlay" class="absolute inset-0 z-20 cursor-pointer" style="background: transparent;" title="Mag-scroll para galawin ang pahina"></div>
+                                    
+                                    <iframe 
+                                        src="{{ $previewPdfUrl }}#toolbar=0&navpanes=0&scrollbar=1" 
+                                        class="w-full h-[1400px] border-0 relative z-10"
+                                    ></iframe>
+                                </div>
                             </div>
                         </div>
 
                         <script>
-                            let pdfScale = 1;
-                            function updatePdfZoom() {
-                                const iframe = document.getElementById('pdf-iframe');
-                                const label = document.getElementById('pdf-zoom-level');
-                                if (iframe && label) {
-                                    iframe.style.transform = `scale(${pdfScale})`;
-                                    iframe.style.width = `${(100 / pdfScale)}%`;
-                                    iframe.style.height = `${(100 / pdfScale)}%`;
-                                    label.innerText = `${Math.round(pdfScale * 100)}%`;
+                            document.addEventListener('DOMContentLoaded', function () {
+                                const overlay = document.getElementById('pdf-overlay');
+                                const container = document.getElementById('pdf-scroll-container');
+
+                                if (overlay && container) {
+                                    // Kapag nag-scroll ang mouse o trackpad habang nakatutok sa overlay, i-scroll ang container
+                                    overlay.addEventListener('wheel', function (e) {
+                                        container.scrollTop += e.deltaY;
+                                        e.preventDefault();
+                                    }, { passive: false });
+
+                                    // Kung sakaling i-click ang overlay, tanggalin muna ito panandalian para makapag-interact sa loob kung kinakailangan
+                                    overlay.addEventListener('click', function () {
+                                        this.style.pointerEvents = 'none';
+                                        setTimeout(() => {
+                                            this.style.pointerEvents = 'auto';
+                                        }, 3000); // Babalik pagkatapos ng 3 segundo
+                                    });
                                 }
-                            }
-                            function pdfZoomIn() {
-                                if (pdfScale < 2.5) {
-                                    pdfScale += 0.15;
-                                    updatePdfZoom();
-                                }
-                            }
-                            function pdfZoomOut() {
-                                if (pdfScale > 0.5) {
-                                    pdfScale -= 0.15;
-                                    updatePdfZoom();
-                                }
-                            }
-                            function pdfZoomReset() {
-                                pdfScale = 1;
-                                updatePdfZoom();
-                            }
+                            });
                         </script>
                     @endif
                 </div>
             </div>
 
             <!-- RIGHT SIDEBAR: AUDIT TRAIL PANEL -->
-            <div class="lg:col-span-1 bg-white rounded-2xl shadow-xl border border-gray-200 flex flex-col h-[78vh] overflow-hidden">
-                <div class="p-3.5 border-b border-gray-200 bg-gray-50/80 flex items-center justify-between">
+            <div class="lg:col-span-1 bg-white rounded-2xl shadow-xl border border-gray-200 flex flex-col h-[80vh] overflow-hidden">
+                <div class="p-3.5 border-b border-gray-200 bg-gray-50/80 flex items-center justify-between shrink-0">
                     <div class="flex items-center gap-2">
                         <span class="text-sm">🛡️</span>
                         <h3 class="text-xs font-bold text-gray-900 tracking-tight">
@@ -192,26 +197,26 @@
                     </div>
 
                     <div id="editorVersionHistoryList" class="space-y-2.5">
-                        @forelse($manuscriptVersions as $index =>$version)
+                        @forelse($manuscriptVersions as $index => $version)
                             @php
                                 $roleDisplay = 'Contributor';
                                 if ($version->user && method_exists($version->user, 'getRoleNames')) {
-                                    $roleName =$version->user->getRoleNames()->first();
+                                    $roleName = $version->user->getRoleNames()->first();
                                     if ($roleName) {
-                                        $roleDisplay = ucwords(str_replace('_', ' ',$roleName));
+                                        $roleDisplay = ucwords(str_replace('_', ' ', $roleName));
                                     }
                                 }
                             @endphp
 
                             <div 
                                 class="version-card p-3 bg-white border border-gray-200 hover:border-indigo-500 rounded-xl shadow-xs transition cursor-pointer space-y-2"
-                                data-version-label="{{ $version->version_label ?? ('v' . ($manuscriptVersions->count() -$index)) }}"
+                                data-version-label="{{ $version->version_label ?? ('v' . ($manuscriptVersions->count() - $index)) }}"
                                 data-content="{{ e($version->content) }}"
                                 data-index="{{ $index }}"
                             >
                                 <div class="flex items-center justify-between gap-1">
                                     <span class="bg-indigo-600 text-white text-[10px] px-2 py-0.5 rounded-md font-bold uppercase tracking-wider">
-                                        {{ $version->version_label ?? ('v' . ($manuscriptVersions->count() -$index)) }}
+                                        {{ $version->version_label ?? ('v' . ($manuscriptVersions->count() - $index)) }}
                                     </span>
 
                                     <span class="text-[10px] text-gray-400 font-mono">

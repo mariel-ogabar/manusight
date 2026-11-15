@@ -45,12 +45,13 @@
         </div>
 
         <!-- FULL WIDTH DOCX VIEWER / INLINE EDITOR -->
-        <div class="bg-white rounded-2xl shadow-xl overflow-hidden p-4 border border-gray-200 flex justify-center min-h-[82vh]">
-            <div id="app" class="w-full h-[80vh]">
+        <div class="bg-white rounded-2xl shadow-xl overflow-hidden p-4 border border-gray-200 flex flex-col h-[82vh]">
+            <div id="app" class="w-full flex-1 overflow-y-auto relative min-h-0">
                 <docx-viewer 
                     id="docxViewerInstance"
                     file-url="{{ $fileStreamUrl }}"
                     save-url="{{ $baseSaveUrl }}"
+                    class="w-full h-full block"
                 />
             </div>
         </div>
