@@ -23,7 +23,7 @@
             background-size: 100% 100%;
             background-repeat: no-repeat;
             margin: 20px auto;
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
             box-sizing: border-box;
             padding-top: 90px;
         }

@@ -470,6 +470,12 @@ Route::middleware(['auth', 'verified', 'prevent-back-history'])->group(function 
 
     Route::get('/manuscripts/{manuscript}/certificates/publication', [CertificateController::class, 'generateCertificate'])
         ->name('manuscripts.certificate');
+    
+    Route::get('/manuscripts/{manuscript}/certificates/achievement', [CertificateController::class, 'generateAchievement'])
+        ->name('manuscripts.certificate.achievement');
+    
+    Route::get('/manuscripts/{manuscript}/certificates/review', [CertificateController::class, 'generateReview'])
+        ->name('manuscripts.certificate.review');
 
     // INLINE TEXT EDITOR ROUTES (Author, Editor, Copyeditor)
     Route::get('/manuscripts/{manuscript}/files/{file}/editor', [ManuscriptAnnotationController::class, 'editor'])->name('manuscripts.editor');
