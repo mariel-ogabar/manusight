@@ -27,6 +27,18 @@ On top of the core workflow, MANUSIGHT adds two intelligence-driven modules:
 
 Real-time notifications and deadline reminders keep authors, reviewers, and editors in sync throughout the process.
 
+## 🤖 Machine Learning Implementation
+
+MANUSIGHT includes a separate machine learning component for publishing timeline estimation.
+
+The Random Forest Regression implementation is maintained in a dedicated repository:
+
+**[Random Forest Publishing Timeline Estimation](https://github.com/mariel-ogabar/random-forest-publishing-timeline-estimation)**
+
+The machine learning component is developed separately from the Laravel web application. Refer to the linked repository for the model implementation, training workflow, evaluation details, and API documentation.
+
+The Laravel application and machine learning component are maintained in separate repositories as parts of the MANUSIGHT project.
+
 ---
 
 ## 🎓 Course Information
@@ -64,8 +76,11 @@ Manuscripts move through tracked stages and sub-stages — initial assessment, p
 ### 4. Reviewer Recommendation *(in progress)*
 Matches manuscripts to reviewers using subject area/keyword overlap (`ReviewerExpertise`), current workload, and availability (`ReviewerProfile`). Scoring logic and the recommendation UI are still being built.
 
-### 5. Random Forest Regression Timeline Estimation *(in progress)*
-Planned to forecast expected duration per editorial stage using manuscript metadata (subject area, keywords, type, page count), reviewer factors (workload, average review duration), and workflow factors (historical stage durations, revision cycles, current stage). Due to the absence of real historical publishing data at this stage, the model will be trained on a simulated dataset, as documented in the paper's limitations.
+### 5. Random Forest Regression Timeline Estimation
+
+A machine learning component developed using Random Forest Regression to estimate the processing duration of publishing workflow stages.
+
+The model implementation and its supporting training and evaluation details are maintained in the [Random Forest Publishing Timeline Estimation repository](https://github.com/mariel-ogabar/random-forest-publishing-timeline-estimation). Refer to that repository for the current implementation status and measured results.
 
 ### 6. Notifications & Deadline Reminders
 Automated in-app notifications (`ManuscriptNotification`, `JournalStaffNotification`) keep authors, reviewers, and editors updated on status changes, assignments, and pending actions.
@@ -260,7 +275,11 @@ Demo data: `php artisan db:seed --class=TimelineMonitoringDemoSeeder` (one manus
 
 ## 🚧 Status & Remaining Work
 
-As of this write-up, the core editorial workflow (submission → review → revision → copyediting → typesetting → production → publication) and the notification infrastructure are implemented. Two objectives are still in progress:
+The MANUSIGHT project includes the core editorial workflow, notification infrastructure, and a separately maintained machine learning component.
 
-- **Reviewer Recommendation** — data models exist (`ReviewerProfile`, `ReviewerExpertise`); the matching/scoring logic and recommendation UI are not yet built.
-- **Random Forest Timeline Estimation** — not yet started; requires building a synthetic training dataset (per the paper's documented limitation), a training pipeline, and an inference endpoint integrated into the Laravel app.
+The following components have different implementation statuses:
+
+- **Core Editorial Workflow:** Covers manuscript submission, initial assessment, peer review, revision, copyediting, typesetting, production, and publication.
+- **Reviewer Recommendation:** Data models for reviewer profiles and expertise are implemented. Matching/scoring logic and the recommendation interface remain in development.
+- **Random Forest Timeline Estimation:** The machine learning implementation is maintained in a [separate repository](https://github.com/mariel-ogabar/random-forest-publishing-timeline-estimation). Refer to that repository for the implemented model, training and evaluation details, and current development status.
+- **System Integration:** Further integration, testing, and deployment work may continue as the project develops.
